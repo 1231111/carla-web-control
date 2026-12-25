@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "simulation",
+  "kind": "backend",
+  "api": "services/simulation-service/interfaces/http",
+  "business": "services/simulation-service/application",
+  "contracts": "services/simulation-service/contracts",
+  "tests": "services",
+  "deploy": "deploy",
+  "services": [
+    {
+      "name": "simulation-service",
+      "path": "services/simulation-service",
+      "role": "gateway"
+    }
+  ],
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "deploymentMode": "independent-services-owned-by-feature"
+}

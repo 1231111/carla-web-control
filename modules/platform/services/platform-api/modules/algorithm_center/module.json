@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "algorithm_center",
+  "kind": "backend",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "importModules": [
+    "modules.algorithm_center.domain.braking_contract",
+    "modules.algorithm_center.domain.process_contract",
+    "modules.algorithm_center.domain.sensor_rest_contract",
+    "modules.algorithm_center.domain.wasm_brake_validation"
+  ],
+  "runtimeHost": "platform-api",
+  "deploymentMode": "in-process",
+  "experimentalEntry": "main.py",
+  "experimentalPort": 18110,
+  "registeredIndependentProcess": false
+}

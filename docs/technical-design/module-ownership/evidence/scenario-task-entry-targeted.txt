@@ -1,0 +1,569 @@
+FF.F......F..............................F.             [100%]
+================================== FAILURES ===================================
+_ ExecutionPreflightTests.test_algorithm_parameter_and_environment_updates_have_complete_old_versions _
+
+self = <modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests testMethod=test_algorithm_parameter_and_environment_updates_have_complete_old_versions>
+
+    async def test_algorithm_parameter_and_environment_updates_have_complete_old_versions(self):
+        self.stack.enter_context(patch.object(main, "_require_perm", return_value={"id": "fixture"}))
+        self.stack.enter_context(patch.object(main, "_mgmt_persist"))
+        self.stack.enter_context(patch.object(main, "_audit"))
+        old = algorithm_binding(self.algorithm)
+        await main.update_algorithm(None, self.algorithm["id"], AlgorithmUpdate(params={"gain": .8}))
+>       self.assertEqual(self.algorithm["version"], 2)
+E       AssertionError: 1 != 2
+
+modules\tasks\tests\test_execution_preflight.py:284: AssertionError
+_ ExecutionPreflightTests.test_algorithm_protocol_and_contract_updates_preserve_previous_configuration _
+
+self = <modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests testMethod=test_algorithm_protocol_and_contract_updates_preserve_previous_configuration>
+
+    async def test_algorithm_protocol_and_contract_updates_preserve_previous_configuration(self):
+        self.stack.enter_context(patch.object(main, "_require_perm", return_value={"id": "fixture"}))
+        self.stack.enter_context(patch.object(main, "_mgmt_persist"))
+        self.stack.enter_context(patch.object(main, "_audit"))
+        old = algorithm_binding(self.algorithm)
+        await main.update_algorithm(None, self.algorithm["id"], AlgorithmUpdate(protocol="grpc",
+            contract={"input": {"image": {"type": "object"}}, "output": {"path": {"type": "array"}}}))
+        historical, _ = main._resolve_algorithm_version("r02-alg@v1")
+        self.assertEqual(algorithm_binding(historical), old)
+>       self.assertEqual(self.algorithm["version"], 2)
+E       AssertionError: 1 != 2
+
+modules\tasks\tests\test_execution_preflight.py:375: AssertionError
+_ ExecutionPreflightTests.test_capabilities_true_stale_clock_and_contract_do_not_grant_execution _
+
+self = <modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests testMethod=test_capabilities_true_stale_clock_and_contract_do_not_grant_execution>
+
+    async def test_capabilities_true_stale_clock_and_contract_do_not_grant_execution(self):
+        self.session["capabilities"] = dict.fromkeys(self.session["capabilities"], True)
+        report = await self.manager.execution_preflight(self.cfg)
+        self.assertTrue(self.checks(report)["gateway_run_lifecycle"]["passed"])
+        self.assertFalse(report["executionReady"])
+        self.session["clock"]["ageMs"] = 999999
+        self.algorithm["contract"]["output"]["control"]["type"] = "banana"
+        report = await self.manager.execution_preflight(self.cfg)
+        self.assertFalse(self.checks(report)["gateway_clock"]["passed"])
+>       self.assertFalse(self.checks(report)["algorithm_contract"]["passed"])
+E       AssertionError: True is not false
+
+modules\tasks\tests\test_execution_preflight.py:233: AssertionError
+_ ExecutionPreflightTests.test_incomplete_old_algorithm_version_never_uses_current_configuration _
+
+self = <modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests testMethod=test_incomplete_old_algorithm_version_never_uses_current_configuration>
+
+    async def test_incomplete_old_algorithm_version_never_uses_current_configuration(self):
+        self.algorithm.update(version=2, history=[{"version": 1, "contract": self.algorithm["contract"],
+                                                 "type": "control", "protocol": "http"}])
+>       with self.assertRaisesRegex(HTTPException, "complete configuration"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: HTTPException not raised
+
+modules\tasks\tests\test_execution_preflight.py:297: AssertionError
+_ AuthoringFreezeTests.test_wrong_server_source_or_blueprint_is_rejected (field='sourceSha256') _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+>                   validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+
+modules\resource_library\domain\actor_assets.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:90: in validate_carla_content
+    require(type(binding) is dict and binding=={
+modules\resource_library\domain\actor_assets.py:47: in <lambda>
+    require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = <tuple_iterator object at 0x000002429A247CD0>
+
+>   require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+E   ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:47: ValueError
+
+The above exception was the direct cause of the following exception:
+
+    def freeze_authoring_plan(scene, registry, source_files, resources):
+        snapshot = scene.get("snapshot")
+        if not is_authoring(snapshot):
+            return None
+        _require(scene.get("versionId") and scene.get("scenarioId") == snapshot.get("sceneId")
+                 and scene.get("snapshotHash") == plan_hash(snapshot), "authoring_version：需要一致的不可变场景版本和原件摘要")
+        document = read_document(snapshot)
+        _support(document)
+        try:
+>           registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+
+modules\tasks\domain\authoring_execution.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:483: in validate_scene
+    row=self.get(actor.get('assetId'),actor.get('assetVersion')); config=row['config']
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+modules\resource_library\domain\actor_assets.py:238: in get
+    latest=self._latest(asset_id)
+           ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+                    validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+                if 'engineAssetBinding' in item:
+                    # Only the validated exact immutable derivative may resolve
+                    # a previously-null authored blueprint. Config bytes stay fixed.
+                    derivative = item.get('carlaContent') or {}
+                    native_blueprints = ((derivative.get('native') or {}).get('blueprintIds') or [])
+                    validate_engine_binding(item['engineAssetBinding'],config,
+                        derived_blueprint=native_blueprints[0] if len(native_blueprints)==1 else None)
+                if 'qualityReview' in item:
+                    validate_quality_review(item['qualityReview'],{**item,'config':config})
+            except (ValueError, TypeError, KeyError) as exc:
+>               raise AssetError(409,str(exc)) from exc
+E               modules.resource_library.domain.actor_assets.AssetError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:227: AssetError
+
+The above exception was the direct cause of the following exception:
+ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+During handling of the above exception, another exception occurred:
+
+self = <tasks.tests.test_authoring_execution.AuthoringFreezeTests testMethod=test_wrong_server_source_or_blueprint_is_rejected>
+
+    def test_wrong_server_source_or_blueprint_is_rejected(self):
+        for field, bad in (("sourceSha256", "0" * 64), ("blueprintId", "vehicle.nissan.patrol"), ("reviewState", "pending")):
+            with self.subTest(field=field):
+                self.fixture.asset_record["engineAssetBinding"] = {**self.fixture.engine_binding, field: bad}
+>               with self.assertRaisesRegex(ValueError, "engine_asset_binding_invalid"):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: "engine_asset_binding_invalid" does not match "原生Actor蓝图绑定与同一Cook和qualification receipt不符"
+
+modules\tasks\tests\test_authoring_execution.py:236: AssertionError
+_ AuthoringFreezeTests.test_wrong_server_source_or_blueprint_is_rejected (field='blueprintId') _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+>                   validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+
+modules\resource_library\domain\actor_assets.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:90: in validate_carla_content
+    require(type(binding) is dict and binding=={
+modules\resource_library\domain\actor_assets.py:47: in <lambda>
+    require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = <tuple_iterator object at 0x000002429A2516C0>
+
+>   require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+E   ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:47: ValueError
+
+The above exception was the direct cause of the following exception:
+
+    def freeze_authoring_plan(scene, registry, source_files, resources):
+        snapshot = scene.get("snapshot")
+        if not is_authoring(snapshot):
+            return None
+        _require(scene.get("versionId") and scene.get("scenarioId") == snapshot.get("sceneId")
+                 and scene.get("snapshotHash") == plan_hash(snapshot), "authoring_version：需要一致的不可变场景版本和原件摘要")
+        document = read_document(snapshot)
+        _support(document)
+        try:
+>           registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+
+modules\tasks\domain\authoring_execution.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:483: in validate_scene
+    row=self.get(actor.get('assetId'),actor.get('assetVersion')); config=row['config']
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+modules\resource_library\domain\actor_assets.py:238: in get
+    latest=self._latest(asset_id)
+           ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+                    validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+                if 'engineAssetBinding' in item:
+                    # Only the validated exact immutable derivative may resolve
+                    # a previously-null authored blueprint. Config bytes stay fixed.
+                    derivative = item.get('carlaContent') or {}
+                    native_blueprints = ((derivative.get('native') or {}).get('blueprintIds') or [])
+                    validate_engine_binding(item['engineAssetBinding'],config,
+                        derived_blueprint=native_blueprints[0] if len(native_blueprints)==1 else None)
+                if 'qualityReview' in item:
+                    validate_quality_review(item['qualityReview'],{**item,'config':config})
+            except (ValueError, TypeError, KeyError) as exc:
+>               raise AssetError(409,str(exc)) from exc
+E               modules.resource_library.domain.actor_assets.AssetError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:227: AssetError
+
+The above exception was the direct cause of the following exception:
+ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+During handling of the above exception, another exception occurred:
+
+self = <tasks.tests.test_authoring_execution.AuthoringFreezeTests testMethod=test_wrong_server_source_or_blueprint_is_rejected>
+
+    def test_wrong_server_source_or_blueprint_is_rejected(self):
+        for field, bad in (("sourceSha256", "0" * 64), ("blueprintId", "vehicle.nissan.patrol"), ("reviewState", "pending")):
+            with self.subTest(field=field):
+                self.fixture.asset_record["engineAssetBinding"] = {**self.fixture.engine_binding, field: bad}
+>               with self.assertRaisesRegex(ValueError, "engine_asset_binding_invalid"):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: "engine_asset_binding_invalid" does not match "原生Actor蓝图绑定与同一Cook和qualification receipt不符"
+
+modules\tasks\tests\test_authoring_execution.py:236: AssertionError
+_ AuthoringFreezeTests.test_wrong_server_source_or_blueprint_is_rejected (field='reviewState') _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+>                   validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+
+modules\resource_library\domain\actor_assets.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:90: in validate_carla_content
+    require(type(binding) is dict and binding=={
+modules\resource_library\domain\actor_assets.py:47: in <lambda>
+    require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = <tuple_iterator object at 0x000002429A207190>
+
+>   require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+E   ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:47: ValueError
+
+The above exception was the direct cause of the following exception:
+
+    def freeze_authoring_plan(scene, registry, source_files, resources):
+        snapshot = scene.get("snapshot")
+        if not is_authoring(snapshot):
+            return None
+        _require(scene.get("versionId") and scene.get("scenarioId") == snapshot.get("sceneId")
+                 and scene.get("snapshotHash") == plan_hash(snapshot), "authoring_version：需要一致的不可变场景版本和原件摘要")
+        document = read_document(snapshot)
+        _support(document)
+        try:
+>           registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+
+modules\tasks\domain\authoring_execution.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+modules\resource_library\domain\actor_assets.py:483: in validate_scene
+    row=self.get(actor.get('assetId'),actor.get('assetVersion')); config=row['config']
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+modules\resource_library\domain\actor_assets.py:238: in get
+    latest=self._latest(asset_id)
+           ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <modules.resource_library.domain.actor_assets.ActorAssetRegistry object at 0x0000024299DCCEC0>
+asset_id = 'test-car'
+
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'carlaContent' in item:
+                    validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+                if 'engineAssetBinding' in item:
+                    # Only the validated exact immutable derivative may resolve
+                    # a previously-null authored blueprint. Config bytes stay fixed.
+                    derivative = item.get('carlaContent') or {}
+                    native_blueprints = ((derivative.get('native') or {}).get('blueprintIds') or [])
+                    validate_engine_binding(item['engineAssetBinding'],config,
+                        derived_blueprint=native_blueprints[0] if len(native_blueprints)==1 else None)
+                if 'qualityReview' in item:
+                    validate_quality_review(item['qualityReview'],{**item,'config':config})
+            except (ValueError, TypeError, KeyError) as exc:
+>               raise AssetError(409,str(exc)) from exc
+E               modules.resource_library.domain.actor_assets.AssetError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+modules\resource_library\domain\actor_assets.py:227: AssetError
+
+The above exception was the direct cause of the following exception:
+ValueError: 原生Actor蓝图绑定与同一Cook和qualification receipt不符
+
+During handling of the above exception, another exception occurred:
+
+self = <tasks.tests.test_authoring_execution.AuthoringFreezeTests testMethod=test_wrong_server_source_or_blueprint_is_rejected>
+
+    def test_wrong_server_source_or_blueprint_is_rejected(self):
+        for field, bad in (("sourceSha256", "0" * 64), ("blueprintId", "vehicle.nissan.patrol"), ("reviewState", "pending")):
+            with self.subTest(field=field):
+                self.fixture.asset_record["engineAssetBinding"] = {**self.fixture.engine_binding, field: bad}
+>               with self.assertRaisesRegex(ValueError, "engine_asset_binding_invalid"):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: "engine_asset_binding_invalid" does not match "原生Actor蓝图绑定与同一Cook和qualification receipt不符"
+
+modules\tasks\tests\test_authoring_execution.py:236: AssertionError
+_ PlatformEntryTests.test_flat_release_only_loads_its_own_code_and_never_uses_parent_launcher _
+
+self = <system.tests.test_standalone_entry.PlatformEntryTests testMethod=test_flat_release_only_loads_its_own_code_and_never_uses_parent_launcher>
+
+        def test_flat_release_only_loads_its_own_code_and_never_uses_parent_launcher(self):
+            root = Path(self.enterContext(TemporaryDirectory())).resolve()
+            # Even a release nested in a directory resembling a checkout is isolated.
+            package = root / "services/platform-api"
+            (package / "app").mkdir(parents=True)
+            source = Path(_LEGACY_FILE).resolve().parent
+            shutil.copyfile(source / "main.py", package / "main.py")
+            for module in (source / "app").glob("*.py"):
+                shutil.copyfile(module, package / "app" / module.name)
+            module_root = root / "modules/algorithm_center"
+            module_root.mkdir(parents=True)
+            source_module = Path(_LEGACY_FILE).resolve().parents[2] / "modules/algorithm_center"
+            for source_file in source_module.rglob("*.py"):
+                if "tests" in source_file.parts or "data" in source_file.parts or "__pycache__" in source_file.parts:
+                    continue
+                target = module_root / source_file.relative_to(source_module)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source_file, target)
+            for owned_module in (_REPOSITORY_ROOT / "modules").iterdir():
+                if not owned_module.is_dir() or owned_module.name in {"scene-editor", "algorithm_center", "__pycache__"}:
+                    continue
+                for source_file in owned_module.rglob("*.py"):
+                    if any(part in {"tests", "data", "__pycache__"} for part in source_file.relative_to(owned_module).parts):
+                        continue
+                    target = root / "modules" / source_file.relative_to(_REPOSITORY_ROOT / "modules")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source_file, target)
+            (module_root / "examples/foreign").mkdir(parents=True)
+            (root / "deploy/windows").mkdir(parents=True)
+            (root / "deploy/windows/start_all.py").write_text("raise AssertionError('launcher invoked')")
+            script = """
+    import os, pathlib, sys
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    root = pathlib.Path.cwd().resolve()
+    sys.path.insert(0, str(root))
+    import main
+    assert 'app.main' not in sys.modules
+    from modules.algorithm_center.domain import process_contract as algorithms
+    from app import carla_versions
+    assert carla_versions.ROOT is None
+    try:
+        carla_versions._manifest()
+    except HTTPException as error:
+        assert error.status_code == 503
+    else:
+        raise AssertionError('standalone launcher enabled')
+    try:
+        algorithms.resolve_package('foreign')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('loaded package from parent')
+    allowed = root / 'approved'
+    (allowed / 'permitted').mkdir(parents=True)
+    os.environ['AW_HIL_ALGORITHM_PACKAGES'] = str(allowed)
+    assert algorithms.resolve_package('permitted') == allowed / 'permitted'
+    for invalid in ('..', '../foreign', 'unknown'):
+        try:
+            algorithms.resolve_package(invalid)
+        except ValueError:
+            continue
+        raise AssertionError('unexpected algorithm package')
+    with patch('uvicorn.run') as start:
+        main.main()
+        from app.main import app
+        start.assert_called_once_with(app, host='127.0.0.1', port=8000, workers=1,
+                                      proxy_headers=False, server_header=False)
+        assert any(getattr(route, 'path', None) == '/health' for route in app.routes)
+    assert 'backend' not in sys.modules
+    """
+            env = {k: v for k, v in os.environ.items()
+                   if not k.upper().startswith(("AW_HIL_", "AISTAR_", "AW_CLOUD_", "PYTHON"))}
+            env.update(AW_HIL_CARLA_GATEWAY_URL="http://127.0.0.1:1")
+            result = subprocess.run([sys.executable, "-IB", "-c", script], cwd=package, env=env,
+                                    capture_output=True, timeout=30)
+>           self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+E           AssertionError: 1 != 0 : Traceback (most recent call last):
+E             File "<string>", line 23, in <module>
+E           AssertionError: loaded package from parent
+
+modules\system\tests\test_standalone_entry.py:109: AssertionError
+=========================== short test summary info ===========================
+FAILED modules/scenarios/tests/test_native_scene_models.py::ExecutionPreflightTests::test_algorithm_parameter_and_environment_updates_have_complete_old_versions
+FAILED modules/scenarios/tests/test_native_scene_models.py::ExecutionPreflightTests::test_algorithm_protocol_and_contract_updates_preserve_previous_configuration
+FAILED modules/scenarios/tests/test_native_scene_models.py::ExecutionPreflightTests::test_capabilities_true_stale_clock_and_contract_do_not_grant_execution
+FAILED modules/scenarios/tests/test_native_scene_models.py::ExecutionPreflightTests::test_incomplete_old_algorithm_version_never_uses_current_configuration
+SUBFAILED(field='sourceSha256') modules/tasks/tests/test_authoring_execution.py::AuthoringFreezeTests::test_wrong_server_source_or_blueprint_is_rejected
+SUBFAILED(field='blueprintId') modules/tasks/tests/test_authoring_execution.py::AuthoringFreezeTests::test_wrong_server_source_or_blueprint_is_rejected
+SUBFAILED(field='reviewState') modules/tasks/tests/test_authoring_execution.py::AuthoringFreezeTests::test_wrong_server_source_or_blueprint_is_rejected
+FAILED modules/system/tests/test_standalone_entry.py::PlatformEntryTests::test_flat_release_only_loads_its_own_code_and_never_uses_parent_launcher
+8 failed, 38 passed, 1 warning, 14 subtests passed in 10.39s

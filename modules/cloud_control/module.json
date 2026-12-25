@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "cloud_control",
+  "kind": "backend",
+  "api": "services/cloud-control-service/aw_cloud_control/cluster_api.py",
+  "business": "services/cloud-control-service/aw_cloud_control",
+  "contracts": "services/cloud-control-service/contracts",
+  "tests": "services",
+  "deploy": "deploy",
+  "services": [
+    {
+      "name": "cloud-control-service",
+      "path": "services/cloud-control-service",
+      "role": "cloud-control"
+    }
+  ],
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "deploymentMode": "independent-services-owned-by-feature"
+}

@@ -1,0 +1,5 @@
+warning: in the working copy of 'services/platform-api/app/actor_asset_frames.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'services/platform-api/app/authoring_document_v1.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'services/platform-api/app/authoring_road_material_binding.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'services/platform-api/app/authoring_run_contract_v1.py', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'services/platform-api/app/authoring_schema_v1.py', CRLF will be replaced by LF the next time Git touches it

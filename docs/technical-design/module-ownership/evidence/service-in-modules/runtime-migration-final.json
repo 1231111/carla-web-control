@@ -1,0 +1,19 @@
+{
+  "sourceProjects": 7,
+  "unitTestsPassed": 109,
+  "pytestCasesPassed": 3,
+  "totalCasesPassed": 112,
+  "combinedPlatformAndAlgorithmImport": "passed in isolated subprocess with temporary stores",
+  "retainedDataDigests": {
+    "services/simulation-service/data/platform_state.json": true
+  },
+  "simulationDefaultDataPath": "services/simulation-service/data",
+  "productionServicesStarted": false,
+  "sharedReleaseHashes": "parent performs final stamp after canonical-source edits",
+  "targetedPytest": {
+    "file": "tests/test_segmented_provider_chain.py",
+    "exit": 0,
+    "passed": 3,
+    "warning": "FastAPI dependency OpenTelemetry deprecation"
+  }
+}

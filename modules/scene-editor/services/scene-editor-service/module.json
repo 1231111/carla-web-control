@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "scene-editor-service",
+  "kind": "service",
+  "api": "api",
+  "business": "api/app",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "process": {
+    "entry": "main.py",
+    "host": "127.0.0.1",
+    "port": 8010
+  },
+  "configuration": "config/service.env.example",
+  "ownerModule": "scene-editor",
+  "deploymentMode": "independent-process"
+}

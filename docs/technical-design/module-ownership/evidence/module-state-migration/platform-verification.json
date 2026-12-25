@@ -1,0 +1,63 @@
+{
+  "service": "platform-api",
+  "canonicalProject": "modules/platform/services/platform-api",
+  "defaultStateRoot": "modules/platform/services/platform-api",
+  "legacyRootServicesFallback": false,
+  "compatibilityExport": "LEGACY_SERVICE_DIR aliases SERVICE_DIR without referencing root services",
+  "persistentDefaults": {
+    "scenarios": "data/scenarios",
+    "management": "data/management",
+    "evaluation": "app/data/evaluations",
+    "dataCenter": "data/data-center",
+    "replay": "data/replays"
+  },
+  "explicitEnvironmentOverrides": "preserved and verified",
+  "tests": {
+    "passed": 20,
+    "subtestsPassed": 10,
+    "failed": 0,
+    "scope": [
+      "scenario storage",
+      "management store",
+      "evaluation store",
+      "data center store/payload",
+      "replay store",
+      "source defaults",
+      "flat release entry"
+    ]
+  },
+  "aliases": {
+    "count": 71,
+    "sameObjectAndPatch": true,
+    "canonicalFilesInsideModuleService": true
+  },
+  "isolatedPackage": {
+    "generated": true,
+    "outsideRepoImport": true,
+    "defaultDataPathsInsidePackage": 5,
+    "networkAndBindMocked": true,
+    "liveDataExcluded": true
+  },
+  "embeddedAbsolutePathAudit": {
+    "scannedTextFiles": 1928,
+    "filesWithOldRootServicesPlatformAbsoluteReferences": 0,
+    "dataModified": false
+  },
+  "changedFiles": [
+    "modules/platform/services/platform-api/modules/_shared/locations.py",
+    "modules/platform/services/platform-api/app/__init__.py",
+    "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_standalone_entry.py"
+  ],
+  "dataMovedByThisAgent": false,
+  "dataMoveOwnership": "parent agent",
+  "algorithmCatalog": "modules/algorithm_center/data remains its existing module-owned root; outside requested root-services data move",
+  "productionServicesStarted": false,
+  "carlaConnected": false,
+  "productionAccepted": false,
+  "evidence": [
+    "platform-storage-tests.txt",
+    "platform-aliases.txt",
+    "platform-package.txt",
+    "platform-embedded-path-audit.json"
+  ]
+}

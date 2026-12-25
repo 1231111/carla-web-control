@@ -1,0 +1,33 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+ ✓ src/roadRendering.test.ts (2 tests) 21ms
+ ✓ src/sceneRoadBinding.test.ts (6 tests) 65ms
+ ✓ src/roads.test.ts (16 tests) 366ms
+ ✓ src/assetFrame.test.ts (9 tests) 74ms
+ ✓ src/sceneAssetCache.test.ts (7 tests) 151ms
+ ✓ src/sceneViewport.test.ts (7 tests) 200ms
+ ✓ src/assetTypes.test.ts (47 tests) 575ms
+ ✓ src/blenderAssets.test.ts (19 tests) 656ms
+ ✓ src/sceneComposer.test.ts (14 tests) 586ms
+   ✓ 真实场景文档编排 > 100 个真实资产实例可复制、对齐、撤销且保留业务字段  479ms
+ ✓ src/sceneEntry.test.ts (4 tests) 1217ms
+   ✓ 独立场景编辑入口 > 根入口保留场景、精确版本、附加参数和锚点进入新编排页  1201ms
+ ✓ src/sceneComponents.test.ts (14 tests) 233ms
+ ✓ src/sceneDocumentApi.test.ts (28 tests) 898ms
+ ✓ src/canvasModel.test.ts (4 tests) 19ms
+ ✓ src/sceneDocument.test.ts (15 tests) 38ms
+ ✓ src/scene3dMath.test.ts (3 tests) 7ms
+ ✓ src/isolation.test.ts (2 tests) 142ms
+ ✓ src/legacyEditor.test.ts (11 tests) 13ms
+ ✓ src/assetFrameDeclaration.test.ts (2 tests) 26ms
+
+ Test Files  18 passed (18)
+      Tests  210 passed (210)
+   Start at  11:46:44
+   Duration  4.82s (transform 9.45s, setup 0ms, collect 24.87s, tests 5.29s, environment 9ms, prepare 6.51s)
+

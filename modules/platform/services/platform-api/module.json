@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "platform-api",
+  "kind": "service",
+  "api": "app/main.py",
+  "business": "modules",
+  "contracts": "app/models.py",
+  "tests": "test_standalone_entry.py",
+  "deploy": "deploy",
+  "moduleSource": [
+    "modules/platform",
+    "modules/simulation",
+    "modules/data_storage",
+    "modules/algorithm_center"
+  ],
+  "deploymentMode": "independent-process",
+  "entry": "main.py"
+}

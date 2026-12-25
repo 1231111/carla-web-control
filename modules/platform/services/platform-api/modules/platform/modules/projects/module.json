@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "projects",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": []
+}

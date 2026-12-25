@@ -1,0 +1,65 @@
+[
+  {
+    "name": "platform-list",
+    "arguments": [
+      "modules/platform/deploy/check.py",
+      "--list-tests"
+    ],
+    "exit": 0,
+    "listedTestModules": 42
+  },
+  {
+    "name": "simulation-list",
+    "arguments": [
+      "modules/simulation/deploy/check.py",
+      "--list-tests"
+    ],
+    "exit": 0,
+    "listedTestModules": 24
+  },
+  {
+    "name": "data-storage-list",
+    "arguments": [
+      "modules/data_storage/deploy/check.py",
+      "--list-tests"
+    ],
+    "exit": 0,
+    "listedTestModules": 7
+  },
+  {
+    "name": "nested-resources-test",
+    "arguments": [
+      "modules/platform/modules/resources/deploy/check.py",
+      "--test"
+    ],
+    "exit": 0,
+    "listedTestModules": null
+  },
+  {
+    "name": "nested-data-storage-import",
+    "arguments": [
+      "modules/data_storage/modules/data_center/deploy/check.py",
+      "--import"
+    ],
+    "exit": 0,
+    "listedTestModules": null
+  },
+  {
+    "name": "nested-replay-import",
+    "arguments": [
+      "modules/data_storage/modules/replay/deploy/check.py",
+      "--import"
+    ],
+    "exit": 0,
+    "listedTestModules": null
+  },
+  {
+    "name": "data-storage-import",
+    "arguments": [
+      "modules/data_storage/deploy/check.py",
+      "--import"
+    ],
+    "exit": 0,
+    "listedTestModules": null
+  }
+]

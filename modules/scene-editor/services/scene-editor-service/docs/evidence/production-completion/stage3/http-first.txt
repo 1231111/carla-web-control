@@ -1,0 +1,26 @@
+.F......
+======================================================================
+FAIL: test_credential_is_required_and_duplicate_headers_are_ambiguous (test_authoring_execution_http.AuthoringHttpTests.test_credential_is_required_and_duplicate_headers_are_ambiguous)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "D:\AI-STAR v1\carla-web-control\services/simulation-service/tests\test_authoring_execution_http.py", line 101, in test_credential_is_required_and_duplicate_headers_are_ambiguous
+    self.assertEqual((401, "unauthorized"), (status, result["code"]))
+AssertionError: Tuples differ: (401, 'unauthorized') != (409, 'mutation_busy')
+
+First differing element 0:
+401
+409
+
+- (401, 'unauthorized')
++ (409, 'mutation_busy')
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.403s
+
+FAILED (failures=1)

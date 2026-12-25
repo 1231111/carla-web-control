@@ -1,0 +1,88 @@
+{
+  "baselineSource": "git HEAD modules/scene-editor",
+  "baselineRoot": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-scene-baseline-v0_9cb3x\\modules\\scene-editor",
+  "authTestExitCode": 1,
+  "unchangedSources": [
+    {
+      "path": "api/app/main.py",
+      "unchangedFromHead": true,
+      "sha256": "9ffb9b1376bafe9e9ce036f51ed81f12656c61f0b50aa7cb36cc062220e33b39"
+    },
+    {
+      "path": "api/app/site.py",
+      "unchangedFromHead": true,
+      "sha256": "c5deae8c12c41024d4fea26c27534ec02d8f48fc5acd698915cf6ccd89b42983"
+    },
+    {
+      "path": "api/app/editor_session.py",
+      "unchangedFromHead": true,
+      "sha256": "7f64cdc9ed33670943ca644dfd480fa89bac65b588428040ab70e21287d696b0"
+    },
+    {
+      "path": "api/test_site.py",
+      "unchangedFromHead": true,
+      "sha256": "bd60121bdd323ffb76932f652a42d5be8154ef8cdcdf5f6ad4f8ea6f7c1895ac"
+    },
+    {
+      "path": "api/test_scene_editor_service.py",
+      "unchangedFromHead": true,
+      "sha256": "39fb4063833a9aac7703b5022447e0ac181f1fdac795cf4f754b43bb433dac65"
+    },
+    {
+      "path": "tools/content_pack/pipeline.py",
+      "unchangedFromHead": true,
+      "sha256": "03cb205987a187f8de7c18e61ce39c8358174c858fb5c23dec891622053ac6e9"
+    }
+  ],
+  "carlaPathExists": false,
+  "originalPipelineToolchainResult": {
+    "schemaVersion": "aw-hil.carla-build-toolchain/1",
+    "checks": [
+      {
+        "code": "fixed-config-shape",
+        "passed": true,
+        "detail": "\u53d7\u4fe1\u6784\u5efa\u914d\u7f6e\u5b57\u6bb5\u5df2\u6838\u5bf9"
+      },
+      {
+        "code": "carla-1.0-release",
+        "passed": false,
+        "detail": "missing:CARLA-runtime-VERSION-and-official-pack-tool"
+      },
+      {
+        "code": "ue-editor-uat-project",
+        "passed": false,
+        "detail": "missing:ue-commandlet"
+      },
+      {
+        "code": "exact-base-release-metadata",
+        "passed": false,
+        "detail": "missing:matching-base-release-metadata-Windows-AssetRegistry"
+      },
+      {
+        "code": "semantic-asset-import-adapter",
+        "passed": false,
+        "detail": "missing:reviewed-bundled-UE-semantic-adapter"
+      },
+      {
+        "code": "blender-executable",
+        "passed": false,
+        "detail": "missing-or-modified:locked-Blender-4.5.18-LTS"
+      },
+      {
+        "code": "windows-platform-lock",
+        "passed": true,
+        "detail": "\u5185\u5bb9\u5305\u76ee\u6807\u5e73\u53f0\u9501\u5b9a\u4e3a Win64"
+      },
+      {
+        "code": "cook-target-lock",
+        "passed": true,
+        "detail": "Cook \u914d\u7f6e\u9501\u5b9a\u4e3a Shipping"
+      }
+    ],
+    "ready": false,
+    "targetCarlaVersion": "1.0",
+    "targetPlatform": "Win64",
+    "engineVerified": false,
+    "productionAccepted": false
+  }
+}

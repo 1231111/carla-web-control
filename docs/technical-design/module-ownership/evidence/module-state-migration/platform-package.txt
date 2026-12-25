@@ -1,0 +1,2 @@
+C:\Users\abc\AppData\Local\Temp\aw-hil-platform-package-state-rdqhhtw7\platform.zip  SHA-256 0b06d2a3055b8bc18c3cf9f45ed8e3e73b2f67589f97321f5d5576c156a87330
+{"packageImportsOwnSource": true, "defaultDataDirectoriesInsidePackage": 5, "listenerStarted": false}

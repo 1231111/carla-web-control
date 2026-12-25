@@ -1,0 +1,43 @@
+{
+  "unusedLegacyDataFunctionsRemoved": 6,
+  "results": [
+    {
+      "project": "modules\\algorithm_center\\services\\algorithm-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 26, \"module\": \"algorithm-service\", \"service\": \"algorithm-runtime\", \"sharedContracts\": 11}"
+    },
+    {
+      "project": "modules\\cloud_control\\services\\cloud-control-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 16, \"module\": \"cloud-control-service\", \"service\": \"cloud-control\", \"sharedContracts\": 2}"
+    },
+    {
+      "project": "modules\\data_storage\\services\\ingestion-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 14, \"module\": \"ingestion-service\", \"service\": \"ingest\", \"sharedContracts\": 6}"
+    },
+    {
+      "project": "modules\\data_storage\\services\\replay-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 12, \"module\": \"replay-service\", \"service\": \"replay\", \"sharedContracts\": 6}"
+    },
+    {
+      "project": "modules\\data_storage\\services\\replication-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 13, \"module\": \"replication-service\", \"service\": \"replicate\", \"sharedContracts\": 5}"
+    },
+    {
+      "project": "modules\\data_storage\\services\\archive-service",
+      "layout": "passed",
+      "deployCheck": 0,
+      "output": "{\"files\": 13, \"module\": \"archive-service\", \"service\": \"archive\", \"sharedContracts\": 6}"
+    }
+  ],
+  "changedPythonSyntaxPassed": 9,
+  "productionServicesStarted": false
+}

@@ -1,0 +1,11 @@
+{
+  "source": "services",
+  "destination": ".local-cache/module-state-migration/legacy-services",
+  "files": 15139,
+  "bytes": 220801261.0,
+  "archiveContainsOnlyGeneratedFilesAndNotices": true,
+  "businessDataInArchive": false,
+  "reversible": true,
+  "oldRootExists": false,
+  "method": "Reversible same-workspace move; recursive deletion was rejected by automatic policy review"
+}

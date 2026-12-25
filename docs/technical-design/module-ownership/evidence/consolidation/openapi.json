@@ -1,0 +1,8 @@
+{
+  "pathsBefore": 155,
+  "pathsAfter": 155,
+  "changedPathDefinitions": [],
+  "changedSchemaDefinitions": [],
+  "identicalOpenApi": true,
+  "baselineSource": "temporary original monolithic app.main saved before module ownership refactor; legacy app aliases now resolve consolidated implementations"
+}

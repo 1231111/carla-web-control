@@ -1,0 +1,9 @@
+{
+  "name": "ingestion-service",
+  "kind": "service",
+  "api": "ingestion/api.py",
+  "business": "ingestion/application.py",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

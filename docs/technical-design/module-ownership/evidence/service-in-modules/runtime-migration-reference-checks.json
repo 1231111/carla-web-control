@@ -1,0 +1,71 @@
+{
+  "scope": "Post-migration executable deployment reference repair",
+  "changedFiles": [
+    "deploy/windows/requirements.txt",
+    "apps/sim-workstation/scripts/verify-tender-platform.cjs",
+    "apps/sim-workstation/src/modules/live-engine/services/brakeWasm.test.ts",
+    "deploy/cluster/README.md",
+    "deploy/systemd/README.md",
+    "deploy/carla/README.md"
+  ],
+  "checks": [
+    {
+      "command": "node node_modules/vitest/vitest.mjs run src/modules/live-engine/services/brakeWasm.test.ts",
+      "cwd": "apps/sim-workstation",
+      "exit": 0,
+      "testFilesPassed": 1,
+      "testsPassed": 5
+    },
+    {
+      "command": "node --check apps/sim-workstation/scripts/verify-tender-platform.cjs",
+      "cwd": ".",
+      "exit": 0
+    },
+    {
+      "check": "deploy/windows/requirements.txt relative include resolves to canonical simulation project requirements.txt",
+      "resolved": "modules/simulation/services/simulation-service/requirements.txt",
+      "exists": true
+    },
+    {
+      "check": "deploy/cluster/README.md module index and service config links resolve",
+      "linksPassed": 9
+    },
+    {
+      "check": "systemd run.sh, CARLA requirements, canonical platform main and gateway WASM source exist",
+      "passed": true
+    }
+  ],
+  "runtimeTestsPreviouslyPassed": 112,
+  "additionalFrontendTestsPassed": 5,
+  "combinedTargetedTestsPassed": 117,
+  "productionServicesStarted": false,
+  "fullFrontendSuiteRun": false,
+  "pythonVerificationEnvironment": {
+    "executable": "C:/Users/abc/AppData/Local/Temp/aw-hil-module-ownership-venv/Scripts/python.exe",
+    "pytest": "9.2.0",
+    "grpc": "1.68.1",
+    "httpx": "0.29.0",
+    "fastapi": "0.165.0",
+    "usedFor": "runtime migration compile/check and targeted Python tests"
+  },
+  "otherLocalEnvironments": [
+    {
+      "executable": ".venv/Scripts/python.exe",
+      "pytest": "missing",
+      "grpc": "missing",
+      "httpx": "missing",
+      "fastapi": "missing"
+    },
+    {
+      "executable": ".venv312/Scripts/python.exe",
+      "pytest": "missing",
+      "grpc": "missing",
+      "httpx": "missing",
+      "fastapi": "0.165.0"
+    }
+  ],
+  "limitations": [
+    "No production service or CARLA process was started",
+    "Full frontend suite was intentionally not run per targeted-test scope"
+  ]
+}

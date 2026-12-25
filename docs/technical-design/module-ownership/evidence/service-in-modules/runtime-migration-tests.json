@@ -1,0 +1,68 @@
+[
+  {
+    "service": "algorithm-service",
+    "pattern": "test_camera_service.py",
+    "exit": 0,
+    "output": "..Camera unavailable (RuntimeError)\n...\n----------------------------------------------------------------------\nRan 5 tests in 0.370s\n\nOK\n"
+  },
+  {
+    "service": "algorithm-service",
+    "pattern": "test_algorithm_runtime.py",
+    "exit": 0,
+    "output": ".\n----------------------------------------------------------------------\nRan 1 test in 0.032s\n\nOK\n"
+  },
+  {
+    "service": "cloud-control-service",
+    "pattern": "test_cloud_control.py",
+    "exit": 0,
+    "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.663s\n\nOK\n"
+  },
+  {
+    "service": "ingestion-service",
+    "pattern": "test_archive.py",
+    "exit": 0,
+    "output": "....................\n----------------------------------------------------------------------\nRan 20 tests in 0.661s\n\nOK\n"
+  },
+  {
+    "service": "replay-service",
+    "pattern": "test_replay.py",
+    "exit": 0,
+    "output": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.041s\n\nOK\n"
+  },
+  {
+    "service": "replication-service",
+    "pattern": "test_replication.py",
+    "exit": 0,
+    "output": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.017s\n\nOK\n"
+  },
+  {
+    "service": "archive-service",
+    "pattern": "test_cold_archive.py",
+    "exit": 0,
+    "output": "..............\n----------------------------------------------------------------------\nRan 14 tests in 0.440s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_braking_contract.py",
+    "exit": 0,
+    "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.038s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_algorithm_peer.py",
+    "exit": 0,
+    "output": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.071s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_raw_archive_storage.py",
+    "exit": 0,
+    "output": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.089s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_pid_baseline.py",
+    "exit": 0,
+    "output": "..............\n----------------------------------------------------------------------\nRan 14 tests in 0.003s\n\nOK\n"
+  }
+]

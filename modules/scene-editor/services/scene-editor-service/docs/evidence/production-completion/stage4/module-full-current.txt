@@ -1,0 +1,854 @@
+........................................................................ [  9%]
+........................................................................ [ 18%]
+.......................................F................................ [ 28%]
+........................................................................ [ 37%]
+........................................................................ [ 46%]
+...............................FFFF..................................... [ 56%]
+.............F.F.....................FF.............F..FFFFFFFFF........ [ 65%]
+........................................................................ [ 75%]
+........................................................................ [ 84%]
+........................................................................ [ 93%]
+.......................................F........                         [100%]
+================================== FAILURES ===================================
+________ test_receiving_body_and_upstream_share_one_original_deadline _________
+
+platform = <test_authoritative_export.Platform object at 0x000001627FEF2F90>
+
+    def test_receiving_body_and_upstream_share_one_original_deadline(platform):
+        async def check():
+            raw = json.dumps(REFERENCE).encode()
+            upstream_started = False
+            upstream_completed = False
+    
+            async def receive():
+                await asyncio.sleep(0.08)
+                return {"type": "http.request", "body": raw, "more_body": False}
+    
+            async def handler(req):
+                nonlocal upstream_started, upstream_completed
+                if req.url.path == VERSION_PATH:
+                    upstream_started = True
+                    await asyncio.sleep(0.08)
+                    upstream_completed = True
+                return platform(req)
+    
+            req = Request({"type": "http", "method": "POST", "headers": IDENTITY}, receive)
+            with pytest.raises(ExportError) as failure:
+                await authority.resolve_export_request(req, "https://platform.invalid", 0.12,
+                                                       lambda: httpx.MockTransport(handler))
+            assert (failure.value.code, failure.value.status) == ("upstream_unavailable", 502)
+            assert upstream_started and not upstream_completed
+    
+>       asyncio.run(check())
+
+test_authoritative_export.py:431: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def check():
+        raw = json.dumps(REFERENCE).encode()
+        upstream_started = False
+        upstream_completed = False
+    
+        async def receive():
+            await asyncio.sleep(0.08)
+            return {"type": "http.request", "body": raw, "more_body": False}
+    
+        async def handler(req):
+            nonlocal upstream_started, upstream_completed
+            if req.url.path == VERSION_PATH:
+                upstream_started = True
+                await asyncio.sleep(0.08)
+                upstream_completed = True
+            return platform(req)
+    
+        req = Request({"type": "http", "method": "POST", "headers": IDENTITY}, receive)
+        with pytest.raises(ExportError) as failure:
+            await authority.resolve_export_request(req, "https://platform.invalid", 0.12,
+                                                   lambda: httpx.MockTransport(handler))
+>       assert (failure.value.code, failure.value.status) == ("upstream_unavailable", 502)
+E       AssertionError: assert ('request_timeout', 408) == ('upstream_unavailable', 502)
+E         
+E         At index 0 diff: 'request_timeout' != 'upstream_unavailable'
+E         Use -v to get more diff
+
+test_authoritative_export.py:428: AssertionError
+______ test_road_xml_download_matches_summary_and_validation[straight-1] ______
+
+template = 'straight', roads = 1
+
+    @pytest.mark.parametrize("template,roads", [("straight", 1), ("curve", 1), ("cross", 12)])
+    def test_road_xml_download_matches_summary_and_validation(template, roads):
+        client = TestClient(main.app)
+        payload = {"template": template, "params": {"roadMu": 0.4}}
+        download = client.post(f"{PIPELINE}/generate-road", json=payload)
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "application/xml"
+        assert download.headers["x-road-template"] == "aw-hil.road-template/1"
+        assert download.headers["content-disposition"] == 'attachment; filename="road.xodr"'
+        digest = hashlib.sha256(download.content).hexdigest()
+        assert download.headers["x-road-sha256"] == digest
+        summary = client.post(f"{PIPELINE}/generate-road", json={**payload, "format": "summary"}).json()
+        assert "xodr" not in summary and summary["roadMu"] == 0.4
+        check = client.post(f"{PIPELINE}/validate-xodr", content=download.content).json()
+        assert check["pipeline"] == "aw-hil.scene-pipeline/1"
+        assert check["contract"] == summary["contract"] == "aw-hil.road-template/1"
+>       assert check["passed"] is summary["validation"]["passed"] is True
+E       assert False is True
+
+test_contracts.py:224: AssertionError
+_______ test_road_xml_download_matches_summary_and_validation[curve-1] ________
+
+template = 'curve', roads = 1
+
+    @pytest.mark.parametrize("template,roads", [("straight", 1), ("curve", 1), ("cross", 12)])
+    def test_road_xml_download_matches_summary_and_validation(template, roads):
+        client = TestClient(main.app)
+        payload = {"template": template, "params": {"roadMu": 0.4}}
+        download = client.post(f"{PIPELINE}/generate-road", json=payload)
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "application/xml"
+        assert download.headers["x-road-template"] == "aw-hil.road-template/1"
+        assert download.headers["content-disposition"] == 'attachment; filename="road.xodr"'
+        digest = hashlib.sha256(download.content).hexdigest()
+        assert download.headers["x-road-sha256"] == digest
+        summary = client.post(f"{PIPELINE}/generate-road", json={**payload, "format": "summary"}).json()
+        assert "xodr" not in summary and summary["roadMu"] == 0.4
+        check = client.post(f"{PIPELINE}/validate-xodr", content=download.content).json()
+        assert check["pipeline"] == "aw-hil.scene-pipeline/1"
+        assert check["contract"] == summary["contract"] == "aw-hil.road-template/1"
+>       assert check["passed"] is summary["validation"]["passed"] is True
+E       assert False is True
+
+test_contracts.py:224: AssertionError
+_______ test_road_xml_download_matches_summary_and_validation[cross-12] _______
+
+template = 'cross', roads = 12
+
+    @pytest.mark.parametrize("template,roads", [("straight", 1), ("curve", 1), ("cross", 12)])
+    def test_road_xml_download_matches_summary_and_validation(template, roads):
+        client = TestClient(main.app)
+        payload = {"template": template, "params": {"roadMu": 0.4}}
+        download = client.post(f"{PIPELINE}/generate-road", json=payload)
+        assert download.status_code == 200
+        assert download.headers["content-type"] == "application/xml"
+        assert download.headers["x-road-template"] == "aw-hil.road-template/1"
+        assert download.headers["content-disposition"] == 'attachment; filename="road.xodr"'
+        digest = hashlib.sha256(download.content).hexdigest()
+        assert download.headers["x-road-sha256"] == digest
+        summary = client.post(f"{PIPELINE}/generate-road", json={**payload, "format": "summary"}).json()
+        assert "xodr" not in summary and summary["roadMu"] == 0.4
+        check = client.post(f"{PIPELINE}/validate-xodr", content=download.content).json()
+        assert check["pipeline"] == "aw-hil.scene-pipeline/1"
+        assert check["contract"] == summary["contract"] == "aw-hil.road-template/1"
+>       assert check["passed"] is summary["validation"]["passed"] is True
+E       assert False is True
+
+test_contracts.py:224: AssertionError
+___________ test_road_rejects_missing_geometry_and_unknown_template ___________
+
+    def test_road_rejects_missing_geometry_and_unknown_template():
+        client = TestClient(main.app)
+        xml = b'<OpenDRIVE><header revMajor="1" revMinor="6"/><road id="1"/></OpenDRIVE>'
+        result = client.post(f"{PIPELINE}/validate-xodr", content=xml).json()
+        assert result["passed"] is False
+>       assert any(c["name"] == "geometry-length-continuity" and not c["passed"] for c in result["checks"])
+E       assert False
+E        +  where False = any(<generator object test_road_rejects_missing_geometry_and_unknown_template.<locals>.<genexpr> at 0x00000162142086C0>)
+
+test_contracts.py:234: AssertionError
+____ test_catalog_and_generation_return_real_sources_preview_and_download _____
+
+    def test_catalog_and_generation_return_real_sources_preview_and_download():
+        api = client()
+        catalog = checked(api.get(URL + "/templates"))
+        assert catalog["maxXodrBytes"] == 2 * 1024 * 1024
+        assert {row["id"] for row in catalog["templates"]} == {
+            "straight", "curve", "cross", "t-junction", "roundabout", "merge"}
+        defaults = catalog["templates"][0]["defaults"]
+        for row in catalog["templates"]:
+            assert routes.GenerateRoad.model_validate(row["defaults"]).parameters.template == row["id"]
+            assert row["name"]
+        defaults["segments"] = [{"roadId": "0", "startM": 10, "endM": 30, "roadMu": 0.32}]
+>       data = checked(api.post(URL + "/generate", json=defaults))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_road_routes.py:74: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+response = <Response [501 Not Implemented]>
+
+    def checked(response):
+>       assert response.status_code == 200, response.text[:1024]
+E       AssertionError: {"code":501,"message":"实际Node/Pyodide/roadgen版本探针与锁定版本不符","issues":[],"outcomeUnknown":false}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+test_road_routes.py:56: AssertionError
+_ test_import_rejects_broken_junction_and_lane_links_even_without_an_expected_hash _
+
+    def test_import_rejects_broken_junction_and_lane_links_even_without_an_expected_hash():
+        api = client()
+        designs = checked(api.get(URL + "/templates"))["templates"]
+        cross = next(row["defaults"] for row in designs if row["id"] == "cross")
+>       data = checked(api.post(URL + "/generate", json=cross))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_road_routes.py:106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+response = <Response [501 Not Implemented]>
+
+    def checked(response):
+>       assert response.status_code == 200, response.text[:1024]
+E       AssertionError: {"code":501,"message":"实际Node/Pyodide/roadgen版本探针与锁定版本不符","issues":[],"outcomeUnknown":false}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+test_road_routes.py:56: AssertionError
+_______________ test_busy_or_timeout_does_not_retry[error0-503] _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001621410EC30>
+error = RoadgenBusy('执行槽已满'), status = 503
+
+    @pytest.mark.parametrize("error,status", [(routes.RoadgenBusy("执行槽已满"), 503), (TimeoutError(), 504)])
+    def test_busy_or_timeout_does_not_retry(monkeypatch, error, status):
+        attempts = []
+    
+        def unavailable(*args):
+            attempts.append(args)
+            raise error
+    
+>       monkeypatch.setattr(routes, "generate", unavailable)
+E       AttributeError: <module 'app.road_routes' from 'D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\road_routes.py'> has no attribute 'generate'
+
+test_road_routes.py:262: AttributeError
+_______________ test_busy_or_timeout_does_not_retry[error1-504] _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000162141CE930>
+error = TimeoutError(), status = 504
+
+    @pytest.mark.parametrize("error,status", [(routes.RoadgenBusy("执行槽已满"), 503), (TimeoutError(), 504)])
+    def test_busy_or_timeout_does_not_retry(monkeypatch, error, status):
+        attempts = []
+    
+        def unavailable(*args):
+            attempts.append(args)
+            raise error
+    
+>       monkeypatch.setattr(routes, "generate", unavailable)
+E       AttributeError: <module 'app.road_routes' from 'D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\road_routes.py'> has no attribute 'generate'
+
+test_road_routes.py:262: AttributeError
+_____________________ test_runner_failure_is_not_success ______________________
+
+parameters = RoadParameters(template='straight', lengthM=120.0, radiusM=None, approachLengthM=None, lanesPerDirection=1, laneWidthM=3.5, shoulderWidthM=None, sidewalkWidthM=None, marking='solid', signals=[])
+road_mu = 0.8, segments = None
+
+    def generate(parameters, road_mu=.8, segments=None):
+>       try: asyncio.get_running_loop()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       RuntimeError: no running event loop
+
+app\roadgen_engine.py:244: RuntimeError
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000016214188A40>
+tmp_path = WindowsPath('C:/Users/abc/AppData/Local/Temp/pytest-of-abc/pytest-139/test_runner_failure_is_not_suc0')
+
+    def test_runner_failure_is_not_success(monkeypatch, tmp_path):
+        monkeypatch.setenv("SCENE_EDITOR_ROADGEN_HOME", str(tmp_path))
+        with patch("app.roadgen_engine.subprocess.run",
+                   return_value=subprocess.CompletedProcess([], 2, b"", b"rejected")):
+            with pytest.raises(ValueError, match="拒绝"):
+>               generate(parameters("straight"))
+
+test_roadgen_engine.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:195: in _admitted
+    home, lock, executable, files = await asyncio.to_thread(_trusted_files)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\threads.py:25: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\concurrent\futures\thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:115: in _trusted_files
+    if _sha_file(file) != digest:
+       ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+file = WindowsPath('C:/Users/abc/AppData/Local/Temp/pytest-of-abc/pytest-139/test_runner_failure_is_not_suc0/wheel/roadgen-0.47.3.dev3-cp313-cp313-pyodide_2025_0_wasm32.whl')
+
+    def _sha_file(file):
+        file = Path(file).absolute()
+        if not file.is_file() or file.is_symlink() or file.resolve() != file:
+>           raise RoadgenUnavailable("道路工具文件缺失或被重定向")
+E           app.roadgen_validate.RoadgenUnavailable: 道路工具文件缺失或被重定向
+
+app\roadgen_engine.py:96: RoadgenUnavailable
+_______________________ test_runner_cleanup_on_timeout ________________________
+
+    def test_runner_cleanup_on_timeout():
+        directories = []
+    
+        def timeout(*args, **kwargs):
+            directories.append(kwargs["cwd"])
+            raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+    
+        with patch("app.roadgen_engine.subprocess.run", side_effect=timeout):
+            for _ in range(2):
+                with pytest.raises(TimeoutError):
+>                   generate(parameters("straight"))
+
+test_roadgen_engine.py:94: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+______ test_large_segment_list_and_high_precision_are_not_wasm_geometry _______
+
+    def test_large_segment_list_and_high_precision_are_not_wasm_geometry():
+        # This valid document exceeds the geometry IPC limit when mistakenly sent
+        # through that channel. Every interval must still appear on both lanes.
+        p = RoadParameters(template="straight", lengthM=1200, laneWidthM=3.5, lanesPerDirection=1,
+                           signals=[dict(x=1.123456789012345, y=-1.8, z=3.25, yawDeg=180)])
+        mu = 0.12345678901234567
+        segments = [FrictionSegment(roadId="0", startM=i, endM=i + .75, roadMu=mu) for i in range(1000)]
+        assert len(json.dumps([s.model_dump() for s in segments])) > 65536
+>       result = generate(p, .8, segments)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_roadgen_engine.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+_________________ test_real_three_lane_templates[straight-0] __________________
+
+template = 'straight', expected = 0
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+___________________ test_real_three_lane_templates[curve-0] ___________________
+
+template = 'curve', expected = 0
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+__________________ test_real_three_lane_templates[cross-36] ___________________
+
+template = 'cross', expected = 36
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+________________ test_real_three_lane_templates[t-junction-18] ________________
+
+template = 't-junction', expected = 18
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+___________________ test_real_three_lane_templates[merge-6] ___________________
+
+template = 'merge', expected = 6
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+________________ test_real_three_lane_templates[roundabout-36] ________________
+
+template = 'roundabout', expected = 36
+
+    @pytest.mark.parametrize("template,expected", [
+        ("straight", 0), ("curve", 0), ("cross", 36),
+        ("t-junction", 18), ("merge", 6), ("roundabout", 36),
+    ])
+    def test_real_three_lane_templates(template, expected):
+        p = RoadParameters.model_validate({**parameters(template).model_dump(), "lanesPerDirection": 3,
+                                           "marking": "broken", "shoulderWidthM": 1, "sidewalkWidthM": 1.5})
+>       result = generate(p)
+                 ^^^^^^^^^^^
+
+test_roadgen_engine.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = json.loads(value)
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+____________ test_geometric_foldover_even_if_xsd_lengths_are_valid ____________
+
+    def test_geometric_foldover_even_if_xsd_lengths_are_valid():
+        p = RoadParameters(template="merge", lengthM=20, lanesPerDirection=3, laneWidthM=5,
+                           shoulderWidthM=10, sidewalkWidthM=10)
+        with pytest.raises(ValueError, match="折返"):
+>           generate(p)
+
+test_roadgen_engine.py:149: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+app\roadgen_engine.py:245: in generate
+    except RuntimeError: return asyncio.run(generate_async(parameters, road_mu, segments))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+app\roadgen_engine.py:240: in generate_async
+    return await _admitted(parameters, road_mu, segments, timeout=timeout, cancel_event=cancel_event)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\roadgen_engine.py:202: in _admitted
+    version = _version_receipt(probe["stdout"], lock)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+value = 'Loading roadgen\nLoaded roadgen\n{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}\n'
+expected = {'pyodide': '0.28.3', 'pyodideLicense': 'MPL-2.0', 'roadgenLicense': 'Apache-2.0', 'roadgenRuntime': '0.47.3-dev.3', ...}
+
+    def _version_receipt(value, expected):
+        try:
+            version = next(json.loads(line) for line in reversed(value.splitlines()) if line.lstrip().startswith("{"))
+            if (type(version) is not dict or set(version) != {"node", "pyodide", "roadgen"}
+                    or not isinstance(version["node"], str) or not version["node"].startswith("v24.")
+                    or version["pyodide"] != expected["pyodide"] or version["roadgen"] != expected["roadgenRuntime"]):
+                raise ValueError("wrong versions")
+            return version
+        except (ValueError, TypeError, KeyError):
+>           raise RoadgenUnavailable("实际Node/Pyodide/roadgen版本探针与锁定版本不符") from None
+E           app.roadgen_validate.RoadgenUnavailable: 实际Node/Pyodide/roadgen版本探针与锁定版本不符
+
+app\roadgen_engine.py:158: RoadgenUnavailable
+_ EditorToolTests.test_historical_file_or_manifest_tampering_keeps_active_pointer _
+
+self = <test_editor_tools.EditorToolTests testMethod=test_historical_file_or_manifest_tampering_keeps_active_pointer>
+
+    def test_historical_file_or_manifest_tampering_keeps_active_pointer(self):
+        legacy,state=self.legacy_release()
+        archive,digest=self.package('runtime','current.zip');current=self.temp/'current'
+>       editor.extract(argparse.Namespace(archive=archive,sha256=digest,destination=current))
+
+..\tests\test_editor_tools.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\editor.py:238: in extract
+    stage.rename(dest)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Users/abc/AppData/Local/Temp/tmpkml_mvkj/tmpa0sbt671/unpacked')
+target = WindowsPath('C:/Users/abc/AppData/Local/Temp/tmpkml_mvkj/current')
+
+    def rename(self, target):
+        """
+        Rename this path to the target path.
+    
+        The target path may be absolute or relative. Relative paths are
+        interpreted relative to the current working directory, *not* the
+        directory of the Path object.
+    
+        Returns the new Path instance pointing to the target path.
+        """
+>       os.rename(self, target)
+E       PermissionError: [WinError 5] 拒绝访问。: 'C:\\Users\\abc\\AppData\\Local\\Temp\\tmpkml_mvkj\\tmpa0sbt671\\unpacked' -> 'C:\\Users\\abc\\AppData\\Local\\Temp\\tmpkml_mvkj\\current'
+
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py:1363: PermissionError
+---------------------------- Captured stdout call -----------------------------
+package=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\legacy-fixture.zip
+sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48
+files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\legacy-fixture.zip sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48 files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\tmpea3g0w4g\unpacked files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\legacy-fixture.zip sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48 files=49
+extracted=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\legacy
+package=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\current.zip
+sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48
+files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\current.zip sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48 files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\tmpa0sbt671\unpacked files=49
+verified=C:\Users\abc\AppData\Local\Temp\tmpkml_mvkj\current.zip sha256=d5553a1833f6d47aa6f5f11a643172f5947ae65a99682a2ba50a655cbf559c48 files=49
+============================== warnings summary ===============================
+..\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED test_authoritative_export.py::test_receiving_body_and_upstream_share_one_original_deadline
+FAILED test_contracts.py::test_road_xml_download_matches_summary_and_validation[straight-1]
+FAILED test_contracts.py::test_road_xml_download_matches_summary_and_validation[curve-1]
+FAILED test_contracts.py::test_road_xml_download_matches_summary_and_validation[cross-12]
+FAILED test_contracts.py::test_road_rejects_missing_geometry_and_unknown_template
+FAILED test_road_routes.py::test_catalog_and_generation_return_real_sources_preview_and_download
+FAILED test_road_routes.py::test_import_rejects_broken_junction_and_lane_links_even_without_an_expected_hash
+FAILED test_road_routes.py::test_busy_or_timeout_does_not_retry[error0-503]
+FAILED test_road_routes.py::test_busy_or_timeout_does_not_retry[error1-504]
+FAILED test_roadgen_engine.py::test_runner_failure_is_not_success - app.roadg...
+FAILED test_roadgen_engine.py::test_runner_cleanup_on_timeout - app.roadgen_v...
+FAILED test_roadgen_engine.py::test_large_segment_list_and_high_precision_are_not_wasm_geometry
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[straight-0] - a...
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[curve-0] - app....
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[cross-36] - app...
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[t-junction-18]
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[merge-6] - app....
+FAILED test_roadgen_engine.py::test_real_three_lane_templates[roundabout-36]
+FAILED test_roadgen_engine.py::test_geometric_foldover_even_if_xsd_lengths_are_valid
+FAILED ..\tests\test_editor_tools.py::EditorToolTests::test_historical_file_or_manifest_tampering_keeps_active_pointer
+20 failed, 748 passed, 2 warnings in 142.10s (0:02:22)

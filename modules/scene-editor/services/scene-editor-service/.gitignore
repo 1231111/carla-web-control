@@ -1,0 +1,10 @@
+.local-tools.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+.venv/
+web/node_modules/
+web/dist/
+releases/
+.modeling/

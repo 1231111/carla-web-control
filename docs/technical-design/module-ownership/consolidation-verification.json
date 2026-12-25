@@ -1,0 +1,143 @@
+{
+  "schemaVersion": "aw-hil.module-consolidation-verification/1",
+  "scope": "Top-level module consolidation with data_storage; source package and business behavior verification only",
+  "topLevelDirectories": [
+    "_shared",
+    "algorithm_center",
+    "data_storage",
+    "platform",
+    "scene-editor",
+    "simulation"
+  ],
+  "httpPersistenceCompatibility": {
+    "tests": 64,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 43,
+    "passedSubtests": 21,
+    "evidence": "evidence/consolidation/final-http.txt",
+    "selection": "exact 43 previously passing nodes from backend-final-http.xml mapped to final nested paths"
+  },
+  "publicApiCompositionAndAlgorithm": {
+    "tests": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 26,
+    "passedSubtests": 4,
+    "evidence": "evidence/consolidation/final-public-api.txt"
+  },
+  "legacyAliases": {
+    "checked": 71,
+    "sameObjectAndPatch": "passed",
+    "importedAppMain": false,
+    "evidence": "evidence/consolidation/aliases-paths.json"
+  },
+  "defaultPaths": {
+    "checked": 6,
+    "status": "unchanged",
+    "probeWrites": false,
+    "evidence": "evidence/consolidation/aliases-paths.json"
+  },
+  "openapi": {
+    "pathsBefore": 155,
+    "pathsAfter": 155,
+    "changedPathDefinitions": [],
+    "changedSchemaDefinitions": [],
+    "identicalOpenApi": true,
+    "baselineSource": "temporary original monolithic app.main saved before module ownership refactor; legacy app aliases now resolve consolidated implementations"
+  },
+  "moduleEntries": [
+    {
+      "name": "platform-list",
+      "arguments": [
+        "modules/platform/deploy/check.py",
+        "--list-tests"
+      ],
+      "exit": 0,
+      "listedTestModules": 42
+    },
+    {
+      "name": "simulation-list",
+      "arguments": [
+        "modules/simulation/deploy/check.py",
+        "--list-tests"
+      ],
+      "exit": 0,
+      "listedTestModules": 24
+    },
+    {
+      "name": "data-storage-list",
+      "arguments": [
+        "modules/data_storage/deploy/check.py",
+        "--list-tests"
+      ],
+      "exit": 0,
+      "listedTestModules": 7
+    },
+    {
+      "name": "nested-resources-test",
+      "arguments": [
+        "modules/platform/modules/resources/deploy/check.py",
+        "--test"
+      ],
+      "exit": 0,
+      "listedTestModules": null
+    },
+    {
+      "name": "nested-data-storage-import",
+      "arguments": [
+        "modules/data_storage/modules/data_center/deploy/check.py",
+        "--import"
+      ],
+      "exit": 0,
+      "listedTestModules": null
+    },
+    {
+      "name": "nested-replay-import",
+      "arguments": [
+        "modules/data_storage/modules/replay/deploy/check.py",
+        "--import"
+      ],
+      "exit": 0,
+      "listedTestModules": null
+    },
+    {
+      "name": "data-storage-import",
+      "arguments": [
+        "modules/data_storage/deploy/check.py",
+        "--import"
+      ],
+      "exit": 0,
+      "listedTestModules": null
+    }
+  ],
+  "storageIsolation": "All test data in fresh temporary directories; no real CARLA connection; HTTP child algorithm catalogs retain distinct temporary directories",
+  "baseline": "Original whole-suite failures remain documented in prior report and were not rerun or reclassified by this directory-only verification",
+  "warnings": [
+    "Existing OpenTelemetry deprecation",
+    "Existing Starlette TestClient/httpx deprecation"
+  ],
+  "unchangedFrontend": "No frontend implementation changed by this consolidation, so unrelated frontend full suite was not rerun",
+  "productionAccepted": false,
+  "serviceSwitchPerformed": false,
+  "releaseAndBoundaryTests": {
+    "passed": 15,
+    "subtestsPassed": 689,
+    "failed": 0,
+    "evidence": "evidence/consolidation/release-final.txt"
+  },
+  "storagePackageEntries": {
+    "roles": [
+      "ingest",
+      "archive"
+    ],
+    "passed": 2,
+    "evidence": "evidence/consolidation/storage-package-entries.json"
+  },
+  "sourceCompilation": "passed",
+  "contractPublishCheck": "passed",
+  "moduleBoundaryCheck": "passed",
+  "diffCheck": "passed"
+}

@@ -1,0 +1,323 @@
+{
+  "schemaVersion": "aw-hil.module-ownership-verification/1",
+  "modules": 19,
+  "movedEndpointBodies": 123,
+  "movedDtoDeclarations": 94,
+  "endpointBodiesUnchanged": true,
+  "affectedTestFiles": 90,
+  "tests": {
+    "passed": 978,
+    "failed": 0
+  },
+  "compatibilityTests": {
+    "passed": 2
+  },
+  "moduleEntryChecks": {
+    "passed": 19
+  },
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "outDir": "apps/sim-workstation/.module-builds/module-ownership-20261224",
+    "existingDistUntouched": true
+  },
+  "warnings": [
+    "factory-panorama.jpg is resolved at runtime",
+    "Existing bundle size warning over 500kB"
+  ],
+  "moduleOwnership": [
+    {
+      "id": "algorithms",
+      "methods": [
+        "listRunAlgorithms",
+        "registerCarlaPidBaseline",
+        "listAlgorithms",
+        "getAlgorithm",
+        "createAlgorithm",
+        "updateAlgorithm",
+        "healthCheckAlgorithm"
+      ],
+      "dependencies": [],
+      "tests": 3
+    },
+    {
+      "id": "business-loop",
+      "methods": [
+        "listRequirements",
+        "createRequirement",
+        "updateRequirement",
+        "deleteRequirement",
+        "requirementTraceability",
+        "listDefects",
+        "createDefect",
+        "updateDefect",
+        "listAcceptances",
+        "createAcceptance"
+      ],
+      "dependencies": [
+        "projects"
+      ],
+      "tests": 1
+    },
+    {
+      "id": "closed-loop",
+      "methods": [],
+      "dependencies": [
+        "cloud-control",
+        "resource-library",
+        "scenarios",
+        "simulation"
+      ],
+      "tests": 2
+    },
+    {
+      "id": "cloud-control",
+      "methods": [
+        "fleetReadiness",
+        "fleetPreflight",
+        "createFleetRun",
+        "fleetRuns",
+        "fleetRun",
+        "fleetAction",
+        "fleetReplay"
+      ],
+      "dependencies": [
+        "requirements",
+        "resource-library",
+        "tasks"
+      ],
+      "tests": 1
+    },
+    {
+      "id": "dashboard",
+      "methods": [],
+      "dependencies": [
+        "algorithms",
+        "evaluation",
+        "live-engine",
+        "projects",
+        "requirements",
+        "resource-library",
+        "scenarios",
+        "simulation",
+        "tasks"
+      ],
+      "tests": 11
+    },
+    {
+      "id": "data-center",
+      "methods": [
+        "getDataCenterOverview",
+        "listCatalog",
+        "getLineage",
+        "listArchivePolicies",
+        "createArchivePolicy",
+        "deleteArchivePolicy",
+        "listArchives",
+        "archiveRun",
+        "deleteArchive",
+        "listExports",
+        "createExport",
+        "deleteExport",
+        "downloadExport",
+        "cleanupDataCenter"
+      ],
+      "dependencies": [],
+      "tests": 2
+    },
+    {
+      "id": "evaluation",
+      "methods": [
+        "listMetrics",
+        "createMetric",
+        "updateMetric",
+        "listEvaluationRules",
+        "createEvaluationRule",
+        "evaluateRun",
+        "listEvaluations"
+      ],
+      "dependencies": [
+        "data-center",
+        "tasks"
+      ],
+      "tests": 2
+    },
+    {
+      "id": "live-engine",
+      "methods": [
+        "getCarlaVersions",
+        "selectCarlaVersion",
+        "createGatewayRun",
+        "initializeGatewayRun",
+        "brakeTrialAction",
+        "reconcileGatewayRun",
+        "advanceGatewayRun",
+        "releaseGatewayRun",
+        "gatewayRunAction",
+        "runBaselineLoop",
+        "runSensorAlgorithmLoop",
+        "getGatewayRun",
+        "getGatewayEngineStatus"
+      ],
+      "dependencies": [
+        "algorithms",
+        "resource-library",
+        "scenarios",
+        "simulation"
+      ],
+      "tests": 29
+    },
+    {
+      "id": "projects",
+      "methods": [
+        "listProjects",
+        "getProject",
+        "createProject",
+        "updateProject",
+        "archiveProject",
+        "deleteProject"
+      ],
+      "dependencies": [],
+      "tests": 2
+    },
+    {
+      "id": "reports",
+      "methods": [],
+      "dependencies": [],
+      "tests": 0
+    },
+    {
+      "id": "requirements",
+      "methods": [
+        "capabilityRegistry"
+      ],
+      "dependencies": [],
+      "tests": 3
+    },
+    {
+      "id": "resource-library",
+      "methods": [
+        "listResources",
+        "getResource",
+        "createResource",
+        "updateResource",
+        "deleteResource",
+        "exportResource",
+        "importResource",
+        "getDynamicsReport",
+        "getDynamicsCapabilityMatrix"
+      ],
+      "dependencies": [],
+      "tests": 4
+    },
+    {
+      "id": "resources",
+      "methods": [
+        "getMonitoring"
+      ],
+      "dependencies": [],
+      "tests": 2
+    },
+    {
+      "id": "scenarios",
+      "methods": [
+        "nativeCapture",
+        "listScenarios",
+        "getScenario",
+        "createScenario",
+        "updateScenario",
+        "importScenario",
+        "importStandardSceneFile",
+        "listStandardSceneFiles",
+        "downloadStandardSceneFile",
+        "loadOpenDrive",
+        "getOpenDriveLoad",
+        "listScenarioVersions",
+        "getScenarioVersion",
+        "exportScenario"
+      ],
+      "dependencies": [
+        "projects"
+      ],
+      "tests": 2
+    },
+    {
+      "id": "service-consoles",
+      "methods": [],
+      "dependencies": [],
+      "tests": 1
+    },
+    {
+      "id": "simulation",
+      "methods": [
+        "getEngineStatus",
+        "startRun",
+        "createRun",
+        "runTimeline",
+        "runFrame",
+        "getRun",
+        "retryRun",
+        "pauseRun",
+        "resumeRun",
+        "stopRun",
+        "stepRun",
+        "getRunState",
+        "listReplays",
+        "getReplay",
+        "deleteReplay"
+      ],
+      "dependencies": [
+        "scenarios"
+      ],
+      "tests": 21
+    },
+    {
+      "id": "system",
+      "methods": [
+        "listUsers",
+        "createUser",
+        "updateUser",
+        "deleteUser",
+        "listAuditLogs"
+      ],
+      "dependencies": [],
+      "tests": 2
+    },
+    {
+      "id": "tasks",
+      "methods": [
+        "listTestPlans",
+        "createTestPlan",
+        "updateTestPlan",
+        "deleteTestPlan",
+        "generateTasksFromPlan",
+        "listTestTasks",
+        "getTestTask",
+        "getTestTaskPreflight",
+        "createTestTask",
+        "updateTestTask",
+        "submitTestTask",
+        "cancelTestTask",
+        "retryTestTask",
+        "getTaskEvaluation"
+      ],
+      "dependencies": [
+        "algorithms",
+        "cloud-control",
+        "projects",
+        "resource-library",
+        "scenarios"
+      ],
+      "tests": 3
+    },
+    {
+      "id": "workstation",
+      "methods": [],
+      "dependencies": [
+        "scenarios",
+        "simulation"
+      ],
+      "tests": 4
+    }
+  ]
+}

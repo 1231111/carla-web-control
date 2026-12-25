@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "simulation",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.simulation.domain.capability_registry",
+    "modules.simulation.domain.carla_collision_evidence",
+    "modules.simulation.domain.checkpoint_timing",
+    "modules.simulation.domain.dynamics_evidence",
+    "modules.simulation.domain.run_traffic",
+    "modules.simulation.domain.sensor_fault_evidence",
+    "modules.simulation.domain.simulation",
+    "modules.simulation.api.router"
+  ],
+  "components": [
+    "modules/live_engine",
+    "modules/workstation"
+  ]
+}

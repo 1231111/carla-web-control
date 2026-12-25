@@ -1,0 +1,10 @@
+"""Check the management platform feature."""
+from pathlib import Path
+import sys
+
+_ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "app/main.py").is_file() and (parent / "modules/_shared").is_dir())
+sys.path.insert(0, str(_ROOT))
+from modules._shared.deployment import check
+
+if __name__ == "__main__":
+    raise SystemExit(check(__file__))

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "aw-hil.content-pack-tools/1",
+  "targetPlatform": "Win64",
+  "carlaVersion": "1.0",
+  "baseRelease": "carla-1.0-Win64",
+  "sources": {
+    "pack": {
+      "path": "Tools/carla_pack.py",
+      "sha256": "ade85358550057fbe5d1f8092dfa7205b2b8b83647d6bce2fb3bb24340d16f7a",
+      "version": "0.2.0",
+      "license": "MIT"
+    },
+    "walker": {
+      "path": "Skills/ue58/import-carla-ue58-walker/scripts/editor/walker_editor.py",
+      "sha256": "1442ccb8e54cc6cb09d96e4d6e6d84311d026ff3e0a610fc273ec2ab9bbe2172",
+      "license": "MIT"
+    },
+    "prop": {
+      "path": "Skills/ue58/import-carla-ue58-prop/scripts/editor/import_prop_editor.py",
+      "sha256": "359a91a7aeeba43be792744033c30c50c0b9d2918ce2d6b743f7a1c022f32a44",
+      "license": "MIT"
+    }
+  }
+}

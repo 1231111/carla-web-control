@@ -1,0 +1,105 @@
+{
+  "release": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261223-modeling-production",
+  "packageSha256": "80f9dd2ff4340aac00bbd78af863ec74b08d55bd0dbd9a1ade45af18b04c75f4",
+  "oldPlatformPid": 51048,
+  "oldEditorPid": 48904,
+  "platformBefore": {
+    "connected": true,
+    "adapter": "carla-gateway",
+    "engine": "CARLAGateway",
+    "status": "idle",
+    "capabilities": {
+      "observe": true,
+      "runLifecycle": true,
+      "synchronousStep": true,
+      "pause": true,
+      "rawRecording": false,
+      "algorithmExecution": false
+    },
+    "run": null,
+    "runRecord": null,
+    "mapId": null,
+    "source": "carla-gateway",
+    "reason": null
+  },
+  "gatewayBefore": {
+    "running": true,
+    "rpc_port_open": true,
+    "host": "127.0.0.1",
+    "port": 2000,
+    "processes": [
+      {
+        "pid": 45520,
+        "name": "CarlaUnreal.exe",
+        "path": null
+      },
+      {
+        "pid": 45220,
+        "name": "CarlaUnreal-Win64-Shipping.exe",
+        "path": null
+      }
+    ],
+    "pid": 45520,
+    "carla_root": "U:\\tool\\Carla-1.0-Win64-Shipping",
+    "executable": "U:\\tool\\Carla-1.0-Win64-Shipping\\CarlaUnreal.exe",
+    "args": [
+      "-quality-level=Medium",
+      "-carla-rpc-port=2000",
+      "-RenderOffScreen",
+      "-nosound",
+      "-benchmark",
+      "-fps=30",
+      "-ResX=960",
+      "-ResY=540"
+    ],
+    "render": {
+      "profile": "medium",
+      "quality_level": "Medium",
+      "width": 960,
+      "height": 540,
+      "fps": 30,
+      "offscreen": true,
+      "log": false
+    },
+    "last_error": null
+  },
+  "assetResponseShaBefore": "f03007444216a0ae1db901ca98bf6a2f7f6067118a39f677a2a706f1e7909aaa",
+  "testsImportedIntoProduction": false,
+  "carlaPid": 45220,
+  "gatewayPid": 30196,
+  "platformParentPid": 24120,
+  "editorParentPid": 27984,
+  "deployed": true,
+  "platformAfter": {
+    "connected": true,
+    "adapter": "carla-gateway",
+    "engine": "CARLAGateway",
+    "status": "idle",
+    "capabilities": {
+      "observe": true,
+      "runLifecycle": true,
+      "synchronousStep": true,
+      "pause": true,
+      "rawRecording": false,
+      "algorithmExecution": false
+    },
+    "run": null,
+    "runRecord": null,
+    "mapId": null,
+    "source": "carla-gateway",
+    "reason": null
+  },
+  "modelingPageHttp": 200,
+  "composePageHttp": 200,
+  "authenticatedSpecsHttp": 200,
+  "authenticatedDraftsHttp": 200,
+  "authenticatedAssetsHttp": 200,
+  "blender": {
+    "available": true,
+    "version": "Blender 4.5.18 LTS"
+  },
+  "assetCatalogueUnchanged": true,
+  "gatewayIdentityUnchanged": true,
+  "productionAccepted": false,
+  "modelingHome": "C:\\Users\\Administrator\\AppData\\Local\\aw-hil\\scene-editor\\modeling"
+}

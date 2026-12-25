@@ -1,0 +1,9 @@
+{
+  "name": "replication-service",
+  "kind": "service",
+  "api": "main.py",
+  "business": "replication",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

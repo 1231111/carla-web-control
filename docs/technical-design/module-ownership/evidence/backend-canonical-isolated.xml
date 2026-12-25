@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="88" time="7.958" timestamp="2026-12-24T18:22:49.225364+08:00" hostname="HSNE-LP1418"><testcase classname="modules.business_loop.tests.test_business_loop.PureLoopTest" name="test_acceptance_gate" time="0.001" /><testcase classname="modules.business_loop.tests.test_business_loop.PureLoopTest" name="test_defect_close_requires_retest_pass" time="0.000" /><testcase classname="modules.business_loop.tests.test_business_loop.PureLoopTest" name="test_duplicate_case_identity_rejected" time="0.000" /><testcase classname="modules.business_loop.tests.test_business_loop.PureLoopTest" name="test_normalize_preserves_identity_and_expectations" time="0.000" /><testcase classname="modules.business_loop.tests.test_business_loop.LoopApiTest" name="test_full_loop" time="0.154" /><testcase classname="modules.business_loop.tests.test_business_loop.PreflightReadyTest" name="test_ready_when_all_gating_checks_pass" time="0.010" /><testcase classname="modules.business_loop.tests.test_business_loop.NativeEvaluationPassTest" name="test_native_run_can_pass" time="0.014" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_blocked_fsync_does_not_block_producer_or_free_slots_early" time="0.005" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_bounds_and_native_clock" time="0.022" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_command_reuse_rejected_and_latched" time="0.003" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_corruption_sequence_wrong_manifest_and_seal_block_recovery" time="0.049" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_count_limit_applies_to_append_and_unsealed_recovery" time="0.008" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_crashed_process_complete_records_survive_before_first_group_commit" time="0.210" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_failed_worker_preserves_one_admitted_receipt_and_blocks_more" time="0.007" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_group_commit_pause_resume_and_idempotent_close" time="0.007" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_missing_directory_and_failed_start_do_not_leave_open_descriptors" time="0.004" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_short_write_latches_and_unsealed_recovery_leaves_torn_tail" time="0.009" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_timeout_latches_and_stops_worker_when_sync_returns" time="0.040" /><testcase classname="modules.data_center.tests.test_carla_wal.FrameWalTests" name="test_timer_syncs_single_row_without_waiting_for_batch_or_close" time="0.035" /><testcase classname="modules.data_center.tests.test_data_center.TestCatalog" name="test_filter_and_paginate" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestCatalog" name="test_nine_categories_present" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestCatalog" name="test_overview_counts" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestCatalog" name="test_truncated_replay_is_partial" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestLineage" name="test_full_chain_present" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestLineage" name="test_missing_links_marked_not_invented" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestLineage" name="test_unknown_run_is_none" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_json_bundle_carries_real_data" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_metrics_csv_and_logs" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_row_cap_truncates_and_notes" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_scenario_export" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_trajectory_csv_rows" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_trajectory_without_replay_is_missing" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_unknown_run_scope_is_missing_not_invented" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestExport" name="test_unsupported_format" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestPdf" name="test_minimal_pdf_is_valid" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestPdf" name="test_pdf_escapes_non_ascii" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestArchiveAndCleanup" name="test_archive_record_is_manifest_not_copy" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestArchiveAndCleanup" name="test_cleanup_impact_only_expired" time="0.000" /><testcase classname="modules.data_center.tests.test_data_center.TestDataCenterStore" name="test_corrupt_file_skipped_in_list_rejected_on_load" time="0.009" /><testcase classname="modules.data_center.tests.test_data_center.TestDataCenterStore" name="test_save_load_list_delete_and_payload" time="0.012" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_archive_terminal_only_and_repeat_400" time="1.951" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_catalog_pagination_and_filters" time="0.100" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_cleanup_blocked_while_running" time="0.001" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_cleanup_dry_run_then_noop_confirm" time="0.068" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_csv" time="0.029" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_json" time="0.055" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_logs" time="0.067" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_metrics" time="0.020" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_pdf" time="0.027" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_permissions" time="0.069" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_scenario" time="0.023" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_trajectory" time="0.023" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_unknown_format_400" time="0.027" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_unknown_run_scope_is_missing" time="0.013" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_export_writes_audit" time="0.004" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_lineage_native_run" time="0.006" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_lineage_unknown_404" time="0.025" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_overview_counts" time="0.018" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpDataCenter" name="test_policies_crud_and_validation" time="0.119" /><testcase classname="modules.data_center.tests.test_data_center.TestHttpCleanupExpired" name="test_expired_archive_is_deleted_and_originals_survive" time="2.603" /><testcase classname="modules.data_center.tests.test_data_plane.DataPlaneTest" name="test_manifest_all_unavailable_is_not_absent" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.DataPlaneTest" name="test_manifest_order_and_404_fallthrough" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.DataPlaneTest" name="test_manifest_rejects_noncanonical_id" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.DataPlaneTest" name="test_status_ready_and_unavailable" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.DataPlaneTest" name="test_unconfigured_degrades" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.WriterGuardTest" name="test_data_plane_refuses_local_write" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.WriterGuardTest" name="test_default_local_allows" time="0.000" /><testcase classname="modules.data_center.tests.test_data_plane.WriterGuardTest" name="test_unknown_mode_fails_closed" time="0.000" /><testcase classname="modules.evaluation.tests.test_brake_outcome.BrakeOutcomeTests" name="test_brake_step_at_deadline_and_one_nanosecond_over_are_distinct" time="0.005" /><testcase classname="modules.evaluation.tests.test_brake_outcome.BrakeOutcomeTests" name="test_brake_timing_only_accepts_consistent_optional_provider_stages" time="0.006" /><testcase classname="modules.evaluation.tests.test_brake_outcome.BrakeOutcomeTests" name="test_p1_1_confirmed_stop_does_not_force_cancellation" time="0.250"><failure message="AssertionError: 'FAILED' != 'COMPLETED'&#10;- FAILED&#10;+ COMPLETED">self = &lt;evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation&gt;
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+&gt;               self.assertEqual(record["state"], expected)
+E               AssertionError: 'FAILED' != 'COMPLETED'
+E               - FAILED
+E               + COMPLETED
+
+modules\evaluation\tests\test_brake_outcome.py:117: AssertionError</failure><failure message="AssertionError: 'FAILED' != 'STOPPED'&#10;- FAILED&#10;+ STOPPED">self = &lt;evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation&gt;
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+&gt;               self.assertEqual(record["state"], expected)
+E               AssertionError: 'FAILED' != 'STOPPED'
+E               - FAILED
+E               + STOPPED
+
+modules\evaluation\tests\test_brake_outcome.py:117: AssertionError</failure><failure message="AssertionError: Expected 'finish' to have been called once. Called 0 times.">self = &lt;evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation&gt;
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+                self.assertEqual(record["state"], expected)
+&gt;               archive.finish.assert_called_once()
+
+modules\evaluation\tests\test_brake_outcome.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;Mock name='mock.finish' id='2264015486176'&gt;
+
+    def assert_called_once(self):
+        """assert that the mock was called only once.
+        """
+        if not self.call_count == 1:
+            msg = ("Expected '%s' to have been called once. Called %s times.%s"
+                   % (self._mock_name or 'mock',
+                      self.call_count,
+                      self._calls_repr()))
+&gt;           raise AssertionError(msg)
+E           AssertionError: Expected 'finish' to have been called once. Called 0 times.
+
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\unittest\mock.py:928: AssertionError</failure></testcase></testsuite></testsuites>

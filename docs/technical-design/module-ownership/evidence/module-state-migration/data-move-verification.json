@@ -1,0 +1,35 @@
+{
+  "moves": [
+    {
+      "source": "services/platform-api/data",
+      "destination": "modules/platform/services/platform-api/data",
+      "fileCount": 1275,
+      "bytes": 12975220,
+      "sameRelativePathsAndSha256": true,
+      "sourceFilesRemaining": 0,
+      "retainedEmptyDirectories": []
+    },
+    {
+      "source": "services/platform-api/app/data",
+      "destination": "modules/platform/services/platform-api/app/data",
+      "fileCount": 654,
+      "bytes": 8898089,
+      "sameRelativePathsAndSha256": true,
+      "sourceFilesRemaining": 0,
+      "retainedEmptyDirectories": []
+    },
+    {
+      "source": "services/simulation-service/data",
+      "destination": "modules/simulation/services/simulation-service/data",
+      "fileCount": 1,
+      "bytes": 376097,
+      "sameRelativePathsAndSha256": true,
+      "sourceFilesRemaining": 0,
+      "retainedEmptyDirectories": []
+    }
+  ],
+  "totalFiles": 1930,
+  "dataContentChanged": false,
+  "productionServicesStarted": false,
+  "method": "File rename within workspace after parent-directory rename was blocked by Windows"
+}

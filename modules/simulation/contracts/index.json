@@ -1,0 +1,9 @@
+{
+  "owner": "simulation",
+  "contracts": [
+    {
+      "service": "simulation-service",
+      "path": "../services/simulation-service/contracts"
+    }
+  ]
+}

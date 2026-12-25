@@ -1,0 +1,54 @@
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/production-transactions-20261222/modules/scene-editor/web
+
+ × src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学写结果未知后重新开始设计不能解除锁，关闭再开仍保持未决 25ms
+   → expected false to be true // Object.is equality
+ × src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学子写入在途时父向导取消与换步不销毁事务 11ms
+   → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学写结果未知后重新开始设计不能解除锁，关闭再开仍保持未决
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/authoringTransactions.test.ts:44:109
+     42|     calls.saveDynamics.mockRejectedValue(new VehicleDynamicsFailure('测…
+     43|     const first = mount(VehicleDynamicsEditor, { blueprintId: config.n…
+     44|     expect(calls.saveDynamics).toHaveBeenCalledOnce(); expect(button(f…
+       |                                                                                                             ^
+     45|     first.app.unmount(); const reopened = mount(VehicleDynamicsEditor,…
+     46|     expect(text(reopened.root)).toContain('结果未知'); expect(button(reope…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学子写入在途时父向导取消与换步不销毁事务
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/authoringTransactions.test.ts:52:54
+     50|     const close = vi.fn(), parent = mount(VehicleActorDialog, { asset,…
+     51|     button(parent.root, '保存动力学档案并绑定').props.onClick(); await settle()
+     52|     expect(button(parent.root, '取消').props.disabled).toBe(true); expec…
+       |                                                      ^
+     53|     button(parent.root, '取消').props.onClick(); await settle(); expect(…
+     54|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  13:24:39
+   Duration  1.55s (transform 497ms, setup 0ms, collect 897ms, tests 37ms, environment 0ms, prepare 153ms)
+

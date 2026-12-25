@@ -1,0 +1,178 @@
+{
+  "schemaVersion": "aw-hil.processes/1",
+  "processes": [
+    {
+      "id": "platform-api",
+      "kind": "http-service",
+      "project": "modules/platform/services/platform-api",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "S1",
+      "packageRole": "platform-api",
+      "port": 8000,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "platform"
+    },
+    {
+      "id": "simulation-service",
+      "kind": "http-service",
+      "project": "modules/simulation/services/simulation-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "S1",
+      "packageRole": "gateway",
+      "port": 8001,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "simulation"
+    },
+    {
+      "id": "algorithm-service",
+      "kind": "http-service",
+      "project": "modules/algorithm_center/services/algorithm-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "I1",
+      "packageRole": "algorithm-runtime",
+      "port": 18101,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "algorithm_center"
+    },
+    {
+      "id": "cloud-control-service",
+      "kind": "http-service",
+      "project": "modules/cloud_control/services/cloud-control-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "I1",
+      "packageRole": "cloud-control",
+      "port": 18102,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "cloud_control"
+    },
+    {
+      "id": "ingestion-service",
+      "kind": "http-service",
+      "project": "modules/data_storage/services/ingestion-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "C1",
+      "packageRole": "ingest",
+      "port": 18103,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "data_storage"
+    },
+    {
+      "id": "replay-service",
+      "kind": "http-service",
+      "project": "modules/data_storage/services/replay-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "C1",
+      "packageRole": "replay",
+      "port": 18104,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "data_storage"
+    },
+    {
+      "id": "replication-service",
+      "kind": "worker",
+      "project": "modules/data_storage/services/replication-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "C1",
+      "packageRole": "replicate",
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "data_storage"
+    },
+    {
+      "id": "archive-service",
+      "kind": "http-service",
+      "project": "modules/data_storage/services/archive-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "L1",
+      "packageRole": "archive",
+      "port": 18106,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "data_storage"
+    },
+    {
+      "id": "scene-editor-service",
+      "kind": "http-service",
+      "project": "modules/scene-editor/services/scene-editor-service",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "S1",
+      "packageRole": "scene-editor",
+      "port": 8010,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "runtime",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "scene-editor"
+    },
+    {
+      "id": "workstation",
+      "kind": "web-app",
+      "project": "apps/sim-workstation",
+      "entry": "package.json",
+      "moduleManifest": "process.json",
+      "host": "S1",
+      "port": 4173,
+      "developmentPort": 5173,
+      "packageRole": "workstation",
+      "packageCommand": [
+        "python",
+        "../../deploy/cluster/package_service.py",
+        "workstation",
+        "--dist",
+        "<isolated-dist>",
+        "--output",
+        "<zip>"
+      ]
+    }
+  ]
+}

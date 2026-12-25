@@ -1,0 +1,82 @@
+{
+  "code": 0,
+  "message": "导出准入检查完成，阶段 6 尚未通过",
+  "data": {
+    "contract": "aw-hil.authoring-export-readiness/1",
+    "ready": true,
+    "readyForExport": true,
+    "checks": [
+      {
+        "name": "document-contract",
+        "passed": true,
+        "detail": "完整制作文档已通过现有严格契约校验",
+        "sha256": "6732afb64a365a9c159e61a23b2922e88e191b6b59ebc1cbf10e041366870b1b"
+      },
+      {
+        "name": "road-original",
+        "passed": true,
+        "detail": "已读回道路原件并核对 XSD、几何/拓扑、生成参数及摩擦声明",
+        "sha256": "59363346af5c28439d8fb905c07f798346a75eba7bf4a4060428a7e214ec1ef7"
+      },
+      {
+        "name": "standard-definition:manual-car-ui@3",
+        "passed": true,
+        "detail": "车辆标准类别、参考系、包围盒、前后轴、性能及来源已随精确资产版本读回"
+      },
+      {
+        "name": "asset:manual-car-ui@3",
+        "passed": true,
+        "detail": "精确资产元数据和实际 GLB 字节摘要已核对",
+        "sha256": "d7dae8863d0b6fc4fd42a6201b19f86cb67f3e3497fbe385d602396941939929"
+      },
+      {
+        "name": "dynamics:b03f52cb-61bb-4267-ab1e-5b5460085b84@2",
+        "passed": true,
+        "detail": "精确动力学版本、蓝图及主平台配置摘要已核对",
+        "sha256": "16013fbb27fbdb9cb1c1f2d0f7ec1280bc048767e78dcd6d14af618c79a4a36a"
+      },
+      {
+        "name": "esmini",
+        "status": "passed",
+        "passed": true,
+        "processSucceeded": true,
+        "simEndTime": 3.01,
+        "durationS": 3,
+        "rowCount": 302,
+        "entities": {
+          "actor_6163746f722d313739373837353231343231342d30": {
+            "rowCount": 302,
+            "first": {
+              "time": 0,
+              "speedMps": 2,
+              "x": 0,
+              "y": -1.75,
+              "z": 0,
+              "headingRad": 0
+            },
+            "last": {
+              "time": 3.01,
+              "speedMps": 4,
+              "x": 10.04,
+              "y": -1.75,
+              "z": 0,
+              "headingRad": 0
+            }
+          }
+        },
+        "csvSha256": "95cdfbac1aa95483f7e46fb07dd81ed0a4f50d8d3ca8fc2f3061c660883d4604",
+        "csvBytes": 106560,
+        "logSha256": "8962d6698673a5242487a296fcd20f31319f10f0db6f99a1ebaf83d49c58df8b",
+        "logBytes": 5632,
+        "version": "3.9.0",
+        "toolSha256": "e25af38534a33e13260b77998462f18d35812bfe9e500aa9d554bf49c76769f8",
+        "xoscSha256": "96d0e877e519f86c5349f32ba644e1e43a54912e752220a860741f7c26f67840",
+        "xodrSha256": "59363346af5c28439d8fb905c07f798346a75eba7bf4a4060428a7e214ec1ef7",
+        "stdoutTail": "r_white.osgb to vehicle actor_6163746f722d313739373837353231343231342d30\r\n[] [info] Add and deactivate new object \"actor_6163746f722d313739373837353231343231342d30\" (id 0)\r\n[] [info] Parsing global action EnvironmentAction\r\n[] [warn] cloudState is deprecated in v1.2. Use fractionalCloudCover instead, Accepting it anyway.\r\n[] [warn] In Precipitation, intensity is deprecated in v1.1. Use precipitationIntensity instead, Accepting it anyway.\r\n[] [info] 0 parameters\r\n[0.000] [info] Log all vehicle data in csv file\r\n[0.000] [info] Init EnvironmentAction initState -> startTransition -> runningState\r\n[0.000] [info] Init EnvironmentAction runningState -> stopTransition -> completeState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 TeleportAction initState -> startTransition -> runningState\r\n[0.000] [info] Starting teleport Action\r\n[0.000] [info] actor_6163746f722d313739373837353231343231342d30 New position:\r\n[0.000] [info] Pos(0.00, -1.75, 0.00) Rot(0.00, 0.00, 0.00) roadId 0 laneId -1 s 60.00 offset -0.00 t -1.75\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 TeleportAction runningState -> endTransition -> completeState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 LongitudinalAction initState -> startTransition -> runningState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 LongitudinalAction runningState -> endTransition -> completeState\r\n[0.000] [info] storyBoard initState -> startTransition -> runningState\r\n[0.000] [info] aw-hil-behaviors initState -> startTransition -> runningState\r\n[0.000] [info] aw-hil-act initState -> initToStandbyTransition -> standbyState\r\n[0.010] [info] act_start: true, delay: 0.00, 0.0100 > 0.0000, edge: none\r\n[0.010] [info] Trigger /------------------------------------------------\r\n[0.010] [info] Group 0:\r\n[0.010] [info] act_start: true\r\n[0.010] [info] Trigger  ------------------------------------------------/\r\n[0.010] [info] aw-hil-act standbyState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30-group-0 initState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30-maneuver-0 initState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 initState -> initToStandbyTransition -> standbyState\r\n[1.000] [info] trigger: true, delay: 0.00, 1.0000 == 1.0000, edge: none\r\n[1.000] [info] Trigger /------------------------------------------------\r\n[1.000] [info] Group 0:\r\n[1.000] [info] trigger: false\r\n[1.000] [info] Group 1:\r\n[1.000] [info] trigger: true\r\n[1.000] [info] Trigger  ------------------------------------------------/\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 standbyState -> startTransition -> runningState\r\n[1.000] [info] behavior initState -> startTransition -> runningState\r\n[1.000] [info] behavior runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 complete after 1 execution\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-maneuver-0 runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-group-0 complete after 1 execution\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-group-0 runningState -> endTransition -> completeState\r\n[1.000] [info] aw-hil-act runningState -> endTransition -> completeState\r\n[1.000] [info] aw-hil-behaviors runningState -> endTransition -> completeState\r\n[3.010] [info] end: true, delay: 0.00, 3.0100 > 3.0000, edge: rising\r\n[3.010] [info] Trigger /------------------------------------------------\r\n[3.010] [info] Group 0:\r\n[3.010] [info] end: true\r\n[3.010] [info] Trigger  ------------------------------------------------/\r\n[3.010] [info] storyBoard runningState -> stopTransition -> completeState\r\n[3.010] [info] Closing\r\n"
+      }
+    ],
+    "issues": [],
+    "engineVerified": false,
+    "productionAccepted": false
+  }
+}

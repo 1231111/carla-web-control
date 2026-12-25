@@ -1,0 +1,1329 @@
+.......                                                                     [100%]
+================================== FAILURES ===================================
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/_shared/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[28 chars]web-control/modules/_shared/__init__.py') != Windo[28 chars]web-control/services/platform-api/modules/_shared/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/_shared/compat.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[26 chars]a-web-control/modules/_shared/compat.py') != Windo[26 chars]a-web-control/services/platform-api/modules/_shared/compat.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/_shared/contracts.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[29 chars]eb-control/modules/_shared/contracts.py') != Windo[29 chars]eb-control/services/platform-api/modules/_shared/contracts.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/_shared/deployment.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/_shared/deployment.py') != Windo[30 chars]b-control/services/platform-api/modules/_shared/deployment.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/api/client.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/api/client.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/api/internal.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/api/internal.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/api/ports.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/api/router.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/application/catalog.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/application/catalog.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[25 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/contracts/v1.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/contracts/v1.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/braking_contract.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/braking_contract.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[29 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/catalog.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/catalog.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/process_contract.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/process_contract.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[29 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/sensor_rest_contract.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/sensor_rest_contract.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[33 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/domain/wasm_brake_validation.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/domain/wasm_brake_validation.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[34 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/examples/example_algorithm/algorithm.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/examples/example[20 chars].py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[42 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[29 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/infrastructure/json_store.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/infrastructure/json_store.py') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[31 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/main.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/algorithm_center/main.py') != Windo[33 chars]ontrol/services/platform-api/modules/algorithm_center/main.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/algorithm_center/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/algorithm_center/module.json') != Windo[35 chars]trol/services/platform-api/modules/algorithm_c[14 chars]son')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/business_loop/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/business_loop/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/domain/business_loop.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/business_loop/domain/business_loop.py') != Windo[35 chars]trol/services/platform-api/modules/business_lo[23 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/business_loop/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/business_loop/module.json') != Windo[34 chars]ntrol/services/platform-api/modules/business_loop/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/data_center/__init__.py') != Windo[32 chars]control/services/platform-api/modules/data_center/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/data_center/api/ports.py') != Windo[33 chars]ontrol/services/platform-api/modules/data_center/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/data_center/api/router.py') != Windo[34 chars]ntrol/services/platform-api/modules/data_center/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/contracts/carla_raw_sensors.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/contracts/carla_raw_sensors.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[28 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/domain/data_center.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/domain/data_center.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/domain/data_plane.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/domain/data_plane.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/infrastructure/carla_wal.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/infrastructure/carla_wal.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[25 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/infrastructure/data_center_store.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/data_center/infrastructure/data_center_store.py') != Windo[35 chars]trol/services/platform-api/modules/data_center[33 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/data_center/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/data_center/module.json') != Windo[32 chars]control/services/platform-api/modules/data_center/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/evaluation/__init__.py') != Windo[31 chars]-control/services/platform-api/modules/evaluation/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/evaluation/api/router.py') != Windo[33 chars]ontrol/services/platform-api/modules/evaluation/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/domain/evaluation.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/domain/evaluation.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/domain/evaluation_execution.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/domain/evaluation_execution.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[27 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/domain/script_evaluation.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/domain/script_evaluation.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[23 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/infrastructure/evaluation_store.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/evaluation/infrastructure/evaluation_store.py') != Windo[35 chars]trol/services/platform-api/modules/evaluation/[31 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/evaluation/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/evaluation/module.json') != Windo[31 chars]-control/services/platform-api/modules/evaluation/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/live_engine/__init__.py') != Windo[32 chars]control/services/platform-api/modules/live_engine/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/live_engine/api/ports.py') != Windo[33 chars]ontrol/services/platform-api/modules/live_engine/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/live_engine/api/router.py') != Windo[34 chars]ntrol/services/platform-api/modules/live_engine/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/carla_adapter.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/carla_adapter.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/carla_versions.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/carla_versions.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[22 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/emergency_stop.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/emergency_stop.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[22 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/engine_gateway.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/engine_gateway.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[22 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/engine_gateway_controller.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/engine_gateway_controller.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[33 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/gateway_execution.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/gateway_execution.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[25 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/gateway_recovery.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/gateway_recovery.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/domain/lidar_stream.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/live_engine/domain/lidar_stream.py') != Windo[35 chars]trol/services/platform-api/modules/live_engine[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/live_engine/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/live_engine/module.json') != Windo[32 chars]control/services/platform-api/modules/live_engine/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[29 chars]eb-control/modules/projects/__init__.py') != Windo[29 chars]eb-control/services/platform-api/modules/projects/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/projects/api/__init__.py') != Windo[33 chars]ontrol/services/platform-api/modules/projects/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/projects/api/router.py') != Windo[31 chars]-control/services/platform-api/modules/projects/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/projects/ap[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/projects/ap[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/projects/co[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/projects/co[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/projects/de[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/projects/deploy/check.py') != Windo[33 chars]ontrol/services/platform-api/modules/projects/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/projects/deploy/package.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/projects/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/projects/do[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/projects/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[29 chars]eb-control/modules/projects/module.json') != Windo[29 chars]eb-control/services/platform-api/modules/projects/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[27 chars]-web-control/modules/replay/__init__.py') != Windo[27 chars]-web-control/services/platform-api/modules/replay/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/replay/api/__init__.py') != Windo[31 chars]-control/services/platform-api/modules/replay/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[28 chars]web-control/modules/replay/api/ports.py') != Windo[28 chars]web-control/services/platform-api/modules/replay/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[29 chars]eb-control/modules/replay/api/router.py') != Windo[29 chars]eb-control/services/platform-api/modules/replay/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/replay/appl[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/replay/appl[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/replay/cont[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/replay/deploy/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/replay/deploy/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/replay/deploy/check.py') != Windo[31 chars]-control/services/platform-api/modules/replay/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/replay/deploy/package.py') != Windo[33 chars]ontrol/services/platform-api/modules/replay/deploy/package.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/replay/domain/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/replay/domain/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/domain/carla_run_archive.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/domain/carla_run_archive.py') != Windo[35 chars]trol/services/platform-api/modules/replay/doma[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/replay/infr[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/infrastructure/replay_store.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/replay/infrastructure/replay_store.py') != Windo[35 chars]trol/services/platform-api/modules/replay/infr[23 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/replay/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[27 chars]-web-control/modules/replay/module.json') != Windo[27 chars]-web-control/services/platform-api/modules/replay/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/requirements/__init__.py') != Windo[33 chars]ontrol/services/platform-api/modules/requirements/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/api/router.py') != Windo[35 chars]trol/services/platform-api/modules/requirements/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/requirements/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/requirement[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/requirements/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/requirements/module.json') != Windo[33 chars]ontrol/services/platform-api/modules/requirements/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/api/ports.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/api/router.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/contracts/dynamics_contract.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/contracts/dynamics_contract.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[33 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/contracts/sensor_override_contract.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/contracts/sensor[18 chars].py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[40 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/actor_asset_frames.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/actor_asset_frames.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[31 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/actor_asset_reviews.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/actor_asset_reviews.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[32 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/actor_assets.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/actor_assets.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[25 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/actor_content.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/actor_content.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/catalog.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/catalog.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/model_studio.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/model_studio.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[25 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/modeling_asset_package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/modeling_[13 chars].py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[35 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/modeling_binding.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/modeling_binding.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[29 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/resource_validation.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/resource_validation.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[32 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/sensor_objects.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/sensor_objects.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[27 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/domain/vehicle_physics.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/domain/vehicle_physics.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[28 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[29 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/infrastructure/actor_asset_bundles.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/infrastructure/a[18 chars].py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[40 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/infrastructure/actor_asset_files.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/infrastructure/a[16 chars].py') != Windo[35 chars]trol/services/platform-api/modules/resource_li[38 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resource_library/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resource_library/module.json') != Windo[35 chars]trol/services/platform-api/modules/resource_li[14 chars]son')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/resources/api/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/resources/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/resources/api/router.py') != Windo[32 chars]control/services/platform-api/modules/resources/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resources/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resources/a[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resources/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/resources/a[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resources/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resources/c[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/resources/deploy/check.py') != Windo[34 chars]ntrol/services/platform-api/modules/resources/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resources/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/resources/d[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/resources/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/resources/d[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/resources/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/resources/module.json') != Windo[30 chars]b-control/services/platform-api/modules/resources/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/scenarios/__init__.py') != Windo[30 chars]b-control/services/platform-api/modules/scenarios/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/scenarios/api/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/scenarios/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/scenarios/api/ports.py') != Windo[31 chars]-control/services/platform-api/modules/scenarios/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/scenarios/api/router.py') != Windo[32 chars]control/services/platform-api/modules/scenarios/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/a[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/a[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/c[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/contracts/authoring_schema_v1.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/contracts/authoring_schema_v1.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/c[28 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/contracts/native_scene_models.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/contracts/native_scene_models.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/c[28 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/c[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/contracts/scene_models.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/contracts/scene_models.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/c[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/scenarios/deploy/check.py') != Windo[34 chars]ntrol/services/platform-api/modules/scenarios/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/domain/authoring_document_v1.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/domain/authoring_document_v1.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[27 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/domain/scenario_fields.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/domain/scenario_fields.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/domain/standard_scene_files.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/domain/standard_scene_files.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/d[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/i[22 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/infrastructure/storage.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/scenarios/infrastructure/storage.py') != Windo[35 chars]trol/services/platform-api/modules/scenarios/i[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/scenarios/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/scenarios/module.json') != Windo[30 chars]b-control/services/platform-api/modules/scenarios/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/simulation/__init__.py') != Windo[31 chars]-control/services/platform-api/modules/simulation/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/simulation/api/ports.py') != Windo[32 chars]control/services/platform-api/modules/simulation/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/simulation/api/router.py') != Windo[33 chars]ontrol/services/platform-api/modules/simulation/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/application/engine.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/application/engine.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[20 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/capability_registry.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/capability_registry.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/carla_collision_evidence.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/carla_collision_evidence.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[31 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/checkpoint_timing.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/checkpoint_timing.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/dynamics_evidence.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/dynamics_evidence.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/run_traffic.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/run_traffic.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/sensor_fault_evidence.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/sensor_fault_evidence.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[28 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/domain/simulation.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/simulation/domain/simulation.py') != Windo[35 chars]trol/services/platform-api/modules/simulation/[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/simulation/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/simulation/module.json') != Windo[31 chars]-control/services/platform-api/modules/simulation/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[27 chars]-web-control/modules/system/__init__.py') != Windo[27 chars]-web-control/services/platform-api/modules/system/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/system/api/__init__.py') != Windo[31 chars]-control/services/platform-api/modules/system/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[28 chars]web-control/modules/system/api/ports.py') != Windo[28 chars]web-control/services/platform-api/modules/system/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[29 chars]eb-control/modules/system/api/router.py') != Windo[29 chars]eb-control/services/platform-api/modules/system/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/system/appl[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/system/appl[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/system/cont[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/system/cont[14 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/system/deploy/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/system/deploy/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[31 chars]-control/modules/system/deploy/check.py') != Windo[31 chars]-control/services/platform-api/modules/system/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/system/deploy/package.py') != Windo[33 chars]ontrol/services/platform-api/modules/system/deploy/package.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[34 chars]ntrol/modules/system/domain/__init__.py') != Windo[34 chars]ntrol/services/platform-api/modules/system/domain/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/domain/auth_sessions.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/domain/auth_sessions.py') != Windo[35 chars]trol/services/platform-api/modules/system/doma[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/domain/authoring_access.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/domain/authoring_access.py') != Windo[35 chars]trol/services/platform-api/modules/system/doma[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/domain/run_access.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/domain/run_access.py') != Windo[35 chars]trol/services/platform-api/modules/system/doma[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/domain/scene_identity.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/domain/scene_identity.py') != Windo[35 chars]trol/services/platform-api/modules/system/doma[17 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/system/infr[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/infrastructure/management_store.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/system/infrastructure/management_store.py') != Windo[35 chars]trol/services/platform-api/modules/system/infr[27 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/system/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[27 chars]-web-control/modules/system/module.json') != Windo[27 chars]-web-control/services/platform-api/modules/system/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[26 chars]a-web-control/modules/tasks/__init__.py') != Windo[26 chars]a-web-control/services/platform-api/modules/tasks/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/tasks/api/__init__.py') != Windo[30 chars]b-control/services/platform-api/modules/tasks/api/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/api/ports.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[27 chars]-web-control/modules/tasks/api/ports.py') != Windo[27 chars]-web-control/services/platform-api/modules/tasks/api/ports.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/api/router.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[28 chars]web-control/modules/tasks/api/router.py') != Windo[28 chars]web-control/services/platform-api/modules/tasks/api/router.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/application/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/application/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/appli[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/application/handlers.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/application/handlers.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/appli[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/contr[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/contracts/authoring_run_contract_v1.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/contracts/authoring_run_contract_v1.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/contr[30 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/contracts/authoring_run_contract_v2.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/contracts/authoring_run_contract_v2.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/contr[30 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/contracts/requests.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/contracts/requests.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/contr[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/contracts/simulation_snapshot.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/contracts/simulation_snapshot.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/contr[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/tasks/deploy/__init__.py') != Windo[33 chars]ontrol/services/platform-api/modules/tasks/deploy/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[30 chars]b-control/modules/tasks/deploy/check.py') != Windo[30 chars]b-control/services/platform-api/modules/tasks/deploy/check.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/tasks/deploy/package.py') != Windo[32 chars]control/services/platform-api/modules/tasks/deploy/package.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[33 chars]ontrol/modules/tasks/domain/__init__.py') != Windo[33 chars]ontrol/services/platform-api/modules/tasks/domain/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/authoring_execution.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/authoring_execution.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/authoring_road_material_binding.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/authoring_road_material_binding.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[33 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/dynamics_binding.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/dynamics_binding.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/execution_preflight.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/execution_preflight.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[21 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/fleet_evidence.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/fleet_evidence.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/fleet_runs.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/fleet_runs.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domain/fleet_runs.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/domain/task_domain.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/domain/task_domain.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/domai[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/infrastructure/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/infrastructure/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/infra[18 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/infrastructure/run_repository.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/tasks/infrastructure/run_repository.py') != Windo[35 chars]trol/services/platform-api/modules/tasks/infra[24 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/tasks/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[26 chars]a-web-control/modules/tasks/module.json') != Windo[26 chars]a-web-control/services/platform-api/modules/tasks/module.json')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/workstation/__init__.py') != Windo[32 chars]control/services/platform-api/modules/workstation/__init__.py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/api/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/api/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/contracts/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/contracts/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/deploy/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/deploy/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/deploy/check.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/deploy/check.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[13 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/deploy/package.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/deploy/package.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[15 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/domain/__init__.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/domain/__init__.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[16 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/domain/run_catalog.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/domain/run_catalog.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[19 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/domain/workstation_bridge.py') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[35 chars]trol/modules/workstation/domain/workstation_bridge.py') != Windo[35 chars]trol/services/platform-api/modules/workstation[26 chars].py')
+_ ServicePackageTests.test_service_boundaries_and_gateway_runtime_resources (role='platform-api', file='modules/workstation/module.json') _
+deploy\cluster\test_package_service.py:83: in test_service_boundaries_and_gateway_runtime_resources
+    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+E   AssertionError: Windo[32 chars]control/modules/workstation/module.json') != Windo[32 chars]control/services/platform-api/modules/workstation/module.json')
+=========================== short test summary info ===========================
+SUBFAILED(role='platform-api', file='modules/_shared/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/_shared/compat.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/_shared/contracts.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/_shared/deployment.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/api/client.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/api/internal.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/application/catalog.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/contracts/v1.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/braking_contract.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/catalog.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/process_contract.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/sensor_rest_contract.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/domain/wasm_brake_validation.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/examples/example_algorithm/algorithm.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/infrastructure/json_store.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/main.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/algorithm_center/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/domain/business_loop.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/business_loop/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/contracts/carla_raw_sensors.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/domain/data_center.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/domain/data_plane.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/infrastructure/carla_wal.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/infrastructure/data_center_store.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/data_center/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/domain/evaluation.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/domain/evaluation_execution.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/domain/script_evaluation.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/infrastructure/evaluation_store.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/evaluation/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/carla_adapter.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/carla_versions.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/emergency_stop.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/engine_gateway.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/engine_gateway_controller.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/gateway_execution.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/gateway_recovery.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/domain/lidar_stream.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/live_engine/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/projects/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/domain/carla_run_archive.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/infrastructure/replay_store.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/replay/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/requirements/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/contracts/dynamics_contract.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/contracts/sensor_override_contract.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/actor_asset_frames.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/actor_asset_reviews.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/actor_assets.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/actor_content.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/catalog.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/model_studio.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/modeling_asset_package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/modeling_binding.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/resource_validation.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/sensor_objects.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/domain/vehicle_physics.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/infrastructure/actor_asset_bundles.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/infrastructure/actor_asset_files.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resource_library/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/resources/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/contracts/authoring_schema_v1.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/contracts/native_scene_models.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/contracts/scene_models.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/domain/authoring_document_v1.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/domain/scenario_fields.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/domain/standard_scene_files.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/infrastructure/storage.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/scenarios/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/application/engine.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/capability_registry.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/carla_collision_evidence.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/checkpoint_timing.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/dynamics_evidence.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/run_traffic.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/sensor_fault_evidence.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/domain/simulation.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/simulation/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/domain/auth_sessions.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/domain/authoring_access.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/domain/run_access.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/domain/scene_identity.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/infrastructure/management_store.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/system/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/api/ports.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/api/router.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/application/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/application/handlers.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/contracts/authoring_run_contract_v1.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/contracts/authoring_run_contract_v2.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/contracts/requests.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/contracts/simulation_snapshot.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/authoring_execution.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/authoring_road_material_binding.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/dynamics_binding.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/execution_preflight.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/fleet_evidence.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/fleet_runs.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/domain/task_domain.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/infrastructure/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/infrastructure/run_repository.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/tasks/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/api/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/contracts/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/deploy/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/deploy/check.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/deploy/package.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/domain/__init__.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/domain/run_catalog.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/domain/workstation_bridge.py') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+SUBFAILED(role='platform-api', file='modules/workstation/module.json') deploy/cluster/test_package_service.py::ServicePackageTests::test_service_boundaries_and_gateway_runtime_resources
+265 failed, 7 passed, 380 subtests passed in 18.81s

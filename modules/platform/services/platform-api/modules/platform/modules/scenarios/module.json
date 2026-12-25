@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "scenarios",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.platform.modules.scenarios.contracts.authoring_schema_v1",
+    "modules.platform.modules.scenarios.contracts.native_scene_models",
+    "modules.platform.modules.scenarios.contracts.scene_models",
+    "modules.platform.modules.scenarios.domain.authoring_document_v1",
+    "modules.platform.modules.scenarios.domain.scenario_fields",
+    "modules.platform.modules.scenarios.domain.standard_scene_files",
+    "modules.platform.modules.scenarios.infrastructure.storage"
+  ]
+}

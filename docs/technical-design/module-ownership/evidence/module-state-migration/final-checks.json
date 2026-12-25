@@ -1,0 +1,49 @@
+{
+  "persistentData": [
+    {
+      "destination": "modules/platform/services/platform-api/data",
+      "files": 1275,
+      "samePathsBytesSha256": true
+    },
+    {
+      "destination": "modules/platform/services/platform-api/app/data",
+      "files": 654,
+      "samePathsBytesSha256": true
+    },
+    {
+      "destination": "modules/simulation/services/simulation-service/data",
+      "files": 1,
+      "samePathsBytesSha256": true
+    }
+  ],
+  "totalFiles": 1930,
+  "rootServicesExists": false,
+  "checks": {
+    "platformModule": {
+      "exitCode": 0,
+      "stdout": "{\"service\": \"platform-api\", \"ownedRuntimeFiles\": 374, \"source\": \"service-local\", \"serviceStarted\": false}\n",
+      "stderr": ""
+    },
+    "simulationModule": {
+      "exitCode": 0,
+      "stdout": "{\"files\": 137, \"module\": \"simulation-service\", \"service\": \"gateway\", \"sharedContracts\": 15}\n",
+      "stderr": ""
+    },
+    "boundaries": {
+      "exitCode": 0,
+      "stdout": "process and module boundaries: ok\n",
+      "stderr": ""
+    },
+    "offline": {
+      "exitCode": 0,
+      "stdout": "ok   release manifests + contract stamps\nok   bind ports unique\nok   single-writer guard\noffline pre-flight only; four-host latency/throughput/power-loss/engine/HIL remain UNVERIFIED; productionAccepted=false\n",
+      "stderr": ""
+    },
+    "diffWhitespace": {
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "productionServicesStarted": false
+}

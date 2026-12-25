@@ -1,0 +1,17 @@
+[
+  {
+    "entry": "deploy/check.py",
+    "exit": 0,
+    "outsideCheckout": true
+  },
+  {
+    "entry": "modules/platform/deploy/check.py",
+    "exit": 0,
+    "outsideCheckout": true
+  },
+  {
+    "entry": "modules/data_storage/deploy/check.py",
+    "exit": 0,
+    "outsideCheckout": true
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "service": "cloud-control",
+  "host": "I1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "transport"
+  ],
+  "clusterRuntime": {
+    "version": "aw-hil.cluster/1",
+    "sha256": {
+      "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+      "transport": "7c02ef78e7e0e117cfec45b3fd047c6c109c4418d97584b0d470fbd1961bfc33"
+    }
+  },
+  "files": [
+    "DEPLOY.md",
+    "aw_cloud_control/__init__.py",
+    "aw_cloud_control/api.py",
+    "aw_cloud_control/cluster_api.py",
+    "aw_cloud_control/journal.py",
+    "aw_cloud_control/policy.py",
+    "aw_cloud_control/protocol.py",
+    "aw_cloud_control/service.py",
+    "config/service.env.example",
+    "contracts/__init__.py",
+    "deploy/check.py",
+    "deploy/package.py",
+    "main.py",
+    "module.json",
+    "requirements.txt",
+    "source_layout.py"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "version": "4.5.18 LTS",
+  "build": "4b433dc91dcc",
+  "platform": "Windows x64",
+  "executableSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f",
+  "archive": "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip",
+  "archiveSha256": "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"
+}

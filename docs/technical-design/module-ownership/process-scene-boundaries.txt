@@ -1,0 +1,18 @@
+........................F...                       [100%]
+================================== FAILURES ===================================
+_________ EditorToolTests.test_source_reproducible_and_self_contained _________
+services\scene-editor-service\tests\test_editor_tools.py:98: in test_source_reproducible_and_self_contained
+    self.assertFalse(any(any(word in name for word in (
+E   AssertionError: True is not false
+---------------------------- Captured stdout call -----------------------------
+package=C:\Users\abc\AppData\Local\Temp\tmpzuvrilp0\one.zip
+sha256=0fc448fe8a7457ba2bb4a0189ba7e96ed1d2e90b98166eb6d14d28c82ebbd256
+files=91
+verified=C:\Users\abc\AppData\Local\Temp\tmpzuvrilp0\one.zip sha256=0fc448fe8a7457ba2bb4a0189ba7e96ed1d2e90b98166eb6d14d28c82ebbd256 files=91
+package=C:\Users\abc\AppData\Local\Temp\tmpzuvrilp0\two.zip
+sha256=0fc448fe8a7457ba2bb4a0189ba7e96ed1d2e90b98166eb6d14d28c82ebbd256
+files=91
+verified=C:\Users\abc\AppData\Local\Temp\tmpzuvrilp0\two.zip sha256=0fc448fe8a7457ba2bb4a0189ba7e96ed1d2e90b98166eb6d14d28c82ebbd256 files=91
+=========================== short test summary info ===========================
+FAILED services/scene-editor-service/tests/test_editor_tools.py::EditorToolTests::test_source_reproducible_and_self_contained
+1 failed, 27 passed, 22 subtests passed in 5.99s

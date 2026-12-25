@@ -1,0 +1,44 @@
+[
+  {
+    "service": "simulation-service",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Shared contract stamp mismatch: camera_profiles"
+  },
+  {
+    "service": "algorithm-service",
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Shared contract stamp mismatch: camera_profiles"
+  },
+  {
+    "service": "cloud-control-service",
+    "exit": 0,
+    "stdout": "{\"files\": 16, \"module\": \"cloud-control-service\", \"service\": \"cloud-control\", \"sharedContracts\": 2}",
+    "stderr": ""
+  },
+  {
+    "service": "ingestion-service",
+    "exit": 0,
+    "stdout": "{\"files\": 14, \"module\": \"ingestion-service\", \"service\": \"ingest\", \"sharedContracts\": 6}",
+    "stderr": ""
+  },
+  {
+    "service": "replay-service",
+    "exit": 0,
+    "stdout": "{\"files\": 12, \"module\": \"replay-service\", \"service\": \"replay\", \"sharedContracts\": 6}",
+    "stderr": ""
+  },
+  {
+    "service": "replication-service",
+    "exit": 0,
+    "stdout": "{\"files\": 13, \"module\": \"replication-service\", \"service\": \"replicate\", \"sharedContracts\": 5}",
+    "stderr": ""
+  },
+  {
+    "service": "archive-service",
+    "exit": 0,
+    "stdout": "{\"files\": 13, \"module\": \"archive-service\", \"service\": \"archive\", \"sharedContracts\": 6}",
+    "stderr": ""
+  }
+]

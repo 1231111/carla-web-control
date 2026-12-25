@@ -1,0 +1,21 @@
+..........F................................         [100%]
+================================== FAILURES ===================================
+_____ AuthoringContractTests.test_published_contract_matches_owner_source _____
+services\platform-api\modules\platform\modules\scenarios\tests\test_authoring_contract.py:169: in test_published_contract_matches_owner_source
+    spec.loader.exec_module(mod)
+<frozen importlib._bootstrap_external>:995: in exec_module
+    ???
+<frozen importlib._bootstrap_external>:1132: in get_code
+    ???
+<frozen importlib._bootstrap_external>:1190: in get_data
+    ???
+E   FileNotFoundError: [Errno 2] No such file or directory: 'D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\tools\\publish-contract.py'
+============================== warnings summary ===============================
+C:\Users\abc\AppData\Local\Temp\aw-hil-module-ownership-venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  C:\Users\abc\AppData\Local\Temp\aw-hil-module-ownership-venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED services/platform-api/modules/platform/modules/scenarios/tests/test_authoring_contract.py::AuthoringContractTests::test_published_contract_matches_owner_source
+1 failed, 42 passed, 1 warning, 21 subtests passed in 19.00s

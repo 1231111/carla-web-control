@@ -1,0 +1,82 @@
+[
+  {
+    "feature": "platform",
+    "service": "platform-api",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\platform-api.zip\n",
+    "stderr": "",
+    "files": 377,
+    "bytes": 552195,
+    "sha256": "c7b2f3c16ece1314b2fee234333a7fe3f44a78fff17d626f9c67aa8967e313a1"
+  },
+  {
+    "feature": "simulation",
+    "service": "simulation-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\simulation-service.zip\n",
+    "stderr": "",
+    "files": 153,
+    "bytes": 459611,
+    "sha256": "66a285826926df4f0a45ea3a8a4fe1292a59a472dcfcd0ebebbdaa8ae20e2b15"
+  },
+  {
+    "feature": "algorithm_center",
+    "service": "algorithm-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\algorithm-service.zip\n",
+    "stderr": "",
+    "files": 38,
+    "bytes": 36800335,
+    "sha256": "d297e35aeef8745b9389b743dfb618e6f3e3b8035f30ec199f4b7a152c3c84b9"
+  },
+  {
+    "feature": "cloud_control",
+    "service": "cloud-control-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\cloud-control-service.zip\n",
+    "stderr": "",
+    "files": 19,
+    "bytes": 21209,
+    "sha256": "145a6bdf67b4f7d87fbf755828ab5c4a7c11d7614b2c6573d804c08274df0575"
+  },
+  {
+    "feature": "data_storage",
+    "service": "ingestion-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\ingestion-service.zip\n",
+    "stderr": "",
+    "files": 21,
+    "bytes": 27146,
+    "sha256": "dac5b8bc0122ad02155902a8a6dd2bc7145ee9c3ab1ee184fb75af8336e7572a"
+  },
+  {
+    "feature": "data_storage",
+    "service": "replay-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\replay-service.zip\n",
+    "stderr": "",
+    "files": 19,
+    "bytes": 17924,
+    "sha256": "28bf4d08b38070e01902331d12babe2e7e89bb6198071c25088af658ef494efa"
+  },
+  {
+    "feature": "data_storage",
+    "service": "replication-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\replication-service.zip\n",
+    "stderr": "",
+    "files": 19,
+    "bytes": 17876,
+    "sha256": "aa5126aab14b3fa1d2e285b5b9925cbf712c2b2f0a1236c625c7a59e21a27cbd"
+  },
+  {
+    "feature": "data_storage",
+    "service": "archive-service",
+    "exitCode": 0,
+    "stdout": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-feature-package-_uwculcn\\archive-service.zip\n",
+    "stderr": "",
+    "files": 20,
+    "bytes": 24131,
+    "sha256": "22ab264f0c5f046d3c8a98dadad43df39b26c9d49564906efe8dfdd642d4f1b5"
+  }
+]

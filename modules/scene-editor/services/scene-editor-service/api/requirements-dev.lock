@@ -1,0 +1,7 @@
+# Development and contract-test lock for Python 3.12.
+-r requirements.lock
+pytest==8.4.2
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygments==2.21.0

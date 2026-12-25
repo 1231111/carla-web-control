@@ -1,0 +1,9 @@
+{
+  "name": "algorithm-service",
+  "kind": "service",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

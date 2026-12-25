@@ -1,0 +1,114 @@
+{
+  "nan-road-length": {
+    "legacy": {
+      "contract": "aw-hil.road-template/1",
+      "passed": true,
+      "checks": [
+        {
+          "name": "root-opendrive",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "header-1x",
+          "passed": true,
+          "detail": "rev=1.6"
+        },
+        {
+          "name": "roads-present",
+          "passed": true,
+          "detail": "道路 1 条"
+        },
+        {
+          "name": "road-ids-unique-numeric",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "geometry-length-continuity",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lanes-and-widths",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lane-friction-material",
+          "passed": true,
+          "detail": "车道 material friction 记录路面 μ 设计值"
+        },
+        {
+          "name": "junction-references",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "roads": 1,
+      "sha256": "7548c626a4fc2735ab27b28c2003f10cb1a28e6711605d7c317598407bbd5a87",
+      "detail": "离线结构校验通过；CARLA 真机加载未验",
+      "pipeline": "aw-hil.scene-pipeline/1"
+    },
+    "modern": {
+      "passed": false,
+      "message": "不允许非有限道路字段"
+    }
+  },
+  "unsupported-lane-border": {
+    "legacy": {
+      "contract": "aw-hil.road-template/1",
+      "passed": true,
+      "checks": [
+        {
+          "name": "root-opendrive",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "header-1x",
+          "passed": true,
+          "detail": "rev=1.6"
+        },
+        {
+          "name": "roads-present",
+          "passed": true,
+          "detail": "道路 1 条"
+        },
+        {
+          "name": "road-ids-unique-numeric",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "geometry-length-continuity",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lanes-and-widths",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lane-friction-material",
+          "passed": true,
+          "detail": "车道 material friction 记录路面 μ 设计值"
+        },
+        {
+          "name": "junction-references",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "roads": 1,
+      "sha256": "1b211bd5aff12e52e6a5790761dc24af8bb60bd46caa674db91cb7057bacece1",
+      "detail": "离线结构校验通过；CARLA 真机加载未验",
+      "pipeline": "aw-hil.scene-pipeline/1"
+    },
+    "modern": {
+      "passed": false,
+      "message": "第 7 行含不支持的道路元素 border"
+    }
+  }
+}

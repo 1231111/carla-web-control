@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "data_center",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.data_storage.modules.data_center.contracts.carla_raw_sensors",
+    "modules.data_storage.modules.data_center.domain.data_center",
+    "modules.data_storage.modules.data_center.domain.data_plane",
+    "modules.data_storage.modules.data_center.infrastructure.carla_wal",
+    "modules.data_storage.modules.data_center.infrastructure.data_center_store"
+  ]
+}

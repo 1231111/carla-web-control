@@ -1,0 +1,35 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-8.4.2, pluggy-1.7.0
+rootdir: C:\Users\abc\.codex\scene-authoring-program\merge-best-20261222\modules\scene-editor
+plugins: anyio-4.16.0
+collected 287 items
+
+test_asset_routes.py ................................................    [ 16%]
+test_authoring_import.py ......                                          [ 18%]
+test_blender_pipeline.py ...........................                     [ 28%]
+test_blender_register.py .......................................         [ 41%]
+test_blender_routes.py .....................                             [ 49%]
+test_contracts.py .......                                                [ 51%]
+test_documents.py ........................                               [ 59%]
+test_road_friction.py ..........                                         [ 63%]
+test_road_routes.py ..........................                           [ 72%]
+test_road_templates.py .....                                             [ 74%]
+test_roadgen_engine.py ....................                              [ 81%]
+test_scene_editor_service.py .....                                       [ 82%]
+test_site.py ...                                                         [ 83%]
+test_tool_routes.py ..............                                       [ 88%]
+test_vehicle_dynamics_routes.py ...............                          [ 94%]
+test_xosc_export.py .........                                            [ 97%]
+..\tests\test_editor_tools.py ........                                   [100%]
+
+============================== warnings summary ===============================
+D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 287 passed, 2 warnings in 48.83s =======================

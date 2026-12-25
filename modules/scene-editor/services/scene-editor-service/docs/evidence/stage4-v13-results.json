@@ -1,0 +1,94 @@
+{
+  "cases": [
+    {
+      "kind": "vehicle",
+      "images": 11,
+      "bindings": 42,
+      "meshes": 97,
+      "triangles": 213347,
+      "artifacts": {
+        "preview": {
+          "fileName": "vehicle.glb",
+          "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "bytes": 14156688
+        },
+        "fbx": {
+          "fileName": "vehicle.fbx",
+          "sha256": "38ebd6b46838bada64ecd4492c06420b3a2b2075d800ffbee7fccd5bf6b43bd8",
+          "bytes": 13309804
+        },
+        "manifest": {
+          "fileName": "vehicle.manifest.json",
+          "sha256": "eb77244783199c35453295d162050e93679e8fe1107298a7b1f17d4c98199720",
+          "bytes": 51278
+        }
+      }
+    },
+    {
+      "kind": "pedestrian",
+      "images": 6,
+      "bindings": 6,
+      "meshes": 6,
+      "triangles": 29726,
+      "artifacts": {
+        "preview": {
+          "fileName": "pedestrian.glb",
+          "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "bytes": 13870500
+        },
+        "fbx": {
+          "fileName": "pedestrian.fbx",
+          "sha256": "98a3f54badfcefe4a568ffab2ba0f95798fc3b91d1866084865cc34866c26739",
+          "bytes": 14364700
+        },
+        "manifest": {
+          "fileName": "pedestrian.manifest.json",
+          "sha256": "88a9e33b37c5633109d7449aec42e158002cb8c1245ad6a453bacc89c1563813",
+          "bytes": 11805
+        }
+      }
+    },
+    {
+      "kind": "traffic-light",
+      "images": 6,
+      "bindings": 6,
+      "meshes": 7,
+      "triangles": 3135,
+      "artifacts": {
+        "preview": {
+          "fileName": "traffic-light.glb",
+          "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "bytes": 2957296
+        },
+        "fbx": {
+          "fileName": "traffic-light.fbx",
+          "sha256": "783f77df9911adda58f92661998e6e324b8178d24d798b051890ff32f1d69e51",
+          "bytes": 2927724
+        },
+        "manifest": {
+          "fileName": "traffic-light.manifest.json",
+          "sha256": "ba6e6ea58fa42f017e11143018e1d8bc23b74eb5917322782012edf5a4a43073",
+          "bytes": 15632
+        }
+      }
+    }
+  ],
+  "negativeChecks": 25,
+  "productionAccepted": false,
+  "engineVerified": false,
+  "sourceCode": {
+    "blender-lock.json": "e9bba251e636563d6593174ad61a0d2574b018b61159c4b24a9d82697de7880c",
+    "export_pipeline.py": "edc4c39bc079edb019285e26913e6e185a67660a5a30d3c6516fcc5a030e31a2",
+    "fbx_materials.py": "a6eabf4b0af6cd8e08aff368714c639b6be7ac73607ee388adc4621ebeaf1b10",
+    "frames.py": "2a1167d09d88c49bc4ada4a24b985528bbcb58be8787da87cc5d1bf2c4a48b1e",
+    "geometry.py": "37c7693c9812960ca3ea2acbb5e098f85b3ae39524bc0adb118f5c07493bf0fb",
+    "gltf_materials.py": "63e92bee22a1247596d7a84888f941839de99c48faa76867d38080e653fd915c",
+    "materials.py": "dbce989c95610e215389f40cd7b7ece9464468b8dd0dfb5d81c116b0485ca69e",
+    "preparation.py": "e05e35c5ad970804da36b38d6c8456b4e6c41f9d678a390e4b0f6a69bed5e7fb",
+    "profiles/pedestrian.json": "7a7dcadc2a29cca7d2394050025cb75a270f0285035438393458f997ac6c3410",
+    "profiles/traffic-light.json": "9d80dd9744a7901a60acf0cf85b278d55293e0d66cb9786b776d0480dcb29102",
+    "profiles/vehicle.json": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b",
+    "rigging.py": "c6dd6543154dd7687831235c86ced6a5e211cdfcc8a9fa7fe473e02ed8cdb223",
+    "run.py": "d98fd9a27d644c4be0d3d9587314fd887f656e57bc49a0d788c12e0620b1c173"
+  }
+}

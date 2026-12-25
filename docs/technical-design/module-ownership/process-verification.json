@@ -1,0 +1,161 @@
+{
+  "schemaVersion": "aw-hil.process-ownership-verification/1",
+  "deploymentUnits": 10,
+  "backendProcesses": 9,
+  "independentWebApps": 1,
+  "sourceOwners": "services/<process> and apps/sim-workstation",
+  "platform": {
+    "scope": "platform-api process-local implementation ownership",
+    "source": "services/platform-api/modules",
+    "canonicalImportNamesUnchanged": true,
+    "sourceCompilation": "passed",
+    "aliases": {
+      "passed": 71,
+      "sameObjectAndPatch": true,
+      "allCanonicalSourcesInsideService": true,
+      "evidence": "platform-aliases.txt"
+    },
+    "publicApiAlgorithmAndStandalone": {
+      "passed": 30,
+      "subtestsPassed": 13,
+      "failed": 0,
+      "evidence": "platform-public-api.txt"
+    },
+    "http": {
+      "passed": 43,
+      "subtestsPassed": 21,
+      "failed": 0,
+      "initialRun": {
+        "passed": 42,
+        "failed": 1,
+        "reason": "scene publisher moved before platform fixture owner path update"
+      },
+      "evidence": [
+        "platform-http.txt",
+        "platform-contract-final.txt"
+      ]
+    },
+    "contractAndAlgorithmFinal": {
+      "passed": 7,
+      "failed": 0,
+      "evidence": "platform-contract-final.txt"
+    },
+    "defaultPaths": {
+      "passed": 7,
+      "mainImported": false,
+      "evidence": "platform-default-paths.json"
+    },
+    "openApi": {
+      "paths": 155,
+      "identical": true,
+      "evidence": "platform-openapi.json"
+    },
+    "serviceLocalEntries": {
+      "passed": 3,
+      "evidence": "platform-entries.json"
+    },
+    "preservedData": {
+      "files": 5,
+      "moved": false,
+      "evidence": "platform-preserved-data.json"
+    },
+    "productionProcessesStarted": false,
+    "productionAccepted": false
+  },
+  "scene": {
+    "service": "scene-editor-service",
+    "canonicalSource": "services/scene-editor-service",
+    "formerSource": "modules/scene-editor",
+    "sourceMoved": true,
+    "sourceFilesMoved": 1014,
+    "legacyMachineArtifactsRetained": true,
+    "noSourceJunctions": true,
+    "port": 8010,
+    "workers": 1,
+    "boundaryTests": {
+      "passed": 28,
+      "subtestsPassed": 22,
+      "failed": 0
+    },
+    "apiTests": {
+      "passed": 89,
+      "skipped": 7,
+      "failed": 2,
+      "baselineReproduced": true,
+      "failedCases": [
+        "test_optional_wrapper_preserves_api_only_routes",
+        "test_static_site_does_not_turn_unknown_api_or_page_into_spa"
+      ]
+    },
+    "webTests": {
+      "passed": 128,
+      "files": 4
+    },
+    "typecheck": "passed",
+    "build": "passed",
+    "contractPublishCheck": "passed",
+    "composeConfig": "passed",
+    "diffCheck": "passed",
+    "listenerStarted": false,
+    "productionAccepted": false,
+    "defaultStatePreserved": {
+      "legacyCandidateStore": "modules/scene-editor/.modeling",
+      "legacyToolConfiguration": "modules/scene-editor/.local-tools.json",
+      "legacyVirtualenv": "modules/scene-editor/.venv",
+      "markerRequired": ".source-checkout",
+      "runtimePackagesUseOwnPaths": true
+    },
+    "packages": [
+      {
+        "kind": "source",
+        "path": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-process-scene-delivery\\source-final-config.zip",
+        "files": 497,
+        "sha256": "c5d58a3f5de1f9a643e8035aa356dfe39e669c84a2bf910ad4957923f524ba00",
+        "verification": "passed",
+        "outsideRepoEntryImport": "passed",
+        "machineStateExcluded": true,
+        "ancestorSearchDisabled": true,
+        "configureDefaultMatchesRuntime": true
+      },
+      {
+        "kind": "runtime",
+        "path": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-process-scene-delivery\\runtime-final-config.zip",
+        "files": 315,
+        "sha256": "9393088e00d697952b4c1ef17c6291da87d85089bf85424bfb60d17810a0022c",
+        "verification": "passed",
+        "outsideRepoEntryImport": "passed",
+        "machineStateExcluded": true,
+        "ancestorSearchDisabled": true,
+        "configureDefaultMatchesRuntime": true
+      }
+    ],
+    "evidencePaths": {
+      "boundaries": "docs/technical-design/module-ownership/process-scene-boundaries-final.txt",
+      "api": "docs/technical-design/module-ownership/process-scene-api-final.txt",
+      "baselineTests": "docs/technical-design/module-ownership/process-scene-site-original.txt",
+      "sourceIdentity": "docs/technical-design/module-ownership/process-scene-static-baseline.json",
+      "packages": "docs/technical-design/module-ownership/process-scene-release-verification.json",
+      "contract": "docs/technical-design/module-ownership/process-scene-contract.json",
+      "movedFiles": "docs/technical-design/module-ownership/process-scene-moved-files.json",
+      "report": "docs/technical-design/module-ownership/process-scene.md",
+      "toolConfiguration": "docs/technical-design/module-ownership/process-scene-tool-config-final.txt"
+    },
+    "toolConfigurationFollowup": {
+      "passed": 15,
+      "subtestsPassed": 15,
+      "failed": 0,
+      "evidence": "docs/technical-design/module-ownership/process-scene-tool-config-final.txt",
+      "defaultOutputMatchesRuntime": true,
+      "explicitOutputUnchanged": true
+    }
+  },
+  "releaseAndBoundaryTests": {
+    "passed": 23,
+    "subtestsPassed": 683,
+    "failed": 0,
+    "evidence": "evidence/process-ownership/release-boundaries-final.txt"
+  },
+  "composeConfiguration": "passed for platform and scene editor",
+  "deploymentProcessesStarted": false,
+  "productionAccepted": false
+}

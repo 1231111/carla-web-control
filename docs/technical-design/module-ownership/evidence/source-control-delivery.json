@@ -1,0 +1,64 @@
+{
+  "baseCommit": "b09a9a826363ee30d5f1e85f05f91e664140d646",
+  "validationSource": "git archive of staged tree in an isolated directory, containing no local data or installed dependencies",
+  "validatedTree": "545e9fc726142ff9c085dbe3213d8ed96367da8d",
+  "moduleChecks": {
+    "platform": true,
+    "simulation": true,
+    "algorithm_center": true,
+    "cloud_control": true,
+    "data_storage": true,
+    "scene-editor": true,
+    "module-boundaries": true,
+    "scene-published-contracts": true
+  },
+  "releaseInputRoles": {
+    "gateway": {
+      "files": 153,
+      "ok": true
+    },
+    "platform-api": {
+      "files": 377,
+      "ok": true
+    },
+    "algorithm-runtime": {
+      "files": 38,
+      "ok": true
+    },
+    "cloud-control": {
+      "files": 19,
+      "ok": true
+    },
+    "ingest": {
+      "files": 21,
+      "ok": true
+    },
+    "replay": {
+      "files": 19,
+      "ok": true
+    },
+    "replicate": {
+      "files": 19,
+      "ok": true
+    },
+    "archive": {
+      "files": 20,
+      "ok": true
+    }
+  },
+  "packageAndBoundaryTests": {
+    "passed": 23,
+    "subtestsPassed": 691,
+    "failed": 0
+  },
+  "sensitiveFilesIncluded": false,
+  "credentialPatternScan": "Only three existing invalid-URL test fixtures matched; no credential values found",
+  "sourceTrackingFixes": [
+    "Register all moved module source, tests and deployment entries",
+    "Unignore scene service source while retaining machine-state and generated-output exclusions",
+    "Track explicit source-checkout markers; exclude them from runtime packages",
+    "Preserve published contract LF bytes at canonical module paths"
+  ],
+  "productionServicesStarted": false,
+  "productionAccepted": false
+}

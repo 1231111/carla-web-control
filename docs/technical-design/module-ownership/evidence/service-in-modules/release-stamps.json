@@ -1,0 +1,42 @@
+[
+  {
+    "role": "gateway",
+    "project": "modules/simulation/services/simulation-service",
+    "sharedContracts": 15
+  },
+  {
+    "role": "platform-api",
+    "project": "modules/platform/services/platform-api",
+    "sharedContracts": 2
+  },
+  {
+    "role": "algorithm-runtime",
+    "project": "modules/algorithm_center/services/algorithm-service",
+    "sharedContracts": 11
+  },
+  {
+    "role": "cloud-control",
+    "project": "modules/cloud_control/services/cloud-control-service",
+    "sharedContracts": 2
+  },
+  {
+    "role": "ingest",
+    "project": "modules/data_storage/services/ingestion-service",
+    "sharedContracts": 6
+  },
+  {
+    "role": "replay",
+    "project": "modules/data_storage/services/replay-service",
+    "sharedContracts": 6
+  },
+  {
+    "role": "replicate",
+    "project": "modules/data_storage/services/replication-service",
+    "sharedContracts": 5
+  },
+  {
+    "role": "archive",
+    "project": "modules/data_storage/services/archive-service",
+    "sharedContracts": 6
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "movedRoots": {
+    "simulation-service": "simulation",
+    "algorithm-service": "algorithm_center",
+    "cloud-control-service": "cloud_control",
+    "ingestion-service": "data_storage",
+    "replay-service": "data_storage",
+    "replication-service": "data_storage",
+    "archive-service": "data_storage"
+  },
+  "retainedData": {
+    "services/simulation-service/data/platform_state.json": "38a2ea75ca96a40d8dd710542c45f5208afe10165cdc7b6f9ce895d676e950f5"
+  }
+}

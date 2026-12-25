@@ -1,0 +1,31 @@
+{
+  "kind": "traffic-light",
+  "source": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\study\\signal\\study.blend",
+  "sourceSha256": "026d4692fb81961aeef5635fd1e7e73c86603929418c31feb742b0d1c207f432",
+  "output": "C:\\Users\\abc\\AppData\\Local\\Temp\\awhil-stage4-run2\\signal.glb",
+  "outputSha256": "d13da268cbb54ccd26e4394adcc96ddea41e468e7f78a0d98d8bfece87b5fc32",
+  "collision": {
+    "shape": "box",
+    "dimensions": {
+      "lengthM": 0.06626,
+      "widthM": 0.047336,
+      "heightM": 0.066391
+    },
+    "source": "Blender 4.5.18 headless bounds candidate"
+  },
+  "meshCount": 8,
+  "materials": [
+    "8inch_eoi_amber_OFF",
+    "8inch_eoi_amber_ON",
+    "8inch_eoi_green_OFF",
+    "8inch_eoi_green_ON",
+    "8inch_eoi_red_OFF",
+    "8inch_eoi_red_ON",
+    "Aluminum.001",
+    "inner_visor.001",
+    "rubber_rim",
+    "wingnut"
+  ],
+  "blender": "4.5.18 LTS",
+  "productionAccepted": false
+}

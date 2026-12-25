@@ -1,0 +1,240 @@
+D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "scope": "isolated real HTTP platform and editor API",
+  "productionAccepted": false,
+  "engineVerified": false,
+  "testIdentityOnly": true,
+  "checks": [
+    {
+      "name": "authority-version-asset-original-export",
+      "passed": true,
+      "scenarioId": "cec61611-cb60-4155-89e7-b07ef816f5a6",
+      "scenarioVersionId": "9c2b610e-05d3-4f45-b764-6daf805330af",
+      "xoscSha256": "ac56c255b92cbe00f1fa19cadfd34ba57a18a96c5c612c29d9771be020ca0041",
+      "validation": {
+        "checks": [
+          {
+            "name": "xml-parse",
+            "passed": true
+          },
+          {
+            "name": "finite-numbers",
+            "passed": true
+          },
+          {
+            "name": "entity-references",
+            "passed": true
+          },
+          {
+            "name": "road-reference",
+            "passed": true,
+            "path": "road.xodr"
+          }
+        ],
+        "contract": "aw-hil.scene-export/1",
+        "engineVerified": false,
+        "esmini": {
+          "passed": null,
+          "status": "not-run"
+        },
+        "passed": false,
+        "scenarioRunner": {
+          "passed": null,
+          "status": "not-run"
+        },
+        "structuralPassed": true,
+        "structure": {
+          "passed": true,
+          "status": "passed"
+        },
+        "xsd": {
+          "license": "ASAM License Terms (2017-10-26), marked source file",
+          "passed": true,
+          "sha256": "e75a4475573866acf921db8849d6d5195bd66d155b6bcc78daaeb590b723354a",
+          "source": {
+            "distribution": "scenariogeneration",
+            "distributionFile": "schemas/OpenSCENARIO_1_0.xsd",
+            "distributionSource": "https://pypi.org/project/scenariogeneration/0.16.7/",
+            "recordHash": {
+              "mode": "sha256",
+              "value": "51pEdVc4Zqz5IduISdbVGVvWbRVba8x42q61kLcjNUo"
+            },
+            "version": "0.16.7"
+          },
+          "status": "passed",
+          "version": "1.0.0"
+        },
+        "xsdPassed": true
+      }
+    },
+    {
+      "name": "export-import-local-standard-closure",
+      "passed": true,
+      "engineVerified": false
+    },
+    {
+      "name": "draft-change-keeps-immutable-export",
+      "passed": true
+    },
+    {
+      "name": "real-authority-job-esmini-record-readback",
+      "passed": true,
+      "receipt": {
+        "cancelRequested": false,
+        "cleanupConfirmed": true,
+        "createdAt": "2026-12-22T07:14:24.442950+00:00",
+        "finishedAt": "2026-12-22T07:14:25.508980+00:00",
+        "inputSha256": "96cb6a22b805861e9652df74b512dc1ed5055d5642ef4365eef35456aa27b4d5",
+        "jobId": "00f872bf-a98d-4338-a6fc-580ac1152124",
+        "result": {
+          "cleanupConfirmed": true,
+          "contract": "aw-hil.scene-export/1",
+          "detail": "锁定离线播放器的有界运行记录已独立复验",
+          "engineVerified": false,
+          "passed": true,
+          "process": {
+            "cleanupConfirmed": true,
+            "durationMs": 406.0,
+            "exitCode": 0,
+            "pid": 28288,
+            "status": "ran",
+            "stderr": "",
+            "stdout": "esmini GIT REV: v3.13.0-0-28a7fbb7\r\nesmini GIT TAG: v3.13.0\r\nesmini GIT BRANCH: tags/v3.13.0^0\r\nesmini BUILD VERSION: 6533\r\n[] [info] Ignoring missing default config: C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin\\..\\config.yml\r\n[] [info] Loaded C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-esmini-c2mx2aef\\scene.xosc\r\n[2026-12-22 15:14:25]\r\n[] [info] Player options: --osc C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-esmini-c2mx2aef\\scene.xosc --camera_mode orbit --csv_logger sim.csv --disable_log --fixed_timestep 0.05 --ground_plane auto --headless --info_text 1 --logfile_path log.txt --log_level info --record sim.dat --seed 0 --text_scale 1.0 --traj_filter 0.1 --light_mode auto --value_constraint_mode error \r\n[] [info] Run simulation decoupled from realtime, with fixed timestep: 0.05\r\n[] [info] Using specified seed 0\r\n[] [info] Loading C:/Users/abc/AppData/Local/Temp/aw-hil-esmini-c2mx2aef/scene.xosc (v1.0)\r\n[] [info] 0 variables\r\n[] [info] Loaded OpenDRIVE: road.xodr\r\n[] [info] Non zero vehicle rear axle x offset: 1.40 found for vehicle.tesla.model3. Shift 3D model and adjust axles and bounding box accordingly.\r\n[] [info] 3D model search paths attempted for file car_white.osgb:\r\n[] [info]   car_white.osgb\r\n[] [info]   C:/Users/abc/AppData/Local/Temp/aw-hil-esmini-c2mx2aef/./car_white.osgb\r\n[] [info]   C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin/../resources/models//./car_white.osgb\r\n[] [info]   C:/Users/abc/AppData/Local/Temp/aw-hil-esmini-c2mx2aef/../models/./car_white.osgb\r\n[] [warn] 3D model car_white.osgb not located, using specified file path\r\n[] [info] Assigned 3D model car_white.osgb to vehicle vehicle.tesla.model3\r\n[] [info] Add and deactivate new object \"ego\" (id 0)\r\n[] [info] Parsing global action EnvironmentAction\r\n[] [warn] cloudState is deprecated in v1.2. Use fractionalCloudCover instead, Accepting it anyway.\r\n[] [warn] In Precipitation, intensity is deprecated in v1.1. Use precipitationIntensity instead, Accepting it anyway.\r\n[] [info] Added route waypoint 0, 0.00: road_id 0 lane_id 1 s 60.00 (scenario)\r\n[] [info] Added route waypoint 1, 0.00: road_id 0 lane_id 1 s 60.00 (scenario)\r\n[] [info] 0 parameters\r\n[0.000] [info] Log all vehicle data in csv file\r\n[0.000] [info] Recording data to file sim.dat\r\n[0.000] [info] Init EnvironmentAction initState -> startTransition -> runningState\r\n[0.000] [info] Init EnvironmentAction runningState -> stopTransition -> completeState\r\n[0.000] [info] Init ego TeleportAction initState -> startTransition -> runningState\r\n[0.000] [info] Starting teleport Action\r\n[0.000] [info] ego New position:\r\n[0.000] [info] Pos(0.00, 2.00, 0.00) Rot(1.57, 0.00, 0.00) roadId 0 laneId 1 s 60.00 offset 0.25 t 2.00\r\n[0.000] [info] Init ego TeleportAction runningState -> endTransition -> completeState\r\n[0.000] [info] Init ego LongitudinalAction initState -> startTransition -> runningState\r\n[0.000] [info] Init ego LongitudinalAction runningState -> endTransition -> completeState\r\n[0.000] [info] Entity ego on route at roadId=0, s=60.00\r\n[0.000] [info] Init ego RoutingAction initState -> startTransition -> runningState\r\n[0.000] [info] storyBoard initState -> startTransition -> runningState\r\n[0.000] [info] aw_hil_story initState -> startTransition -> runningState\r\n[0.000] [info] aw_hil_act initState -> initToStandbyTransition -> standbyState\r\n[0.000] [info] Init ego RoutingAction runningState -> endTransition -> completeState\r\n[0.000] [info] start_equalTo: true, delay: 0.00, 0.0000 == 0.0000, edge: none\r\n[0.000] [info] Trigger /------------------------------------------------\r\n[0.000] [info] Group 0:\r\n[0.000] [info] start_greaterThan: false\r\n[0.000] [info] Group 1:\r\n[0.000] [info] start_equalTo: true\r\n[0.000] [info] Trigger  ------------------------------------------------/\r\n[0.000] [info] aw_hil_act standbyState -> startTransition -> runningState\r\n[0.000] [info] ego_group initState -> startTransition -> runningState\r\n[0.000] [info] ego_maneuver initState -> startTransition -> runningState\r\n[0.000] [info] ego_behavior_1 initState -> initToStandbyTransition -> standbyState\r\n[0.050] [info] Entity ego moved out of route at roadId=0, s=0.00 (SetPathS())\r\n[0.050] [info] End of route at road_id=0, lane_id=1, s=60.00\r\n[10.000] [info] ego_behavior_1_equalTo: true, delay: 0.00, 10.0000 == 10.0000, edge: none\r\n[10.000] [info] Trigger /------------------------------------------------\r\n[10.000] [info] Group 0:\r\n[10.000] [info] ego_behavior_1_greaterThan: false\r\n[10.000] [info] Group 1:\r\n[10.000] [info] ego_behavior_1_equalTo: true\r\n[10.000] [info] Trigger  ------------------------------------------------/\r\n[10.000] [info] ego_behavior_1 standbyState -> startTransition -> runningState\r\n[10.000] [info] ego_behavior_1_action initState -> startTransition -> runningState\r\n[10.000] [info] ego_behavior_1_action runningState -> endTransition -> completeState\r\n[10.000] [info] ego_behavior_1 complete after 1 execution\r\n[10.000] [info] ego_behavior_1 runningState -> endTransition -> completeState\r\n[10.000] [info] ego_maneuver runningState -> endTransition -> completeState\r\n[10.000] [info] ego_group complete after 1 execution\r\n[10.000] [info] ego_group runningState -> endTransition -> completeState\r\n[10.000] [info] aw_hil_act runningState -> endTransition -> completeState\r\n[10.000] [info] aw_hil_story runningState -> endTransition -> completeState\r\n[60.000] [info] duration_equalTo: true, delay: 0.00, 60.0000 == 60.0000, edge: none\r\n[60.000] [info] Trigger /------------------------------------------------\r\n[60.000] [info] Group 0:\r\n[60.000] [info] duration_greaterThan: false\r\n[60.000] [info] Group 1:\r\n[60.000] [info] duration_equalTo: true\r\n[60.000] [info] Trigger  ------------------------------------------------/\r\n[60.000] [info] storyBoard runningState -> stopTransition -> completeState\r\n[60.000] [info] Closing\r\n"
+          },
+          "productionAccepted": false,
+          "recordValidation": {
+            "actions": [
+              {
+                "actor": "ego",
+                "confirmedAt": 10.0,
+                "name": "ego_behavior_1",
+                "observedAt": 200,
+                "speed": 0.0
+              }
+            ],
+            "csv": {
+              "bytes": 365859,
+              "sha256": "83ee693c4f2305433eef1050a862f01f60dcfd44f5788eafc1e40ce491616610"
+            },
+            "durationS": 60.0,
+            "endTimeS": 60.0,
+            "entityIds": [
+              0
+            ],
+            "entityNames": [
+              "ego"
+            ],
+            "frames": 1201,
+            "nativeAssetsVerified": false,
+            "passed": true,
+            "physicalAccuracyVerified": false,
+            "record": {
+              "bytes": 25156,
+              "sha256": "b1a57f389d101137c92d504fc596da2fd1ea539455b220a0d48945bcd26b187e"
+            },
+            "routeTrackingVerified": false,
+            "scope": "pinned-offline-record-structure-time-entities-and-speed-actions",
+            "startTimeS": 0.0
+          },
+          "roadSha256": "67d0883a8bf1948c53a65f2b49ffc3bad64e355856cc11993dde308739ebad0b",
+          "status": "ran",
+          "tool": {
+            "cleanupConfirmed": true,
+            "detail": "完整锁定文件摘要及真实版本探针已核验；场景执行结果须另行验证",
+            "executable": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin\\esmini.exe",
+            "lockSha256": "4a620bd05544bfa4cf75b3b5c8104a5579ad5352db3dc58047422c72db8f3563",
+            "passed": null,
+            "probe": {
+              "cleanupConfirmed": true,
+              "durationMs": 328.0,
+              "exitCode": 4294967295,
+              "status": "ran",
+              "stderr": "",
+              "stdout": "esmini GIT REV: v3.13.0-0-28a7fbb7\r\nesmini GIT TAG: v3.13.0\r\nesmini GIT BRANCH: tags/v3.13.0^0\r\nesmini BUILD VERSION: 6533\r\n"
+            },
+            "recording": {
+              "args": [
+                "--headless",
+                "--fixed_timestep",
+                "0.05",
+                "--record",
+                "sim.dat",
+                "--csv_logger",
+                "sim.csv",
+                "--disable_log",
+                "--seed",
+                "0"
+              ],
+              "format": "esmini-csv-3.13.0",
+              "maxBytes": 8388608,
+              "note": "CSV layout independently inspected from the locked official executable; no CARLA or physical-accuracy claim.",
+              "stepS": 0.05
+            },
+            "revision": "esmini GIT REV: v3.13.0-0-28a7fbb7",
+            "root": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned",
+            "status": "ready",
+            "version": "3.13.0"
+          },
+          "xoscSha256": "96cb6a22b805861e9652df74b512dc1ed5055d5642ef4365eef35456aa27b4d5"
+        },
+        "startedAt": "2026-12-22T07:14:24.443951+00:00",
+        "status": "SUCCEEDED",
+        "toolEvidence": {
+          "executable": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin\\esmini.exe",
+          "lockSha256": "4a620bd05544bfa4cf75b3b5c8104a5579ad5352db3dc58047422c72db8f3563",
+          "passed": null,
+          "probeStatus": "pending",
+          "root": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned",
+          "status": "unprobed",
+          "tool": "esmini",
+          "version": "3.13.0"
+        }
+      },
+      "healthAndSceneReadMs": [
+        103.12669999984792,
+        112.8857000003336,
+        114.1615999986243,
+        112.95269999754964,
+        143.98419999997714,
+        123.7976999982493,
+        129.96329999805312,
+        130.36640000063926
+      ],
+      "measurementScope": "local functional responsiveness, not contract performance"
+    },
+    {
+      "name": "real-tool-cancellation-and-cleanup",
+      "passed": true,
+      "receipt": {
+        "cancelRequested": true,
+        "cleanupConfirmed": true,
+        "createdAt": "2026-12-22T07:14:25.946778+00:00",
+        "finishedAt": "2026-12-22T07:14:26.074066+00:00",
+        "inputSha256": "df75f01e50d1f446fdd96d60c562394450da38cb04af7a54a5f79165dbea6830",
+        "jobId": "60acb716-8864-4423-bfb9-a5417c595538",
+        "result": {
+          "cleanupConfirmed": true,
+          "contract": "aw-hil.scene-export/1",
+          "detail": "作业在版本探针期间取消，进程树已确认清理",
+          "engineVerified": false,
+          "passed": false,
+          "productionAccepted": false,
+          "status": "cancelled"
+        },
+        "startedAt": "2026-12-22T07:14:25.946778+00:00",
+        "status": "CANCELLED",
+        "toolEvidence": {
+          "executable": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin\\esmini.exe",
+          "lockSha256": "4a620bd05544bfa4cf75b3b5c8104a5579ad5352db3dc58047422c72db8f3563",
+          "passed": null,
+          "probeStatus": "pending",
+          "root": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned",
+          "status": "unprobed",
+          "tool": "esmini",
+          "version": "3.13.0"
+        }
+      }
+    }
+  ]
+}

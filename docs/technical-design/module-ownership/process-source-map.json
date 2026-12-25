@@ -1,0 +1,357 @@
+{
+  "actor_asset_bundles": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.infrastructure.actor_asset_bundles",
+    "source": "services/platform-api/modules/platform/modules/resource_library/infrastructure/actor_asset_bundles.py"
+  },
+  "actor_asset_files": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.infrastructure.actor_asset_files",
+    "source": "services/platform-api/modules/platform/modules/resource_library/infrastructure/actor_asset_files.py"
+  },
+  "actor_asset_frames": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.actor_asset_frames",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/actor_asset_frames.py"
+  },
+  "actor_asset_reviews": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.actor_asset_reviews",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/actor_asset_reviews.py"
+  },
+  "actor_assets": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.actor_assets",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/actor_assets.py"
+  },
+  "actor_content": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.actor_content",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/actor_content.py"
+  },
+  "algorithm_process_contract": {
+    "process": "platform-api",
+    "pythonModule": "modules.algorithm_center.domain.process_contract",
+    "source": "services/platform-api/modules/algorithm_center/domain/process_contract.py"
+  },
+  "auth_sessions": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.system.domain.auth_sessions",
+    "source": "services/platform-api/modules/platform/modules/system/domain/auth_sessions.py"
+  },
+  "authoring_access": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.system.domain.authoring_access",
+    "source": "services/platform-api/modules/platform/modules/system/domain/authoring_access.py"
+  },
+  "authoring_document_v1": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.domain.authoring_document_v1",
+    "source": "services/platform-api/modules/platform/modules/scenarios/domain/authoring_document_v1.py"
+  },
+  "authoring_execution": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.authoring_execution",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/authoring_execution.py"
+  },
+  "authoring_road_material_binding": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.authoring_road_material_binding",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/authoring_road_material_binding.py"
+  },
+  "authoring_run_contract_v1": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.contracts.authoring_run_contract_v1",
+    "source": "services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v1.py"
+  },
+  "authoring_run_contract_v2": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.contracts.authoring_run_contract_v2",
+    "source": "services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v2.py"
+  },
+  "authoring_schema_v1": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.contracts.authoring_schema_v1",
+    "source": "services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py"
+  },
+  "braking_plugin_contract": {
+    "process": "platform-api",
+    "pythonModule": "modules.algorithm_center.domain.braking_contract",
+    "source": "services/platform-api/modules/algorithm_center/domain/braking_contract.py"
+  },
+  "business_loop": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.business_loop.domain.business_loop",
+    "source": "services/platform-api/modules/platform/modules/business_loop/domain/business_loop.py"
+  },
+  "capability_registry": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.capability_registry",
+    "source": "services/platform-api/modules/simulation/domain/capability_registry.py"
+  },
+  "carla_adapter": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.carla_adapter",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/carla_adapter.py"
+  },
+  "carla_collision_evidence": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.carla_collision_evidence",
+    "source": "services/platform-api/modules/simulation/domain/carla_collision_evidence.py"
+  },
+  "carla_raw_sensors": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.data_center.contracts.carla_raw_sensors",
+    "source": "services/platform-api/modules/data_storage/modules/data_center/contracts/carla_raw_sensors.py"
+  },
+  "carla_run_archive": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.replay.domain.carla_run_archive",
+    "source": "services/platform-api/modules/data_storage/modules/replay/domain/carla_run_archive.py"
+  },
+  "carla_versions": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.carla_versions",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/carla_versions.py"
+  },
+  "carla_wal": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.data_center.infrastructure.carla_wal",
+    "source": "services/platform-api/modules/data_storage/modules/data_center/infrastructure/carla_wal.py"
+  },
+  "catalog": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.catalog",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/catalog.py"
+  },
+  "checkpoint_timing": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.checkpoint_timing",
+    "source": "services/platform-api/modules/simulation/domain/checkpoint_timing.py"
+  },
+  "data_center": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.data_center.domain.data_center",
+    "source": "services/platform-api/modules/data_storage/modules/data_center/domain/data_center.py"
+  },
+  "data_center_store": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.data_center.infrastructure.data_center_store",
+    "source": "services/platform-api/modules/data_storage/modules/data_center/infrastructure/data_center_store.py"
+  },
+  "data_plane": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.data_center.domain.data_plane",
+    "source": "services/platform-api/modules/data_storage/modules/data_center/domain/data_plane.py"
+  },
+  "dynamics_binding": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.dynamics_binding",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/dynamics_binding.py"
+  },
+  "dynamics_contract": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.contracts.dynamics_contract",
+    "source": "services/platform-api/modules/platform/modules/resource_library/contracts/dynamics_contract.py"
+  },
+  "dynamics_evidence": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.dynamics_evidence",
+    "source": "services/platform-api/modules/simulation/domain/dynamics_evidence.py"
+  },
+  "emergency_stop": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.emergency_stop",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/emergency_stop.py"
+  },
+  "engine_gateway": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.engine_gateway",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/engine_gateway.py"
+  },
+  "engine_gateway_controller": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.engine_gateway_controller",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/engine_gateway_controller.py"
+  },
+  "evaluation": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.evaluation.domain.evaluation",
+    "source": "services/platform-api/modules/platform/modules/evaluation/domain/evaluation.py"
+  },
+  "evaluation_execution": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.evaluation.domain.evaluation_execution",
+    "source": "services/platform-api/modules/platform/modules/evaluation/domain/evaluation_execution.py"
+  },
+  "evaluation_store": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.evaluation.infrastructure.evaluation_store",
+    "source": "services/platform-api/modules/platform/modules/evaluation/infrastructure/evaluation_store.py"
+  },
+  "execution_preflight": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.execution_preflight",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/execution_preflight.py"
+  },
+  "fleet_evidence": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.fleet_evidence",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/fleet_evidence.py"
+  },
+  "fleet_runs": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.fleet_runs",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/fleet_runs.py"
+  },
+  "gateway_execution": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.gateway_execution",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/gateway_execution.py"
+  },
+  "gateway_recovery": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.gateway_recovery",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/gateway_recovery.py"
+  },
+  "lidar_stream": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.live_engine.domain.lidar_stream",
+    "source": "services/platform-api/modules/simulation/modules/live_engine/domain/lidar_stream.py"
+  },
+  "management_store": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.system.infrastructure.management_store",
+    "source": "services/platform-api/modules/platform/modules/system/infrastructure/management_store.py"
+  },
+  "model_studio": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.model_studio",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/model_studio.py"
+  },
+  "modeling_asset_package": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.modeling_asset_package",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/modeling_asset_package.py"
+  },
+  "modeling_binding": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.modeling_binding",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/modeling_binding.py"
+  },
+  "native_scene_models": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.contracts.native_scene_models",
+    "source": "services/platform-api/modules/platform/modules/scenarios/contracts/native_scene_models.py"
+  },
+  "replay_store": {
+    "process": "platform-api",
+    "pythonModule": "modules.data_storage.modules.replay.infrastructure.replay_store",
+    "source": "services/platform-api/modules/data_storage/modules/replay/infrastructure/replay_store.py"
+  },
+  "resource_validation": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.resource_validation",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/resource_validation.py"
+  },
+  "run_access": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.system.domain.run_access",
+    "source": "services/platform-api/modules/platform/modules/system/domain/run_access.py"
+  },
+  "run_catalog": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.workstation.domain.run_catalog",
+    "source": "services/platform-api/modules/simulation/modules/workstation/domain/run_catalog.py"
+  },
+  "run_repository": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.infrastructure.run_repository",
+    "source": "services/platform-api/modules/platform/modules/tasks/infrastructure/run_repository.py"
+  },
+  "run_traffic": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.run_traffic",
+    "source": "services/platform-api/modules/simulation/domain/run_traffic.py"
+  },
+  "scenario_fields": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.domain.scenario_fields",
+    "source": "services/platform-api/modules/platform/modules/scenarios/domain/scenario_fields.py"
+  },
+  "scene_identity": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.system.domain.scene_identity",
+    "source": "services/platform-api/modules/platform/modules/system/domain/scene_identity.py"
+  },
+  "scene_models": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.contracts.scene_models",
+    "source": "services/platform-api/modules/platform/modules/scenarios/contracts/scene_models.py"
+  },
+  "script_evaluation": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.evaluation.domain.script_evaluation",
+    "source": "services/platform-api/modules/platform/modules/evaluation/domain/script_evaluation.py"
+  },
+  "sensor_fault_evidence": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.sensor_fault_evidence",
+    "source": "services/platform-api/modules/simulation/domain/sensor_fault_evidence.py"
+  },
+  "sensor_objects": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.sensor_objects",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/sensor_objects.py"
+  },
+  "sensor_override_contract": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.contracts.sensor_override_contract",
+    "source": "services/platform-api/modules/platform/modules/resource_library/contracts/sensor_override_contract.py"
+  },
+  "sensor_rest_contract": {
+    "process": "platform-api",
+    "pythonModule": "modules.algorithm_center.domain.sensor_rest_contract",
+    "source": "services/platform-api/modules/algorithm_center/domain/sensor_rest_contract.py"
+  },
+  "simulation": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.domain.simulation",
+    "source": "services/platform-api/modules/simulation/domain/simulation.py"
+  },
+  "simulation_snapshot": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.contracts.simulation_snapshot",
+    "source": "services/platform-api/modules/platform/modules/tasks/contracts/simulation_snapshot.py"
+  },
+  "standard_scene_files": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.domain.standard_scene_files",
+    "source": "services/platform-api/modules/platform/modules/scenarios/domain/standard_scene_files.py"
+  },
+  "storage": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.scenarios.infrastructure.storage",
+    "source": "services/platform-api/modules/platform/modules/scenarios/infrastructure/storage.py"
+  },
+  "task_domain": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.tasks.domain.task_domain",
+    "source": "services/platform-api/modules/platform/modules/tasks/domain/task_domain.py"
+  },
+  "vehicle_physics": {
+    "process": "platform-api",
+    "pythonModule": "modules.platform.modules.resource_library.domain.vehicle_physics",
+    "source": "services/platform-api/modules/platform/modules/resource_library/domain/vehicle_physics.py"
+  },
+  "wasm_brake_validation": {
+    "process": "platform-api",
+    "pythonModule": "modules.algorithm_center.domain.wasm_brake_validation",
+    "source": "services/platform-api/modules/algorithm_center/domain/wasm_brake_validation.py"
+  },
+  "workstation_bridge": {
+    "process": "platform-api",
+    "pythonModule": "modules.simulation.modules.workstation.domain.workstation_bridge",
+    "source": "services/platform-api/modules/simulation/modules/workstation/domain/workstation_bridge.py"
+  }
+}

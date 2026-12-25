@@ -1,0 +1,20 @@
+[
+  {
+    "service": "simulation-service",
+    "pattern": "test_wasm_brake_plugin.py",
+    "exit": 0,
+    "output": ".........\n----------------------------------------------------------------------\nRan 9 tests in 1.921s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_dynamics_physics.py",
+    "exit": 0,
+    "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.010s\n\nOK\n"
+  },
+  {
+    "service": "simulation-service",
+    "pattern": "test_vehicle_physics_profile.py",
+    "exit": 0,
+    "output": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.096s\n\nOK\n"
+  }
+]

@@ -1,0 +1,32 @@
+services:
+  scene-editor-service:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        VITE_PLATFORM_WEB_URL: "${VITE_PLATFORM_WEB_URL:-}"
+    environment:
+      PLATFORM_API_URL: "${PLATFORM_API_URL:-http://host.docker.internal:8000}"
+      SCENE_EDITOR_UPSTREAM_TIMEOUT: "${SCENE_EDITOR_UPSTREAM_TIMEOUT:-15}"
+      SCENE_EDITOR_ROADGEN_HOME: "${SCENE_EDITOR_ROADGEN_HOME:-/var/lib/aw-hil/roadgen}"
+      SCENE_EDITOR_MODELING_HOME: /var/lib/aw-hil/modeling
+      # The current approved executable lock is Windows-only. Linux modeling
+      # stays unavailable until a matching native lock and validation exist.
+      SCENE_EDITOR_MODELING_BLENDER: "${SCENE_EDITOR_MODELING_BLENDER:-}"
+      SCENE_EDITOR_PUBLIC_ORIGIN: "${SCENE_EDITOR_PUBLIC_ORIGIN:-http://127.0.0.1:8010}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "${SCENE_EDITOR_ROADGEN_HOME_HOST:-./roadgen-home}:/var/lib/aw-hil/roadgen:ro"
+      - "scene-editor-modeling:/var/lib/aw-hil/modeling"
+    ports:
+      - "127.0.0.1:${SCENE_EDITOR_PORT:-8010}:8010"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=2).close()"]
+      timeout: 3s
+volumes:
+  scene-editor-modeling:

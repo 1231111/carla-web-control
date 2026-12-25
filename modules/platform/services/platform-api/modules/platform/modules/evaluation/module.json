@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "evaluation",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.platform.modules.evaluation.domain.evaluation",
+    "modules.platform.modules.evaluation.domain.evaluation_execution",
+    "modules.platform.modules.evaluation.domain.script_evaluation",
+    "modules.platform.modules.evaluation.infrastructure.evaluation_store"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "resource-library",
+  "id": "resource-library",
+  "kind": "frontend",
+  "api": "api/index.ts",
+  "business": ".",
+  "contracts": "contracts/index.ts",
+  "tests": "tests/run.mjs",
+  "deploy": "deploy/entry.mjs",
+  "businessDirectories": [
+    "models",
+    "stores",
+    "views"
+  ],
+  "testDiscovery": {
+    "include": [
+      "**/*.test.ts"
+    ],
+    "colocated": true
+  },
+  "deployment": {
+    "entry": "deploy/entry.mjs",
+    "mode": "platform-hosted",
+    "host": "apps/sim-workstation"
+  },
+  "dependencies": []
+}

@@ -1,0 +1,132 @@
+{
+  "scope": "service-local source and tests plus explicit public cluster_runtime support; no sibling services",
+  "isolatedServiceTests": [
+    {
+      "service": "algorithm-service",
+      "pattern": "test_camera_service.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 5 tests in 0.084s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "algorithm-service",
+      "pattern": "test_algorithm_runtime.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 1 test in 0.049s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "cloud-control-service",
+      "pattern": "test_cloud_control.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 10 tests in 0.586s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "ingestion-service",
+      "pattern": "test_archive.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 20 tests in 0.550s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "replay-service",
+      "pattern": "test_replay.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 2 tests in 0.037s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "replication-service",
+      "pattern": "test_replication.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 2 tests in 0.054s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "service": "archive-service",
+      "pattern": "test_cold_archive.py",
+      "exit": 0,
+      "summary": [
+        "----------------------------------------------------------------------",
+        "Ran 14 tests in 0.366s",
+        "",
+        "OK"
+      ]
+    }
+  ],
+  "productionTestsIncluded": false,
+  "publicTestSupport": "cluster_runtime/testing.py",
+  "runtimeContractChanged": false,
+  "productionAccepted": false,
+  "suiteTotals": {
+    "affectedServiceCases": 89,
+    "passed": 89,
+    "failed": 0,
+    "additionalFixtureConsumerCases": 15,
+    "additionalPassed": 14,
+    "additionalSkipped": 1
+  },
+  "additionalSkip": "official CARLA PythonAPI source is unavailable",
+  "runtimePackages": [
+    {
+      "service": "simulation-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "algorithm-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "cloud-control-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "ingestion-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "replay-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "replication-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    },
+    {
+      "service": "archive-service",
+      "exit": 0,
+      "testSupportExcluded": true
+    }
+  ]
+}

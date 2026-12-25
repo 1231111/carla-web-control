@@ -1,0 +1,21 @@
+{
+  "scope": "DEP-02 packaging and isolated HTTP protocol only; not deployed or CARLA verified",
+  "directory": "C:\\Users\\abc\\.codex\\scene-authoring-program\\stage3-verifier-release-rlm0rxrp",
+  "packages": {
+    "source": {
+      "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\stage3-verifier-release-rlm0rxrp\\scene-editor-source.zip",
+      "sha256": "38ebd9d19217db80e33766194a97c68235e9f824ec48cb8536f0a24fa71596c0",
+      "files": 309,
+      "verifierSha256": "068e7b65a36646a0672bb8b91355bcd3032191e03a99fe6efeafc6e0fc6fbaa6",
+      "outsideProtocolTests": 14
+    },
+    "runtime": {
+      "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\stage3-verifier-release-rlm0rxrp\\scene-editor-runtime.zip",
+      "sha256": "47e4be086438225afdf49e85e0a8cb12871a254d3ff9fa64625195332b9e9652",
+      "files": 208,
+      "verifierSha256": "068e7b65a36646a0672bb8b91355bcd3032191e03a99fe6efeafc6e0fc6fbaa6",
+      "outsideProtocolTests": 14
+    }
+  },
+  "productionAccepted": false
+}

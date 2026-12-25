@@ -1,0 +1,380 @@
+{
+  "vehicle": {
+    "glb": {
+      "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+      "witnessGLBFrame": {
+        "front": [
+          -0.00059086,
+          0.38375929,
+          1.48482442
+        ],
+        "rear": [
+          0.00040439,
+          0.38375881,
+          -1.31406236
+        ],
+        "hood": [
+          -0.00235434,
+          0.56762958,
+          2.04796791
+        ]
+      },
+      "headingBlender": [
+        -0.00035559,
+        -0.99999988,
+        0.0
+      ],
+      "headingGLB": [
+        -0.00035559,
+        0.0,
+        0.99999988
+      ]
+    },
+    "fbx": {
+      "sha256": "385b4a6558ada4479ba20fd53dd20d6b9ba70836d5bf0f37bc96f1907abae15a",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "OriginalUpAxis": -1,
+        "OriginalUpAxisSign": 1,
+        "UnitScaleFactor": 100.0,
+        "OriginalUnitScaleFactor": 100.0
+      },
+      "witnessGLBFrame": {
+        "front": [
+          -0.00059074,
+          0.38375926,
+          1.48482466
+        ],
+        "rear": [
+          0.0004043,
+          0.38375884,
+          -1.31406248
+        ],
+        "hood": [
+          -0.00261926,
+          0.56746882,
+          2.04805446
+        ]
+      },
+      "headingBlender": [
+        -0.00035551,
+        -0.99999994,
+        0.0
+      ],
+      "headingGLB": [
+        -0.00035551,
+        0.0,
+        0.99999994
+      ]
+    }
+  },
+  "pedestrian": {
+    "glb": {
+      "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+      "witnessGLBFrame": {
+        "eyes": [
+          6e-08,
+          1.55229759,
+          0.12453496
+        ],
+        "head": [
+          8e-08,
+          1.52137733,
+          0.01607488
+        ],
+        "toeDirection": [
+          -4.4e-07,
+          0.0,
+          1.0
+        ]
+      },
+      "headingBlender": [
+        -2e-07,
+        -1.0,
+        0.0
+      ],
+      "headingGLB": [
+        -2e-07,
+        0.0,
+        1.0
+      ]
+    },
+    "fbx": {
+      "sha256": "ee82c6ad55cefb48792ca9f44bea4ade3f2a1b6b4a16b6a010ccf3ef9efafd0e",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "OriginalUpAxis": -1,
+        "OriginalUpAxisSign": 1,
+        "UnitScaleFactor": 100.0,
+        "OriginalUnitScaleFactor": 100.0
+      },
+      "witnessGLBFrame": {
+        "eyes": [
+          -0.0,
+          1.55229735,
+          0.12453497
+        ],
+        "head": [
+          0.0,
+          1.52137744,
+          0.01607477
+        ],
+        "toeDirection": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "headingBlender": [
+        -4e-08,
+        -1.0,
+        0.0
+      ],
+      "headingGLB": [
+        -4e-08,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "traffic-light": {
+    "glb": {
+      "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+      "lampFaceTests": {
+        "red": {
+          "areaWeightedNormalGLB": [
+            7e-08,
+            2.1e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479658,
+            0.65133339,
+            0.02135116
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi red OFF_0",
+              "positionGLB": [
+                -0.00479658,
+                0.65133339,
+                0.02930284
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479658,
+                0.65133339,
+                -0.21456802
+              ]
+            }
+          }
+        },
+        "amber": {
+          "areaWeightedNormalGLB": [
+            7e-08,
+            2.2e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479697,
+            0.39136782,
+            0.02135116
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi amber OFF_0",
+              "positionGLB": [
+                -0.00479697,
+                0.39136782,
+                0.0293029
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479697,
+                0.39136782,
+                -0.21456802
+              ]
+            }
+          }
+        },
+        "green": {
+          "areaWeightedNormalGLB": [
+            7e-08,
+            2.1e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479683,
+            0.13140155,
+            0.02135115
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi green OFF_0",
+              "positionGLB": [
+                -0.00479683,
+                0.13140155,
+                0.0293029
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479683,
+                0.13140155,
+                -0.21456796
+              ]
+            }
+          }
+        }
+      },
+      "headingBlender": [
+        -7e-08,
+        -1.0,
+        -0.0
+      ],
+      "headingGLB": [
+        -7e-08,
+        0.0,
+        1.0
+      ]
+    },
+    "fbx": {
+      "sha256": "a0d211f150ffab6d3234bfe35445bbccfbc59d612e37e24f85668226351a1f2b",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "OriginalUpAxis": -1,
+        "OriginalUpAxisSign": 1,
+        "UnitScaleFactor": 100.0,
+        "OriginalUnitScaleFactor": 100.0
+      },
+      "lampFaceTests": {
+        "red": {
+          "areaWeightedNormalGLB": [
+            -3e-08,
+            2.1e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479657,
+            0.65133339,
+            0.02135116
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi red OFF_0",
+              "positionGLB": [
+                -0.00479657,
+                0.65133339,
+                0.02930278
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479657,
+                0.65133339,
+                -0.21456796
+              ]
+            }
+          }
+        },
+        "amber": {
+          "areaWeightedNormalGLB": [
+            -2e-08,
+            2.2e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479697,
+            0.39136782,
+            0.02135116
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi amber OFF_0",
+              "positionGLB": [
+                -0.00479697,
+                0.39136782,
+                0.02930295
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479697,
+                0.39136782,
+                -0.21456802
+              ]
+            }
+          }
+        },
+        "green": {
+          "areaWeightedNormalGLB": [
+            -2e-08,
+            2.1e-07,
+            -1.0
+          ],
+          "triangles": 110,
+          "centerGLB": [
+            -0.00479682,
+            0.13140155,
+            0.02135115
+          ],
+          "rayFrom": {
+            "+1Z": {
+              "firstHit": "Cylinder.024_8inch eoi green OFF_0",
+              "positionGLB": [
+                -0.00479682,
+                0.13140155,
+                0.0293029
+              ]
+            },
+            "-1Z": {
+              "firstHit": "Cylinder.024_Aluminum.001_0",
+              "positionGLB": [
+                -0.00479682,
+                0.13140155,
+                -0.21456808
+              ]
+            }
+          }
+        }
+      },
+      "headingBlender": [
+        2e-08,
+        -1.0,
+        -0.0
+      ],
+      "headingGLB": [
+        2e-08,
+        0.0,
+        1.0
+      ]
+    }
+  }
+}

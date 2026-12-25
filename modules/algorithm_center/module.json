@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "algorithm_center",
+  "kind": "backend",
+  "api": "services/algorithm-service/api",
+  "business": "services/algorithm-service/application",
+  "contracts": "services/algorithm-service/contracts",
+  "tests": "services",
+  "deploy": "deploy",
+  "services": [
+    {
+      "name": "algorithm-service",
+      "path": "services/algorithm-service",
+      "role": "algorithm-runtime"
+    }
+  ],
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "deploymentMode": "independent-services-owned-by-feature"
+}

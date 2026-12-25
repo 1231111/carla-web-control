@@ -1,0 +1,9 @@
+{
+  "name": "simulation-service",
+  "kind": "service",
+  "api": "interfaces/http",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

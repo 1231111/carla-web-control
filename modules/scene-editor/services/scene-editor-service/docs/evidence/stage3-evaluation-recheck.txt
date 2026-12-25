@@ -1,0 +1,11 @@
+test_evaluate_nonterminal_409_unknown_404_bad_rule_400 (test_evaluation.TestHttpEvaluation.test_evaluate_nonterminal_409_unknown_404_bad_rule_400) ... ok
+test_metrics_list_and_versioning (test_evaluation.TestHttpEvaluation.test_metrics_list_and_versioning) ... ok
+test_missing_replay_makes_reevaluation_incomplete (test_evaluation.TestHttpEvaluation.test_missing_replay_makes_reevaluation_incomplete) ... ok
+test_recovered_native_run_auto_evaluates_and_manual_reevaluates (test_evaluation.TestHttpEvaluation.test_recovered_native_run_auto_evaluates_and_manual_reevaluates) ... ok
+test_rules_create_and_versioning (test_evaluation.TestHttpEvaluation.test_rules_create_and_versioning) ... ok
+test_task_evaluation_summary (test_evaluation.TestHttpEvaluation.test_task_evaluation_summary) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.264s
+
+OK

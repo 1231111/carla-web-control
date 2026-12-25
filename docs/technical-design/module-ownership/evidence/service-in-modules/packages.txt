@@ -1,0 +1,11 @@
+.....F.....                    [100%]
+================================== FAILURES ===================================
+_ ServicePackageTests.test_platform_never_loads_module_release_inputs_from_repository_root _
+deploy\cluster\test_package_service.py:193: in test_platform_never_loads_module_release_inputs_from_repository_root
+    foreign.parent.mkdir(parents=True)
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py:1311: in mkdir
+    os.mkdir(self, mode)
+E   FileExistsError: [WinError 183] ���ļ��Ѵ���ʱ���޷��������ļ���: 'C:\\Users\\abc\\AppData\\Local\\Temp\\tmpnt_sfq4h\\modules\\platform'
+=========================== short test summary info ===========================
+FAILED deploy/cluster/test_package_service.py::ServicePackageTests::test_platform_never_loads_module_release_inputs_from_repository_root
+1 failed, 10 passed, 690 subtests passed in 17.93s

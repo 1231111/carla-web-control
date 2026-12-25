@@ -1,0 +1,17 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run --run
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+ ✓ src/scene3dMath.test.ts (3 tests) 5ms
+ ✓ src/legacyEditor.test.ts (11 tests) 8ms
+ ✓ src/canvasModel.test.ts (4 tests) 9ms
+ ✓ src/isolation.test.ts (2 tests) 51ms
+
+ Test Files  4 passed (4)
+      Tests  20 passed (20)
+   Start at  18:07:23
+   Duration  2.06s (transform 242ms, setup 0ms, collect 1.52s, tests 73ms, environment 2ms, prepare 761ms)
+

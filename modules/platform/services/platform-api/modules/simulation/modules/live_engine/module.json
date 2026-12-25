@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "live_engine",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.simulation.modules.live_engine.domain.carla_adapter",
+    "modules.simulation.modules.live_engine.domain.carla_versions",
+    "modules.simulation.modules.live_engine.domain.emergency_stop",
+    "modules.simulation.modules.live_engine.domain.engine_gateway",
+    "modules.simulation.modules.live_engine.domain.engine_gateway_controller",
+    "modules.simulation.modules.live_engine.domain.gateway_execution",
+    "modules.simulation.modules.live_engine.domain.gateway_recovery",
+    "modules.simulation.modules.live_engine.domain.lidar_stream"
+  ]
+}

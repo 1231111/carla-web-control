@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn==0.34.0
+pillow==11.0.0
+numpy==2.2.6
+onnxruntime==1.23.2
+grpcio==1.68.1
+protobuf==5.29.3

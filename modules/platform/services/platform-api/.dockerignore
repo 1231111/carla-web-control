@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+.venv
+data
+app/data
+**/data
+**/tests
+**/__pycache__
+**/testing.py
+**/.pytest_cache

@@ -1,0 +1,3 @@
+package=C:\Users\abc\AppData\Local\Temp\aw-hil-module-scene-delivery\source-module.zip
+sha256=714e4d266cf0958ef9561447d22cd477e7a758dd4422b7713449d9aea9668f4e
+files=496

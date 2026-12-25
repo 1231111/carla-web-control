@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "resource_library",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.platform.modules.resource_library.contracts.dynamics_contract",
+    "modules.platform.modules.resource_library.contracts.sensor_override_contract",
+    "modules.platform.modules.resource_library.domain.actor_asset_frames",
+    "modules.platform.modules.resource_library.domain.actor_asset_reviews",
+    "modules.platform.modules.resource_library.domain.actor_assets",
+    "modules.platform.modules.resource_library.domain.actor_content",
+    "modules.platform.modules.resource_library.domain.catalog",
+    "modules.platform.modules.resource_library.domain.model_studio",
+    "modules.platform.modules.resource_library.domain.modeling_asset_package",
+    "modules.platform.modules.resource_library.domain.modeling_binding",
+    "modules.platform.modules.resource_library.domain.resource_validation",
+    "modules.platform.modules.resource_library.domain.sensor_objects",
+    "modules.platform.modules.resource_library.domain.vehicle_physics",
+    "modules.platform.modules.resource_library.infrastructure.actor_asset_bundles",
+    "modules.platform.modules.resource_library.infrastructure.actor_asset_files"
+  ]
+}

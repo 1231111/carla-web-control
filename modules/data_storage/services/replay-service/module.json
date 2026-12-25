@@ -1,0 +1,9 @@
+{
+  "name": "replay-service",
+  "kind": "service",
+  "api": "replay/api.py",
+  "business": "replay/application.py",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

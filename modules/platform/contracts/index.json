@@ -1,0 +1,9 @@
+{
+  "owner": "platform",
+  "contracts": [
+    {
+      "service": "platform-api",
+      "path": "../services/platform-api/app/models.py"
+    }
+  ]
+}

@@ -1,3 +1,12 @@
 *
 !.gitignore
 !README.md
+!module.json
+!contracts/
+!contracts/index.json
+!deploy/
+!deploy/check.py
+!deploy/package.py
+!services/
+!services/scene-editor-service/
+!services/scene-editor-service/**

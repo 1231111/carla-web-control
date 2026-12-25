@@ -1,0 +1,14 @@
+[
+  {
+    "role": "ingest",
+    "wrapperExit": 0,
+    "releaseIdentity": "ingest",
+    "validZip": true
+  },
+  {
+    "role": "archive",
+    "wrapperExit": 0,
+    "releaseIdentity": "archive",
+    "validZip": true
+  }
+]

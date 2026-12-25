@@ -1,0 +1,32 @@
+{
+  "sourceEntryChecks": [
+    {
+      "service": "ingest",
+      "entry": "modules\\data_storage\\services\\ingestion-service\\main.py",
+      "exists": true
+    },
+    {
+      "service": "archive",
+      "entry": "modules\\data_storage\\services\\archive-service\\main.py",
+      "exists": true
+    },
+    {
+      "service": "replay",
+      "entry": "modules\\data_storage\\services\\replay-service\\main.py",
+      "exists": true
+    },
+    {
+      "service": "replicate",
+      "entry": "modules\\data_storage\\services\\replication-service\\main.py",
+      "exists": true
+    },
+    {
+      "service": "algorithm-runtime",
+      "entry": "modules\\algorithm_center\\services\\algorithm-service\\main.py",
+      "exists": true
+    }
+  ],
+  "checksPassed": 5,
+  "existingDedicatedReleaseRuleUnitTests": "none; release-rule branch unchanged",
+  "tlsProcessesStarted": false
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "scene-editor",
+  "kind": "backend",
+  "api": "services/scene-editor-service/api",
+  "business": "services/scene-editor-service/api/app",
+  "contracts": "services/scene-editor-service/contracts",
+  "tests": "services",
+  "deploy": "deploy",
+  "services": [
+    {
+      "name": "scene-editor-service",
+      "path": "services/scene-editor-service",
+      "role": "scene-editor"
+    }
+  ],
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "deploymentMode": "independent-services-owned-by-feature"
+}

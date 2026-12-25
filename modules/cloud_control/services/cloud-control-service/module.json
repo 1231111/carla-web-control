@@ -1,0 +1,9 @@
+{
+  "name": "cloud-control-service",
+  "kind": "service",
+  "api": "aw_cloud_control/api.py",
+  "business": "aw_cloud_control/service.py",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

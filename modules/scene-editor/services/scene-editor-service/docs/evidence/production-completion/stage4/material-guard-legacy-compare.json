@@ -1,0 +1,114 @@
+{
+  "baseline": "590f964",
+  "checks": [
+    {
+      "segments": 0,
+      "variant": "original",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 0,
+      "variant": "trailing-newline",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 0,
+      "variant": "bad-friction",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 0,
+      "variant": "nonfinite",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 0,
+      "variant": "duplicated-lane",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 0,
+      "variant": "noncanonical-road",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "original",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "trailing-newline",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "bad-friction",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "nonfinite",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "duplicated-lane",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "noncanonical-road",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "original",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "trailing-newline",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "bad-friction",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "nonfinite",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "duplicated-lane",
+      "accepted": true,
+      "identicalLegacyGuardResult": true
+    },
+    {
+      "segments": 1,
+      "variant": "noncanonical-road",
+      "accepted": false,
+      "identicalLegacyGuardResult": true
+    }
+  ],
+  "nativeConnected": false
+}

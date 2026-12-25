@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "system",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.platform.modules.system.domain.auth_sessions",
+    "modules.platform.modules.system.domain.authoring_access",
+    "modules.platform.modules.system.domain.run_access",
+    "modules.platform.modules.system.domain.scene_identity",
+    "modules.platform.modules.system.infrastructure.management_store"
+  ]
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "source",
+    "path": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-process-scene-delivery\\source-final-config.zip",
+    "files": 497,
+    "sha256": "c5d58a3f5de1f9a643e8035aa356dfe39e669c84a2bf910ad4957923f524ba00",
+    "verification": "passed",
+    "outsideRepoEntryImport": "passed",
+    "machineStateExcluded": true,
+    "ancestorSearchDisabled": true,
+    "configureDefaultMatchesRuntime": true
+  },
+  {
+    "kind": "runtime",
+    "path": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-process-scene-delivery\\runtime-final-config.zip",
+    "files": 315,
+    "sha256": "9393088e00d697952b4c1ef17c6291da87d85089bf85424bfb60d17810a0022c",
+    "verification": "passed",
+    "outsideRepoEntryImport": "passed",
+    "machineStateExcluded": true,
+    "ancestorSearchDisabled": true,
+    "configureDefaultMatchesRuntime": true
+  }
+]

@@ -1,0 +1,149 @@
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py pack-source C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip
+package=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip
+sha256=a3b0746916d75aaf922e5fbb7355c83bab20576ab350bffd2d823480b484ab83
+files=310
+
+exit=0
+
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py verify C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip --sha256 a3b0746916d75aaf922e5fbb7355c83bab20576ab350bffd2d823480b484ab83
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip sha256=a3b0746916d75aaf922e5fbb7355c83bab20576ab350bffd2d823480b484ab83 files=310
+
+exit=0
+
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py extract C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source --sha256 a3b0746916d75aaf922e5fbb7355c83bab20576ab350bffd2d823480b484ab83
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\tmpyr2ikq62\unpacked files=310
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-source.zip sha256=a3b0746916d75aaf922e5fbb7355c83bab20576ab350bffd2d823480b484ab83 files=310
+extracted=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source
+
+exit=0
+
+$ C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source\tools\editor.py verify C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source files=310
+
+exit=0
+
+$ C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\source\tools\carla_import_verify.py --help
+usage: carla_import_verify.py [-h] --platform-url PLATFORM_URL --task-id
+                              TASK_ID --steps STEPS --report REPORT
+                              [--headers-file HEADERS_FILE]
+                              [--timeout TIMEOUT]
+                              [--poll-seconds POLL_SECONDS]
+                              [--poll-interval POLL_INTERVAL]
+
+ͨ��ƽ̨��ʽ����/Run/��Լ��֤����������ÿ��д��ֻ����һ�Σ�δ֪�������ԭ Run ��ѯ��
+
+options:
+  -h, --help            show this help message and exit
+  --platform-url PLATFORM_URL
+                        ƽ̨�������ڸ���ַ�����ǳ����༭��8010
+  --task-id TASK_ID     �ѱ��沢����� single-ai ��������������
+  --steps STEPS         ��ʽ��ʽ�㷨�ƽ�������1�C240��ÿ��50ms
+  --report REPORT       �½�JSON����·�������������б���
+  --headers-file HEADERS_FILE
+                        ��������ṩ��HTTPͷJSON�ļ�����AW_HIL_VERIFY_HEADERS��������
+  --timeout TIMEOUT     ����HTTP��ʱ�룬0.1�C15�����ط�POST
+  --poll-seconds POLL_SECONDS
+                        ԭRunֻ�����˴����룬1�C180
+  --poll-interval POLL_INTERVAL
+                        ֻ����ѯ����룬0.05�C2
+
+exit=0
+
+$ -m unittest discover -s C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\harness -p test_carla_import_verify.py -v
+test_bad_preparation_proof_position_or_hash_prevents_start_but_cleans_confirmed_owner (test_carla_import_verify.VerifierTests.test_bad_preparation_proof_position_or_hash_prevents_start_but_cleans_confirmed_owner) ... ok
+test_cli_is_standalone_and_existing_report_prevents_all_http_writes (test_carla_import_verify.VerifierTests.test_cli_is_standalone_and_existing_report_prevents_all_http_writes) ... ok
+test_cli_runs_outside_repository_and_writes_complete_atomic_report (test_carla_import_verify.VerifierTests.test_cli_runs_outside_repository_and_writes_complete_atomic_report) ... ok
+test_empty_algorithm_evidence_is_not_a_verified_formal_step (test_carla_import_verify.VerifierTests.test_empty_algorithm_evidence_is_not_a_verified_formal_step) ... ok
+test_failed_cleanup_never_releases_and_lost_release_only_queries_original_id (test_carla_import_verify.VerifierTests.test_failed_cleanup_never_releases_and_lost_release_only_queries_original_id) ... ok
+test_frame_gap_fails_before_second_step_and_cleans_owned_run (test_carla_import_verify.VerifierTests.test_frame_gap_fails_before_second_step_and_cleans_owned_run) ... ok
+test_full_formal_sequence_retains_distinct_ids_and_never_accepts_production (test_carla_import_verify.VerifierTests.test_full_formal_sequence_retains_distinct_ids_and_never_accepts_production) ... ok
+test_header_url_json_and_response_bounds_fail_closed (test_carla_import_verify.VerifierTests.test_header_url_json_and_response_bounds_fail_closed) ... ok
+test_known_pure_precheck_refusal_releases_without_stop_or_start (test_carla_import_verify.VerifierTests.test_known_pure_precheck_refusal_releases_without_stop_or_start) ... ok
+test_lost_create_never_guesses_record_or_creates_again (test_carla_import_verify.VerifierTests.test_lost_create_never_guesses_record_or_creates_again) ... ok
+test_partial_failure_safely_cleans_original_custody_but_run_stays_failed (test_carla_import_verify.VerifierTests.test_partial_failure_safely_cleans_original_custody_but_run_stays_failed) ... ok
+test_pending_and_lost_initialize_only_get_original_record_without_reposting (test_carla_import_verify.VerifierTests.test_pending_and_lost_initialize_only_get_original_record_without_reposting) ... ok
+test_preflight_false_or_tampered_snapshot_performs_no_writes (test_carla_import_verify.VerifierTests.test_preflight_false_or_tampered_snapshot_performs_no_writes) ... ok
+test_unauthorized_response_and_credentials_never_enter_report (test_carla_import_verify.VerifierTests.test_unauthorized_response_and_credentials_never_enter_report) ... ok
+test_unresolved_initialize_never_starts_stops_or_releases (test_carla_import_verify.VerifierTests.test_unresolved_initialize_never_starts_stops_or_releases) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 15.225s
+
+OK
+
+exit=0
+
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py pack-runtime C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip
+package=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip
+sha256=cb3b0f367a7371ca307983c105d558bc39a87cd79ad1d5a7f83555a8cd7e07a2
+files=209
+
+exit=0
+
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py verify C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip --sha256 cb3b0f367a7371ca307983c105d558bc39a87cd79ad1d5a7f83555a8cd7e07a2
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip sha256=cb3b0f367a7371ca307983c105d558bc39a87cd79ad1d5a7f83555a8cd7e07a2 files=209
+
+exit=0
+
+$ D:\AI-STAR v1\carla-web-control\modules\scene-editor\tools\editor.py extract C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime --sha256 cb3b0f367a7371ca307983c105d558bc39a87cd79ad1d5a7f83555a8cd7e07a2
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\tmp3ssqorb9\unpacked files=209
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\scene-editor-runtime.zip sha256=cb3b0f367a7371ca307983c105d558bc39a87cd79ad1d5a7f83555a8cd7e07a2 files=209
+extracted=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime
+
+exit=0
+
+$ C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime\tools\editor.py verify C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime
+verified=C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime files=209
+
+exit=0
+
+$ C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\runtime\tools\carla_import_verify.py --help
+usage: carla_import_verify.py [-h] --platform-url PLATFORM_URL --task-id
+                              TASK_ID --steps STEPS --report REPORT
+                              [--headers-file HEADERS_FILE]
+                              [--timeout TIMEOUT]
+                              [--poll-seconds POLL_SECONDS]
+                              [--poll-interval POLL_INTERVAL]
+
+ͨ��ƽ̨��ʽ����/Run/��Լ��֤����������ÿ��д��ֻ����һ�Σ�δ֪�������ԭ Run ��ѯ��
+
+options:
+  -h, --help            show this help message and exit
+  --platform-url PLATFORM_URL
+                        ƽ̨�������ڸ���ַ�����ǳ����༭��8010
+  --task-id TASK_ID     �ѱ��沢����� single-ai ��������������
+  --steps STEPS         ��ʽ��ʽ�㷨�ƽ�������1�C240��ÿ��50ms
+  --report REPORT       �½�JSON����·�������������б���
+  --headers-file HEADERS_FILE
+                        ��������ṩ��HTTPͷJSON�ļ�����AW_HIL_VERIFY_HEADERS��������
+  --timeout TIMEOUT     ����HTTP��ʱ�룬0.1�C15�����ط�POST
+  --poll-seconds POLL_SECONDS
+                        ԭRunֻ�����˴����룬1�C180
+  --poll-interval POLL_INTERVAL
+                        ֻ����ѯ����룬0.05�C2
+
+exit=0
+
+$ -m unittest discover -s C:\Users\abc\.codex\scene-authoring-program\stage3-verifier-final-yajbxgrd\harness -p test_carla_import_verify.py -v
+test_bad_preparation_proof_position_or_hash_prevents_start_but_cleans_confirmed_owner (test_carla_import_verify.VerifierTests.test_bad_preparation_proof_position_or_hash_prevents_start_but_cleans_confirmed_owner) ... ok
+test_cli_is_standalone_and_existing_report_prevents_all_http_writes (test_carla_import_verify.VerifierTests.test_cli_is_standalone_and_existing_report_prevents_all_http_writes) ... ok
+test_cli_runs_outside_repository_and_writes_complete_atomic_report (test_carla_import_verify.VerifierTests.test_cli_runs_outside_repository_and_writes_complete_atomic_report) ... ok
+test_empty_algorithm_evidence_is_not_a_verified_formal_step (test_carla_import_verify.VerifierTests.test_empty_algorithm_evidence_is_not_a_verified_formal_step) ... ok
+test_failed_cleanup_never_releases_and_lost_release_only_queries_original_id (test_carla_import_verify.VerifierTests.test_failed_cleanup_never_releases_and_lost_release_only_queries_original_id) ... ok
+test_frame_gap_fails_before_second_step_and_cleans_owned_run (test_carla_import_verify.VerifierTests.test_frame_gap_fails_before_second_step_and_cleans_owned_run) ... ok
+test_full_formal_sequence_retains_distinct_ids_and_never_accepts_production (test_carla_import_verify.VerifierTests.test_full_formal_sequence_retains_distinct_ids_and_never_accepts_production) ... ok
+test_header_url_json_and_response_bounds_fail_closed (test_carla_import_verify.VerifierTests.test_header_url_json_and_response_bounds_fail_closed) ... ok
+test_known_pure_precheck_refusal_releases_without_stop_or_start (test_carla_import_verify.VerifierTests.test_known_pure_precheck_refusal_releases_without_stop_or_start) ... ok
+test_lost_create_never_guesses_record_or_creates_again (test_carla_import_verify.VerifierTests.test_lost_create_never_guesses_record_or_creates_again) ... ok
+test_partial_failure_safely_cleans_original_custody_but_run_stays_failed (test_carla_import_verify.VerifierTests.test_partial_failure_safely_cleans_original_custody_but_run_stays_failed) ... ok
+test_pending_and_lost_initialize_only_get_original_record_without_reposting (test_carla_import_verify.VerifierTests.test_pending_and_lost_initialize_only_get_original_record_without_reposting) ... ok
+test_preflight_false_or_tampered_snapshot_performs_no_writes (test_carla_import_verify.VerifierTests.test_preflight_false_or_tampered_snapshot_performs_no_writes) ... ok
+test_unauthorized_response_and_credentials_never_enter_report (test_carla_import_verify.VerifierTests.test_unauthorized_response_and_credentials_never_enter_report) ... ok
+test_unresolved_initialize_never_starts_stops_or_releases (test_carla_import_verify.VerifierTests.test_unresolved_initialize_never_starts_stops_or_releases) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 12.567s
+
+OK
+
+exit=0

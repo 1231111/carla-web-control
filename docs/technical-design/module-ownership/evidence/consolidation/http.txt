@@ -1,0 +1,8 @@
+...........................................         [100%]
+============================== warnings summary ===============================
+C:\Users\abc\AppData\Local\Temp\aw-hil-module-ownership-venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  C:\Users\abc\AppData\Local\Temp\aw-hil-module-ownership-venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+43 passed, 1 warning, 21 subtests passed in 20.43s

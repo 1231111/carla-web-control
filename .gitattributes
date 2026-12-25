@@ -38,3 +38,33 @@ services/simulation-service/application/runtime/authoring_road_material_binding.
 modules/scene-editor/docs/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 modules/scene-editor/contracts/xosc-1.0.xsd -text whitespace=cr-at-eol,-trailing-space
 modules/scene-editor/tools/esmini/LICENSE.md -text whitespace=-trailing-space
+
+# Canonical module-contained services retain the same contract byte rules.
+modules/scene-editor/services/scene-editor-service/api/app/schemas.py text eol=lf
+modules/scene-editor/services/scene-editor-service/api/app/documents.py text eol=lf
+modules/scene-editor/services/scene-editor-service/api/app/asset_frames.py text eol=lf
+modules/scene-editor/services/scene-editor-service/api/app/road_material_binding.py text eol=lf
+modules/scene-editor/services/scene-editor-service/api/app/authoring_run_contract.py text eol=lf
+modules/scene-editor/services/scene-editor-service/api/app/authoring_run_contract_v2.py text eol=lf
+modules/scene-editor/services/scene-editor-service/contracts/platform-v1.manifest.json text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/scenarios/domain/authoring_document_v1.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/resource_library/domain/actor_asset_frames.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/tasks/domain/authoring_road_material_binding.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v1.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v2.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/authoring_schema_v1.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/actor_asset_frames.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/authoring_road_material_binding.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/authoring_run_contract_v1.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/authoring_run_contract_v2.py text eol=lf
+
+# Reviewed profiles, imported notices and evidence keep their existing bytes.
+modules/scene-editor/services/scene-editor-service/tools/blender/profiles/*.json text eol=lf
+modules/scene-editor/services/scene-editor-service/docs/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+modules/scene-editor/services/scene-editor-service/web/public/models/source-catalog/**/LICENSE* -text whitespace=-trailing-space,-blank-at-eof
+modules/scene-editor/services/scene-editor-service/web/public/models/source-catalog/**/LOGO-LICENSE* -text whitespace=-trailing-space,-blank-at-eof
+modules/scene-editor/services/scene-editor-service/web/public/models/source-catalog/**/UPSTREAM-README* -text whitespace=-trailing-space,-blank-at-eof
+modules/scene-editor/services/scene-editor-service/contracts/xosc-1.0.xsd -text whitespace=cr-at-eol,-trailing-space
+modules/scene-editor/services/scene-editor-service/tools/esmini/LICENSE.md -text whitespace=-trailing-space
+docs/technical-design/module-ownership/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

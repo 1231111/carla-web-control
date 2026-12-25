@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "data_storage",
+  "kind": "backend",
+  "api": "api",
+  "business": "modules",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "components": [
+    "modules/data_center",
+    "modules/replay"
+  ],
+  "runtimeHost": "platform-api",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "importModules": [
+    "modules.data_storage.api.router",
+    "modules.data_storage.contracts"
+  ]
+}

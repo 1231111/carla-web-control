@@ -1,0 +1,38 @@
+[
+  {
+    "feature": "platform",
+    "exitCode": 0,
+    "stdout": "{\"service\": \"platform-api\", \"ownedRuntimeFiles\": 374, \"source\": \"service-local\", \"serviceStarted\": false}\n",
+    "stderr": ""
+  },
+  {
+    "feature": "simulation",
+    "exitCode": 0,
+    "stdout": "{\"files\": 137, \"module\": \"simulation-service\", \"service\": \"gateway\", \"sharedContracts\": 15}\n",
+    "stderr": ""
+  },
+  {
+    "feature": "algorithm_center",
+    "exitCode": 0,
+    "stdout": "{\"files\": 26, \"module\": \"algorithm-service\", \"service\": \"algorithm-runtime\", \"sharedContracts\": 11}\n",
+    "stderr": ""
+  },
+  {
+    "feature": "cloud_control",
+    "exitCode": 0,
+    "stdout": "{\"files\": 16, \"module\": \"cloud-control-service\", \"service\": \"cloud-control\", \"sharedContracts\": 2}\n",
+    "stderr": ""
+  },
+  {
+    "feature": "data_storage",
+    "exitCode": 0,
+    "stdout": "{\"files\": 14, \"module\": \"ingestion-service\", \"service\": \"ingest\", \"sharedContracts\": 6}\n{\"files\": 12, \"module\": \"replay-service\", \"service\": \"replay\", \"sharedContracts\": 6}\n{\"files\": 13, \"module\": \"replication-service\", \"service\": \"replicate\", \"sharedContracts\": 5}\n{\"files\": 13, \"module\": \"archive-service\", \"service\": \"archive\", \"sharedContracts\": 6}\n",
+    "stderr": ""
+  },
+  {
+    "feature": "scene-editor",
+    "exitCode": 0,
+    "stdout": "scene-editor source and foundation: ok\n",
+    "stderr": ""
+  }
+]

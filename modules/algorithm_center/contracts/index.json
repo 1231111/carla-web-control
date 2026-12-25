@@ -1,0 +1,9 @@
+{
+  "owner": "algorithm_center",
+  "contracts": [
+    {
+      "service": "algorithm-service",
+      "path": "../services/algorithm-service/contracts"
+    }
+  ]
+}

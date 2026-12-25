@@ -1,0 +1,232 @@
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\zipfile\__init__.py:1625: UserWarning: Duplicate name: 'report.json'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)
+....Executing <Task finished name='Task-2' coro=<BundleHttpTests.test_bound_digest_and_upload_hash_cannot_be_bypassed() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:144> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.343 seconds
+.Executing <Task finished name='Task-7' coro=<BundleHttpTests.test_bundle_lost_after_record_write_is_unknown_not_storage_verified() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:149> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.469 seconds
+.Executing <Task finished name='Task-12' coro=<BundleHttpTests.test_implicit_bundle_retention_revalidates_changed_geometry_and_license_before_write() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:136> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.218 seconds
+.Executing <Task finished name='Task-17' coro=<BundleHttpTests.test_missing_or_corrupt_bundle_is_visible_and_not_substituted() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:129> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.187 seconds
+.Executing <Task finished name='Task-22' coro=<BundleHttpTests.test_register_exact_version_bundle_history_and_restart() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:109> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.313 seconds
+.Executing <Task finished name='Task-27' coro=<BundleHttpTests.test_wrong_asset_kind_geometry_or_source_cannot_bind() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_actor_asset_bundles.py:121> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.344 seconds
+..............................................................................................request ledger at 80%: 3/3 fence=1
+......................request ledger at 80%: 2/2 fence=1
+...........Execution locked for read-only reconciliation: C:\Users\abc\AppData\Local\Temp\tmpsl9r79jo\execution-owner.json
+................Executing <Task finished name='Task-1869' coro=<ActualGatewayChainTests.asyncSetUp() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_gateway_execution_chain.py:161> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.109 seconds
+...........receipt ledger at 80%: 3/3 fence=1
+command ledger at 80%: 3/3 fence=1
+.........Executing <Handle _chain_future.<locals>._set_state(<Future finis...events.py:448>, <Future at 0x...returned dict>) at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\futures.py:383 created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\futures.py:405> took 0.125 seconds
+..............Executing <Task finished name='Task-2926' coro=<BodyVelocityTests.test_replay_derived_page_preserves_frame_digest_and_reports_forward_only() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_body_velocity.py:84> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.110 seconds
+...................E.................................................Incomplete final CARLA WAL record in C:\Users\abc\AppData\Local\Temp\tmp_8nak9il\.carla-pending\3e2748df-6e67-4215-9a77-bc938b1a884b\frames.wal, retaining verified prefix
+........................................Skipping archives file a2.json: archives record is corrupt: a2
+.........................................................................................Executing <Task finished name='Task-3506' coro=<GatewayTests.test_asgi_route_envelope_503_recovery_and_main_wiring() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_engine_gateway.py:593> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.141 seconds
+.............................evaluation store: skip corrupt file C:\Users\abc\AppData\Local\Temp\tmpy923sgbf\evaluations\bad.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+........................................................run_audit_unavailable request=93c65410-4e5e-46e6-8c08-b5503c938a37 actor=operator action=/api/v1/engine/run
+......................................................request ledger at 80%: 3/3 fence=1
+.....Executing <Task pending name='Task-4479' coro=<AsgiWire.dispatch() running at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_gateway_execution_chain.py:73> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\tasks.py:922, Task.task_wakeup()] created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:448> cb=[Task.task_wakeup()] created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\tasks.py:420> took 0.157 seconds
+.................request ledger at 80%: 2/2 fence=1
+...........Execution locked for read-only reconciliation: C:\Users\abc\AppData\Local\Temp\tmp0qdeh3dv\execution-owner.json
+...........................receipt ledger at 80%: 3/3 fence=1
+command ledger at 80%: 3/3 fence=1
+............................................F..............Skipping projects file bad.json: projects record is corrupt: bad
+...............Executing <Task pending name='Task-6592' coro=<MassChainTests.test_immediate_stop_preserves_mass_evidence_without_business_frames_after_restart() running at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_native_mass.py:151> wait_for=<Task pending name='Task-6596' coro=<AsgiWire.dispatch() running at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_gateway_execution_chain.py:57> cb=[Task.task_wakeup()] created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\tasks.py:420> cb=[_run_until_complete_cb() at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:181] created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.281 seconds
+...............................................................Skipping replay file run-bad.json: replay record is corrupt: run-bad
+............................F..........P12 storage: skipping unreadable file C:\Users\abc\AppData\Local\Temp\awhil-p12-axv20lc1\bad.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+..P12 storage: skipping C:\Users\abc\AppData\Local\Temp\awhil-p12-m609c04v\real.json (id mismatch: file real, scenario 'different')
+..............................................................................................F.FFFFFFFF.FF.Executing <Task pending name='Task-7782' coro=<TrafficMainContracts.test_capture_publish_task_preflight_lease_and_native_replay() running at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_traffic_main_contract.py:200> cb=[_run_until_complete_cb() at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py:181] created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.125 seconds
+.....................Executing <Task finished name='Task-7854' coro=<WorkstationBridge.test_writes_require_permission_and_strip_credentials() done, defined at C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_workstation_bridge.py:117> result=None created at C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py:100> took 0.296 seconds
+....
+======================================================================
+ERROR: test_business_loop (unittest.loader._FailedTest.test_business_loop)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_business_loop
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_business_loop.py", line 18, in <module>
+    from fastapi.testclient import TestClient  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-STAR v1\carla-web-control\.venv312\Lib\site-packages\fastapi\testclient.py", line 1, in <module>
+    from starlette.testclient import TestClient as TestClient  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-STAR v1\carla-web-control\.venv312\Lib\site-packages\starlette\testclient.py", line 34, in <module>
+    raise RuntimeError(
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+You can install this with:
+    $ pip install httpx2
+
+
+
+======================================================================
+FAIL: test_plan_create_validation_and_delete_block (test_management.TestHttpManagement.test_plan_create_validation_and_delete_block)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_management.py", line 755, in test_plan_create_validation_and_delete_block
+    self.assertEqual(code, 200, plan)
+AssertionError: 400 != 200 : {'code': 400, 'message': 'cases[0].expected: must be an object', 'data': {}, 'traceId': '19ae5662-c366-4060-8057-3f901aa52b43'}
+
+======================================================================
+FAIL: test_publish_replay_and_evaluation (test_run_traffic.TrafficTests.test_publish_replay_and_evaluation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_run_traffic.py", line 149, in test_publish_replay_and_evaluation
+    self.assertNotEqual(out["verdict"], "passed")
+AssertionError: 'passed' == 'passed'
+
+======================================================================
+FAIL: test_measured_zero_is_valid_and_distinct_from_missing (test_system_telemetry.EvaluationSystemTelemetryTests.test_measured_zero_is_valid_and_distinct_from_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 78, in test_measured_zero_is_valid_and_distinct_from_missing
+    self.assertEqual(sources["nodeInfo"]["load1Min"], 0)
+AssertionError: None != 0
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(nan, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(inf, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(-1, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(True, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=('0.5', 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(None, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=())
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_real_finite_load_is_normalized_without_overwriting_memory (test_system_telemetry.EvaluationSystemTelemetryTests.test_real_finite_load_is_normalized_without_overwriting_memory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 70, in test_real_finite_load_is_normalized_without_overwriting_memory
+    self.assertEqual(node["load1Min"], 2.346)
+AssertionError: None != 2.346
+
+======================================================================
+FAIL: test_transient_os_failure_is_unavailable_not_zero (test_system_telemetry.EvaluationSystemTelemetryTests.test_transient_os_failure_is_unavailable_not_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 57, in test_transient_os_failure_is_unavailable_not_zero
+    self.assert_missing_cpu_keeps_memory(sources, "unavailable")
+  File "C:\Users\abc\AppData\Local\Temp\awhil-scene-s5-1797904851171\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'unavailable'
+- unsupported
++ unavailable
+
+
+----------------------------------------------------------------------
+Ran 887 tests in 108.458s
+
+FAILED (failures=13, errors=1)
+{"evidence": "actor-asset-real-process-restart", "processes": [{"pid": 27264, "port": 64244}, {"pid": 28076, "port": 64269}], "historyVersions": [1, 2], "originalSha256": ["5550b5562aa2d377c2dac2d370acaec28ce2afe0eb4bb6a16aa9bc3e7f30cef1", "133c7afed0e0d5b47aa0f9cd6926b0cdd8db278721df5831b78f59652292d9fc"], "corruptCreateStatus": 409, "corruptBytesUnchanged": true, "confirmedRecordUnchanged": true, "productionAccepted": false}
+run_access P95 us 10.9

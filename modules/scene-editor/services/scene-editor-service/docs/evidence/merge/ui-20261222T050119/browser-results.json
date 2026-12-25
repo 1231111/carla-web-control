@@ -1,0 +1,18 @@
+{
+  "toolsReady": true,
+  "manualVehicle": true,
+  "unreviewedCoordinatesBlocked": true,
+  "coordinateReview": true,
+  "roadTransfer": true,
+  "saveReadback": true,
+  "reopen": true,
+  "dynamicsProfile": {
+    "resourceId": "c426e7df-60e7-4c78-b903-7b242fb1785a",
+    "resourceVersion": 1,
+    "resourceType": "vehicle"
+  },
+  "scenarioId": "bf7643c7-773e-4e51-8ead-5fed62195803",
+  "pageErrors": [],
+  "engineVerified": false,
+  "productionAccepted": false
+}

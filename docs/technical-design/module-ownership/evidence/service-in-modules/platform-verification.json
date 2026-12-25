@@ -1,0 +1,27 @@
+{
+  "canonicalProject": "modules/platform/services/platform-api",
+  "sourceFilesMoved": 569,
+  "aliases": 71,
+  "canonicalNamesUnchanged": true,
+  "publicTests": {
+    "passed": 30,
+    "subtestsPassed": 13,
+    "failed": 0
+  },
+  "httpTests": {
+    "passed": 43,
+    "subtestsPassed": 21,
+    "failed": 0
+  },
+  "openApi": {
+    "paths": 155,
+    "identical": true
+  },
+  "defaultDataPathsPreserved": 6,
+  "toolsSourceMovedToCanonical": true,
+  "preservedDataFiles": 1934,
+  "preservedDataSameSha256": true,
+  "aliasedPlatformLocationIsolation": "passed",
+  "listenerStarted": false,
+  "productionAccepted": false
+}

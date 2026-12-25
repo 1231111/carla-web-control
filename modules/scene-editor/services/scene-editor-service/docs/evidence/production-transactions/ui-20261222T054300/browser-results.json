@@ -1,0 +1,27 @@
+{
+  "dynamicsUnknownReopenReadonlyConfirm": true,
+  "spaCancel": true,
+  "spaFailedSavePreserves": true,
+  "spaSaveReadbackBeforeLeave": true,
+  "spaDiscardExplicit": true,
+  "assetRoutePendingRefused": true,
+  "childWriteInterlock": true,
+  "frameUnknownAndReadonlyReconcile": true,
+  "toolTimeoutAndRetry": true,
+  "toolsReady": true,
+  "manualVehicle": true,
+  "unreviewedCoordinatesBlocked": true,
+  "coordinateReview": true,
+  "roadTransfer": true,
+  "saveReadback": true,
+  "reopen": true,
+  "dynamicsProfile": {
+    "resourceId": "c9e548d7-7568-466f-93be-d9436d3ae9bd",
+    "resourceVersion": 1,
+    "resourceType": "vehicle"
+  },
+  "scenarioId": "56b03a6a-d13f-47db-ac4c-c44b1032c051",
+  "pageErrors": [],
+  "engineVerified": false,
+  "productionAccepted": false
+}

@@ -1,0 +1,14 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run src/sceneDocument.test.ts
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+ ✓ src/sceneDocument.test.ts (104 tests) 62ms
+
+ Test Files  1 passed (1)
+      Tests  104 passed (104)
+   Start at  16:20:29
+   Duration  1.37s (transform 326ms, setup 0ms, collect 346ms, tests 62ms, environment 0ms, prepare 231ms)
+

@@ -1,0 +1,9 @@
+{
+  "name": "archive-service",
+  "kind": "service",
+  "api": "cold_archive/api.py",
+  "business": "cold_archive/application.py",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy"
+}

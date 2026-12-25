@@ -1,0 +1,15 @@
+{
+  "verifiedOriginal": "38ebd6b46838bada64ecd4492c06420b3a2b2075d800ffbee7fccd5bf6b43bd8",
+  "results": [
+    {
+      "case": "tamperedImage",
+      "rejected": true,
+      "message": "FBX 含未登记的图像或有图像缺失"
+    },
+    {
+      "case": "removedProperty",
+      "rejected": true,
+      "message": "FBX 贴图数据或材质关联异常：Paint 1 Pearl"
+    }
+  ]
+}

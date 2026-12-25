@@ -1,0 +1,1 @@
+{"aliases": 71, "sameObject": true, "allCanonicalSourcesInService": true, "examples": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\modules\\algorithm_center\\examples"}

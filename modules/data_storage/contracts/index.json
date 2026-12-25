@@ -1,0 +1,21 @@
+{
+  "owner": "data_storage",
+  "contracts": [
+    {
+      "service": "ingestion-service",
+      "path": "../services/ingestion-service/contracts"
+    },
+    {
+      "service": "replay-service",
+      "path": "../services/replay-service/contracts"
+    },
+    {
+      "service": "replication-service",
+      "path": "../services/replication-service/contracts"
+    },
+    {
+      "service": "archive-service",
+      "path": "../services/archive-service/contracts"
+    }
+  ]
+}

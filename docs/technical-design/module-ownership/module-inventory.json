@@ -1,0 +1,1218 @@
+[
+  {
+    "path": "apps/sim-workstation/src/modules/algorithms/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "algorithms",
+    "id": "algorithms",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/business-loop/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "business-loop",
+    "id": "business-loop",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "projects"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/closed-loop/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "closed-loop",
+    "id": "closed-loop",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "services",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "cloud-control",
+      "resource-library",
+      "scenarios",
+      "simulation"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/cloud-control/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "cloud-control",
+    "id": "cloud-control",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "services",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "requirements",
+      "resource-library",
+      "tasks"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/dashboard/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "dashboard",
+    "id": "dashboard",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "algorithms",
+      "evaluation",
+      "live-engine",
+      "projects",
+      "requirements",
+      "resource-library",
+      "scenarios",
+      "simulation",
+      "tasks"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/data-center/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "data-center",
+    "id": "data-center",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/evaluation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "evaluation",
+    "id": "evaluation",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "data-center",
+      "tasks"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/live-engine/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "live-engine",
+    "id": "live-engine",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "components",
+      "models",
+      "renderer",
+      "services",
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "algorithms",
+      "resource-library",
+      "scenarios",
+      "simulation"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/projects/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "projects",
+    "id": "projects",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/reports/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "reports",
+    "id": "reports",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true,
+      "hostIntegration": [
+        "src/modules/evaluation/views/evaluation-pages.test.ts"
+      ]
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "evaluation"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/requirements/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "requirements",
+    "id": "requirements",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/resource-library/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "resource-library",
+    "id": "resource-library",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/resources/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "resources",
+    "id": "resources",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/scenarios/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "scenarios",
+    "id": "scenarios",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "projects"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/service-consoles/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "service-consoles",
+    "id": "service-consoles",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "models",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/simulation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "simulation",
+    "id": "simulation",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "components",
+      "models",
+      "runtime",
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "scenarios"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/system/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "system",
+    "id": "system",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": []
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/tasks/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "tasks",
+    "id": "tasks",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "algorithms",
+      "cloud-control",
+      "projects",
+      "resource-library",
+      "scenarios"
+    ]
+  },
+  {
+    "path": "apps/sim-workstation/src/modules/workstation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "workstation",
+    "id": "workstation",
+    "kind": "frontend",
+    "api": "api/index.ts",
+    "business": ".",
+    "contracts": "contracts/index.ts",
+    "tests": "tests/run.mjs",
+    "deploy": "deploy/entry.mjs",
+    "businessDirectories": [
+      "components",
+      "models",
+      "stores",
+      "views"
+    ],
+    "testDiscovery": {
+      "include": [
+        "**/*.test.ts"
+      ],
+      "colocated": true
+    },
+    "deployment": {
+      "entry": "deploy/entry.mjs",
+      "mode": "platform-hosted",
+      "host": "apps/sim-workstation"
+    },
+    "dependencies": [
+      "scenarios",
+      "simulation"
+    ]
+  },
+  {
+    "path": "modules/algorithm_center/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "algorithm_center",
+    "kind": "backend",
+    "api": "services/algorithm-service/api",
+    "business": "services/algorithm-service/application",
+    "contracts": "services/algorithm-service/contracts",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "algorithm-service",
+        "path": "services/algorithm-service",
+        "role": "algorithm-runtime"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/algorithm_center/services/algorithm-service/module.json",
+    "name": "algorithm-service",
+    "kind": "service",
+    "api": "api",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/cloud_control/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "cloud_control",
+    "kind": "backend",
+    "api": "services/cloud-control-service/aw_cloud_control/cluster_api.py",
+    "business": "services/cloud-control-service/aw_cloud_control",
+    "contracts": "services/cloud-control-service/contracts",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "cloud-control-service",
+        "path": "services/cloud-control-service",
+        "role": "cloud-control"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/cloud_control/services/cloud-control-service/module.json",
+    "name": "cloud-control-service",
+    "kind": "service",
+    "api": "aw_cloud_control/api.py",
+    "business": "aw_cloud_control/service.py",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/data_storage/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "data_storage",
+    "kind": "backend",
+    "api": "services",
+    "business": "services",
+    "contracts": "contracts",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "ingestion-service",
+        "path": "services/ingestion-service",
+        "role": "ingest"
+      },
+      {
+        "name": "replay-service",
+        "path": "services/replay-service",
+        "role": "replay"
+      },
+      {
+        "name": "replication-service",
+        "path": "services/replication-service",
+        "role": "replicate"
+      },
+      {
+        "name": "archive-service",
+        "path": "services/archive-service",
+        "role": "archive"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/data_storage/services/archive-service/module.json",
+    "name": "archive-service",
+    "kind": "service",
+    "api": "cold_archive/api.py",
+    "business": "cold_archive/application.py",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/data_storage/services/ingestion-service/module.json",
+    "name": "ingestion-service",
+    "kind": "service",
+    "api": "ingestion/api.py",
+    "business": "ingestion/application.py",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/data_storage/services/replay-service/module.json",
+    "name": "replay-service",
+    "kind": "service",
+    "api": "replay/api.py",
+    "business": "replay/application.py",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/data_storage/services/replication-service/module.json",
+    "name": "replication-service",
+    "kind": "service",
+    "api": "main.py",
+    "business": "replication",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  },
+  {
+    "path": "modules/platform/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "platform",
+    "kind": "backend",
+    "api": "services/platform-api/app/main.py",
+    "business": "services/platform-api/modules",
+    "contracts": "services/platform-api/app/models.py",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "platform-api",
+        "path": "services/platform-api",
+        "role": "platform-api"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/platform/services/platform-api/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "platform-api",
+    "kind": "service",
+    "api": "app/main.py",
+    "business": "modules",
+    "contracts": "app/models.py",
+    "tests": "test_standalone_entry.py",
+    "deploy": "deploy",
+    "moduleSource": [
+      "modules/platform",
+      "modules/simulation",
+      "modules/data_storage",
+      "modules/algorithm_center"
+    ],
+    "deploymentMode": "independent-process",
+    "entry": "main.py"
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/algorithm_center/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "algorithm_center",
+    "kind": "backend",
+    "api": "api",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "importModules": [
+      "modules.algorithm_center.domain.braking_contract",
+      "modules.algorithm_center.domain.process_contract",
+      "modules.algorithm_center.domain.sensor_rest_contract",
+      "modules.algorithm_center.domain.wasm_brake_validation"
+    ],
+    "runtimeHost": "platform-api",
+    "deploymentMode": "in-process",
+    "experimentalEntry": "main.py",
+    "experimentalPort": 18110,
+    "registeredIndependentProcess": false
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/data_storage/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "data_storage",
+    "kind": "backend",
+    "api": "api",
+    "business": "modules",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "components": [
+      "modules/data_center",
+      "modules/replay"
+    ],
+    "runtimeHost": "platform-api",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "importModules": [
+      "modules.data_storage.api.router",
+      "modules.data_storage.contracts"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "data_center",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.data_storage.modules.data_center.contracts.carla_raw_sensors",
+      "modules.data_storage.modules.data_center.domain.data_center",
+      "modules.data_storage.modules.data_center.domain.data_plane",
+      "modules.data_storage.modules.data_center.infrastructure.carla_wal",
+      "modules.data_storage.modules.data_center.infrastructure.data_center_store"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/data_storage/modules/replay/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "replay",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.data_storage.modules.replay.domain.carla_run_archive",
+      "modules.data_storage.modules.replay.infrastructure.replay_store"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "platform",
+    "kind": "backend",
+    "api": "api",
+    "business": "modules",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "components": [
+      "modules/business_loop",
+      "modules/evaluation",
+      "modules/projects",
+      "modules/requirements",
+      "modules/resource_library",
+      "modules/resources",
+      "modules/scenarios",
+      "modules/system",
+      "modules/tasks"
+    ],
+    "runtimeHost": "platform-api",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "importModules": [
+      "modules.platform.api.router"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/business_loop/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "business_loop",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.business_loop.domain.business_loop"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "evaluation",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.evaluation.domain.evaluation",
+      "modules.platform.modules.evaluation.domain.evaluation_execution",
+      "modules.platform.modules.evaluation.domain.script_evaluation",
+      "modules.platform.modules.evaluation.infrastructure.evaluation_store"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/projects/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "projects",
+    "api": "api",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": []
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/requirements/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "requirements",
+    "api": "api",
+    "business": "api/router.py",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": []
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "resource_library",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.resource_library.contracts.dynamics_contract",
+      "modules.platform.modules.resource_library.contracts.sensor_override_contract",
+      "modules.platform.modules.resource_library.domain.actor_asset_frames",
+      "modules.platform.modules.resource_library.domain.actor_asset_reviews",
+      "modules.platform.modules.resource_library.domain.actor_assets",
+      "modules.platform.modules.resource_library.domain.actor_content",
+      "modules.platform.modules.resource_library.domain.catalog",
+      "modules.platform.modules.resource_library.domain.model_studio",
+      "modules.platform.modules.resource_library.domain.modeling_asset_package",
+      "modules.platform.modules.resource_library.domain.modeling_binding",
+      "modules.platform.modules.resource_library.domain.resource_validation",
+      "modules.platform.modules.resource_library.domain.sensor_objects",
+      "modules.platform.modules.resource_library.domain.vehicle_physics",
+      "modules.platform.modules.resource_library.infrastructure.actor_asset_bundles",
+      "modules.platform.modules.resource_library.infrastructure.actor_asset_files"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/resources/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "resources",
+    "kind": "backend",
+    "api": "api",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "importModules": []
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "scenarios",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.scenarios.contracts.authoring_schema_v1",
+      "modules.platform.modules.scenarios.contracts.native_scene_models",
+      "modules.platform.modules.scenarios.contracts.scene_models",
+      "modules.platform.modules.scenarios.domain.authoring_document_v1",
+      "modules.platform.modules.scenarios.domain.scenario_fields",
+      "modules.platform.modules.scenarios.domain.standard_scene_files",
+      "modules.platform.modules.scenarios.infrastructure.storage"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/system/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "system",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.system.domain.auth_sessions",
+      "modules.platform.modules.system.domain.authoring_access",
+      "modules.platform.modules.system.domain.run_access",
+      "modules.platform.modules.system.domain.scene_identity",
+      "modules.platform.modules.system.infrastructure.management_store"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "tasks",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.platform.modules.tasks.contracts.authoring_run_contract_v1",
+      "modules.platform.modules.tasks.contracts.authoring_run_contract_v2",
+      "modules.platform.modules.tasks.contracts.simulation_snapshot",
+      "modules.platform.modules.tasks.domain.authoring_execution",
+      "modules.platform.modules.tasks.domain.authoring_road_material_binding",
+      "modules.platform.modules.tasks.domain.dynamics_binding",
+      "modules.platform.modules.tasks.domain.execution_preflight",
+      "modules.platform.modules.tasks.domain.fleet_evidence",
+      "modules.platform.modules.tasks.domain.fleet_runs",
+      "modules.platform.modules.tasks.domain.task_domain",
+      "modules.platform.modules.tasks.infrastructure.run_repository"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/simulation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "simulation",
+    "api": "api",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.simulation.domain.capability_registry",
+      "modules.simulation.domain.carla_collision_evidence",
+      "modules.simulation.domain.checkpoint_timing",
+      "modules.simulation.domain.dynamics_evidence",
+      "modules.simulation.domain.run_traffic",
+      "modules.simulation.domain.sensor_fault_evidence",
+      "modules.simulation.domain.simulation",
+      "modules.simulation.api.router"
+    ],
+    "components": [
+      "modules/live_engine",
+      "modules/workstation"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "live_engine",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.simulation.modules.live_engine.domain.carla_adapter",
+      "modules.simulation.modules.live_engine.domain.carla_versions",
+      "modules.simulation.modules.live_engine.domain.emergency_stop",
+      "modules.simulation.modules.live_engine.domain.engine_gateway",
+      "modules.simulation.modules.live_engine.domain.engine_gateway_controller",
+      "modules.simulation.modules.live_engine.domain.gateway_execution",
+      "modules.simulation.modules.live_engine.domain.gateway_recovery",
+      "modules.simulation.modules.live_engine.domain.lidar_stream"
+    ]
+  },
+  {
+    "path": "modules/platform/services/platform-api/modules/simulation/modules/workstation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "workstation",
+    "api": "api",
+    "business": "domain",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "runtimeHost": "platform-api",
+    "deploymentMode": "existing-platform-host",
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "kind": "backend",
+    "importModules": [
+      "modules.simulation.modules.workstation.domain.run_catalog",
+      "modules.simulation.modules.workstation.domain.workstation_bridge"
+    ]
+  },
+  {
+    "path": "modules/scene-editor/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "scene-editor",
+    "kind": "backend",
+    "api": "services/scene-editor-service/api",
+    "business": "services/scene-editor-service/api/app",
+    "contracts": "services/scene-editor-service/contracts",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "scene-editor-service",
+        "path": "services/scene-editor-service",
+        "role": "scene-editor"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/scene-editor/services/scene-editor-service/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "scene-editor-service",
+    "kind": "service",
+    "api": "api",
+    "business": "api/app",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy",
+    "process": {
+      "entry": "main.py",
+      "host": "127.0.0.1",
+      "port": 8010
+    },
+    "configuration": "config/service.env.example",
+    "ownerModule": "scene-editor",
+    "deploymentMode": "independent-process"
+  },
+  {
+    "path": "modules/simulation/module.json",
+    "schemaVersion": "aw-hil.module/1",
+    "name": "simulation",
+    "kind": "backend",
+    "api": "services/simulation-service/interfaces/http",
+    "business": "services/simulation-service/application",
+    "contracts": "services/simulation-service/contracts",
+    "tests": "services",
+    "deploy": "deploy",
+    "services": [
+      {
+        "name": "simulation-service",
+        "path": "services/simulation-service",
+        "role": "gateway"
+      }
+    ],
+    "checkEntry": "deploy/check.py",
+    "packageEntry": "deploy/package.py",
+    "deploymentMode": "independent-services-owned-by-feature"
+  },
+  {
+    "path": "modules/simulation/services/simulation-service/module.json",
+    "name": "simulation-service",
+    "kind": "service",
+    "api": "interfaces/http",
+    "business": "application",
+    "contracts": "contracts",
+    "tests": "tests",
+    "deploy": "deploy"
+  }
+]

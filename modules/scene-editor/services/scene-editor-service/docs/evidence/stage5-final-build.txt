@@ -1,0 +1,38 @@
+
+> aw-hil-scene-editor@0.1.0 typecheck
+> vue-tsc --noEmit
+
+
+> aw-hil-scene-editor@0.1.0 build
+> npm run typecheck && vite build
+
+
+> aw-hil-scene-editor@0.1.0 typecheck
+> vue-tsc --noEmit
+
+vite v5.3.4 building for production...
+transforming...
+✓ 1670 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                0.35 kB │ gzip:   0.28 kB
+dist/assets/CanvasEditor-Mrw_SYmX.css          2.67 kB │ gzip:   0.89 kB
+dist/assets/RoadStudio-DNZufChZ.css            6.39 kB │ gzip:   1.79 kB
+dist/assets/AssetLibrary-CEXTL6cc.css         15.40 kB │ gzip:   3.40 kB
+dist/assets/SceneComposer-Coj4Cjwv.css        26.73 kB │ gzip:   4.79 kB
+dist/assets/index-B_2Op1Qd.css               358.33 kB │ gzip:  48.86 kB
+dist/assets/roadRendering-DBxQ_jlX.js          6.70 kB │ gzip:   3.79 kB
+dist/assets/RoadStudio-B7gDv5MH.js            16.88 kB │ gzip:   7.47 kB
+dist/assets/assetPreviewModel-CI8Qx5m_.js     22.58 kB │ gzip:  10.51 kB
+dist/assets/GLTFLoader-EHul8a2N.js            46.02 kB │ gzip:  13.69 kB
+dist/assets/AssetLibrary-B697LkVz.js          51.09 kB │ gzip:  19.98 kB
+dist/assets/CanvasEditor-C3jWi4gK.js          56.62 kB │ gzip:  20.41 kB
+dist/assets/SceneComposer-DF68FCtr.js        108.97 kB │ gzip:  40.59 kB
+dist/assets/OrbitControls-Dyhyy2CY.js        550.08 kB │ gzip: 139.99 kB
+dist/assets/index-Crj22cvC.js              1,004.86 kB │ gzip: 332.60 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6.38s

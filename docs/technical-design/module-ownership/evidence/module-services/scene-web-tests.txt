@@ -1,0 +1,17 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run src/isolation.test.ts src/assetTypes.test.ts src/assetFrameDeclaration.test.ts src/modelingAssetIdentity.test.ts
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/services/scene-editor-service/web
+
+ ✓ src/modelingAssetIdentity.test.ts (2 tests) 3ms
+ ✓ src/assetFrameDeclaration.test.ts (2 tests) 4ms
+ ✓ src/assetTypes.test.ts (82 tests) 127ms
+ ✓ src/isolation.test.ts (2 tests) 68ms
+
+ Test Files  4 passed (4)
+      Tests  88 passed (88)
+   Start at  00:00:06
+   Duration  1.14s (transform 192ms, setup 0ms, collect 1.18s, tests 202ms, environment 1ms, prepare 516ms)
+

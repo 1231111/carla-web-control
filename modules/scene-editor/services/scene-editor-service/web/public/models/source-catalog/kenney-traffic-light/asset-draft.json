@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "aw-hil.source-model-registration-draft/1",
+  "assetId": "",
+  "version": 1,
+  "kind": "traffic-light",
+  "blueprintId": "",
+  "name": "Kenney 三色交通灯设计模型",
+  "dimensions": {
+    "lengthM": null,
+    "widthM": null,
+    "heightM": null
+  },
+  "collision": {
+    "shape": "",
+    "dimensions": {
+      "lengthM": null,
+      "widthM": null,
+      "heightM": null
+    },
+    "center": {
+      "x": null,
+      "y": null,
+      "z": null
+    }
+  },
+  "physics": [],
+  "license": {
+    "name": "CC0-1.0",
+    "reference": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "source": {
+    "fileName": "traffic-light.glb",
+    "sha256": "a62ca67bd509523464c817735a5768295c5f3a183fcf143cdfa6e6b0714c9bdf",
+    "origin": "https://kenney.nl/assets/city-kit-roads"
+  },
+  "status": "pending-review-not-an-ActorAsset",
+  "registrationAllowed": false,
+  "reviewRequired": [
+    "Source unit/scale and forward orientation",
+    "Dimensions in intended metre frame",
+    "Collision geometry, shape and actual application",
+    "Real engine blueprint identity; no automatic mapping"
+  ]
+}

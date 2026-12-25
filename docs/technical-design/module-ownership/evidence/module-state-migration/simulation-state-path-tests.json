@@ -1,0 +1,135 @@
+{
+  "python": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+  "encodingEnvironment": {
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "results": [
+    {
+      "name": "windows-cold-start-and-reuse",
+      "cwd": ".",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "deploy/windows",
+        "-p",
+        "test_start_all.py"
+      ],
+      "exit": 0,
+      "stdout": "[ego] Checking empty world before restoring vehicle.tesla.model3.\n[ego] Automatic restore skipped. Safety lock No vehicle created.\n[ego] Checking empty world before restoring vehicle.tesla.model3.\n[ego] Checking empty world before restoring vehicle.tesla.model3.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp_c8njzd6\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[carla] Configured render profile: medium / Medium 960x540@30fps\nCARLA 1.0 isolated Python client unavailable. Run start_all.bat to prepare it.\n[2000] not ready (listening PIDs: [])\n[8001] not ready (listening PIDs: [])\n[8000] not ready (listening PIDs: [])\n[5173] not ready (listening PIDs: [])\n[8010] not ready (listening PIDs: [])\n[6379] ready (listening PIDs: [])\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmps_qa57yu\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmps_qa57yu\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] CARLA execution gateway already ready.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmptfpq6syx\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] Gateway uses CARLA 0.9, native engine uses 1.0. Checking idle ownership.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[ego] Checking empty world before restoring vehicle.tesla.model3.\n[8001] Confirmed CARLA 0.9.16 via gateway local-gateway.\n[ego] Checking empty world before restoring vehicle.tesla.model3.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpqna9g18z\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpsjeah88_\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpekm2cchf\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpekm2cchf\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] CARLA execution gateway already ready.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpxmt9yht8\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Waiting for gateway local-gateway: world 41 -> 42.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpld7019as\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp5wkdhiz4\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp353dfnav\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] CARLA execution gateway already ready.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpxzmce87p\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp6flq5jkv\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp_a58b1zs\\CARLA\\CarlaUnreal.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp8fwlcsvx\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] Restarting verified idle observer PID 99 with its saved world and sensors.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[ego] No confirmed vehicle history. Waiting for model selection.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 0.9: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpqoxyndm2\\CARLA\\CarlaUE4.exe\n[2000] Starting carla ...\n[2000] carla ready.\n[8001] Starting gateway ...\n[8001] gateway ready.\n[8000] Starting management ...\n[8000] management ready.\n[5173] Starting workstation ...\n[5173] workstation ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] Starting scene-editor ...\n[8010] scene-editor ready.\n[8001] Confirmed CARLA 0.9.16 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[8001] Idle gateway exited. Rechecking native actors before starting a replacement.\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmpzy0jx8e5\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[ego] --spectator selected. Automatic restoration disabled.\n[ego] Existing vehicle retained. --spectator never removes actors.\n[ego] No confirmed vehicle history. Waiting for model selection.\n[ego] Checking empty world before restoring vehicle.nissan.patrol.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\n[ego] Checking empty world before restoring vehicle.nissan.patrol.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\n[ego] Checking empty world before restoring vehicle.nissan.patrol.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\n[ego] Checking empty world before restoring vehicle.tesla.model3.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\n[6379] Redis login/session store ready.\n[carla] Render profile medium: Medium 960x540@30fps (offscreen). Sensor resolution is set separately by the video-stream profile.\n[carla] Engine 1.0: C:\\Users\\abc\\AppData\\Local\\Temp\\tmp9eob6waf\\CARLA\\CarlaUnreal.exe\n[2000] Reusing CARLA 1.0, world 42.\n[8001] Waiting for gateway local-gateway: world 42 -> 42.\n[8000] management already ready.\n[5173] workstation already ready.\n[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.\n[8010] scene-editor already ready.\n[8001] Confirmed CARLA 1.0 via gateway local-gateway.\nReady: http://127.0.0.1:5173/sim-workstation\nScene editor: http://127.0.0.1:8010/compose\n[carla] 已选择 CARLA 0.9.16：D:\\CARLA\\CARLA_0.9.16（RPC 127.0.0.1:2000）\n请选择要启动的 CARLA 版本：\n  1. CARLA 1.0（已找到：D:\\CARLA\\Carla-1.0）\n  2. CARLA 0.9.16（已找到：D:\\CARLA\\CARLA_0.9.16）\n请选择要启动的 CARLA 版本：\n  1. CARLA 1.0（已找到：D:\\CARLA\\Carla-1.0）\n  2. CARLA 0.9.16（已找到：D:\\CARLA\\CARLA_0.9.16）\n请选择要启动的 CARLA 版本：\n  1. CARLA 1.0（已找到：D:\\CARLA\\Carla-1.0）\n  2. CARLA 0.9.16（已找到：D:\\CARLA\\CARLA_0.9.16）\n输入无效：'x'，请输入 1 或 2。\n请选择要启动的 CARLA 版本：\n  1. CARLA 1.0（已找到：D:\\CARLA\\Carla-1.0）\n  2. CARLA 0.9.16（已找到：D:\\CARLA\\CARLA_0.9.16）\n未读取到选择，默认使用 CARLA 1.0。\n",
+      "stderr": ".......................usage: start_all.py [-h] [--check] [--no-browser] [--rebuild-scene-editor]\n                    [--carla-version {1,2,1.0,0.9,0.9.16}]\n                    [--restore-ego [{last,model3,patrol}] | --spectator]\n                    [--render {low,medium,high,epic,cinematic}]\n                    [{carla,carla-only}]\nstart_all.py: error: argument --restore-ego: not allowed with argument --spectator\nusage: start_all.py [-h] [--check] [--no-browser] [--rebuild-scene-editor]\n                    [--carla-version {1,2,1.0,0.9,0.9.16}]\n                    [--restore-ego [{last,model3,patrol}] | --spectator]\n                    [--render {low,medium,high,epic,cinematic}]\n                    [{carla,carla-only}]\nstart_all.py: error: --spectator requires a workstation startup\nusage: start_all.py [-h] [--check] [--no-browser] [--rebuild-scene-editor]\n                    [--carla-version {1,2,1.0,0.9,0.9.16}]\n                    [--restore-ego [{last,model3,patrol}] | --spectator]\n                    [--render {low,medium,high,epic,cinematic}]\n                    [{carla,carla-only}]\nstart_all.py: error: --spectator requires a workstation startup\nusage: start_all.py [-h] [--check] [--no-browser] [--rebuild-scene-editor]\n                    [--carla-version {1,2,1.0,0.9,0.9.16}]\n                    [--restore-ego [{last,model3,patrol}] | --spectator]\n                    [--render {low,medium,high,epic,cinematic}]\n                    [{carla,carla-only}]\nstart_all.py: error: --rebuild-scene-editor requires a normal workstation startup\nusage: start_all.py [-h] [--check] [--no-browser] [--rebuild-scene-editor]\n                    [--carla-version {1,2,1.0,0.9,0.9.16}]\n                    [--restore-ego [{last,model3,patrol}] | --spectator]\n                    [--render {low,medium,high,epic,cinematic}]\n                    [{carla,carla-only}]\nstart_all.py: error: --rebuild-scene-editor requires a normal workstation startup\n.........\n----------------------------------------------------------------------\nRan 32 tests in 0.760s\n\nOK\n"
+    },
+    {
+      "name": "windows-gateway-handoff",
+      "cwd": ".",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "deploy/windows",
+        "-p",
+        "test_carla_gateway.py"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "................\n----------------------------------------------------------------------\nRan 16 tests in 0.292s\n\nOK\n"
+    },
+    {
+      "name": "windows-version-switch",
+      "cwd": ".",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "deploy/windows",
+        "-p",
+        "test_carla_version_switch.py"
+      ],
+      "exit": 0,
+      "stdout": "[carla] 1.0 not installed with its SDK; using the only available package 0.9.\n[2000] Detected CARLA 0.9 (PID 20); following the running engine.\n[2000] Detected CARLA 0.9 (PID 20); following the running engine.\n[2000] Detected CARLA 1.0 (PID 20); following the running engine.\n[2000] Detected CARLA 1.0 (PID 20); following the running engine.\n",
+      "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.087s\n\nOK\n"
+    },
+    {
+      "name": "simulation-entry-and-flat-layout",
+      "cwd": "modules\\simulation\\services\\simulation-service",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-t",
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\simulation\\services\\simulation-service",
+        "-s",
+        "tests",
+        "-p",
+        "test_entry.py"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 1.424s\n\nOK\n",
+      "postChangeVerification": {
+        "reason": "Entry test strengthened to persist private fixture and reopen it in a separate Python process",
+        "exit": 0,
+        "output": "..\n----------------------------------------------------------------------\nRan 2 tests in 3.055s\n\nOK\n"
+      }
+    },
+    {
+      "name": "simulation-bootstrap-checkpoint",
+      "cwd": "modules\\simulation\\services\\simulation-service",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-t",
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\simulation\\services\\simulation-service",
+        "-s",
+        "tests",
+        "-p",
+        "test_gateway_bootstrap.py"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ".\n----------------------------------------------------------------------\nRan 1 test in 1.345s\n\nOK\n"
+    },
+    {
+      "name": "simulation-persisted-stream-settings",
+      "cwd": "modules\\simulation\\services\\simulation-service",
+      "command": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "tests.test_carla_recovery.StreamPresetTests"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.275s\n\nOK\n"
+    }
+  ],
+  "productionServicesStarted": false
+}

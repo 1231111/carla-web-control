@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "aw-hil.original-model-design/1",
+  "source": "AW-HIL project engineering design",
+  "parameters": {
+    "poleHeightM": 4.2,
+    "poleRadiusM": 0.057,
+    "baseWidthM": 0.32,
+    "baseHeightM": 0.055,
+    "headWidthM": 0.34,
+    "headHeightM": 1.08,
+    "headDepthM": 0.22,
+    "headCenterHeightM": 3.38,
+    "lensRadiusM": 0.105,
+    "lensSpacingM": 0.31,
+    "visorDepthM": 0.16,
+    "cylinderSegments": 64
+  },
+  "designFrame": {
+    "unit": "m",
+    "forward": "+X",
+    "left": "+Y",
+    "up": "+Z",
+    "origin": "pole base center on mounting surface"
+  },
+  "notMeasured": true,
+  "lightState": "three lenses remain unlit authored materials; no signal controller",
+  "glbBytes": 1025272,
+  "glbSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+  "tool": "4.5.18 LTS",
+  "buildHash": "4b433dc91dcc",
+  "engineVerified": false,
+  "productionAccepted": false
+}

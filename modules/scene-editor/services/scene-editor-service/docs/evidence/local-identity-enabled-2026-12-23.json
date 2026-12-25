@@ -1,0 +1,28 @@
+{
+  "credentialCreated": true,
+  "protection": "Windows CurrentUser DPAPI; protected ACL current SID/SYSTEM/Administrators",
+  "credentialPath": "C:\\Users\\Administrator\\AppData\\Local\\AI-STAR\\credentials\\platform-admin.dpapi",
+  "userId": "admin",
+  "runPolicyRole": "operator",
+  "platformUserRole": "admin",
+  "health": {
+    "status": "ok"
+  },
+  "gatewayId": "18998c97-b664-4041-b441-bc4ea12e529d",
+  "source": {
+    "worldId": "271027454140231828",
+    "egoId": 27,
+    "cameraId": 33
+  },
+  "gatewayPreserved": true,
+  "anonymousAssetAccess": 401,
+  "authenticatedAssetCount": 0,
+  "noRunCreated": true,
+  "credentialInRepository": false,
+  "clipboardChanged": false,
+  "browser": {
+    "composerVisible": true,
+    "errors": [],
+    "assetLibraryReadable": true
+  }
+}

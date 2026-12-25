@@ -1,0 +1,48 @@
+
+> aw-hil-scene-editor@0.1.0 build
+> npm run typecheck && vite build
+
+
+> aw-hil-scene-editor@0.1.0 typecheck
+> vue-tsc --noEmit
+
+vite v5.3.4 building for production...
+transforming...
+✓ 1772 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     0.35 kB │ gzip:   0.28 kB
+dist/assets/LegacyEditor-B8PLKNR-.css               0.38 kB │ gzip:   0.25 kB
+dist/assets/sceneComposer-mAc5VIfg.css              0.61 kB │ gzip:   0.31 kB
+dist/assets/sceneLeaveGuard-Bp2EerBO.css            0.88 kB │ gzip:   0.46 kB
+dist/assets/CanvasEditor-Mrw_SYmX.css               2.67 kB │ gzip:   0.89 kB
+dist/assets/BlenderAssetDialog-DNMjjuNT.css         3.37 kB │ gzip:   1.07 kB
+dist/assets/ToolStudio-DcUxnkD4.css                 5.70 kB │ gzip:   1.57 kB
+dist/assets/SceneComposerStandard-CEHwemoL.css      6.02 kB │ gzip:   1.71 kB
+dist/assets/RoadStudio-DWK7rZN6.css                 6.44 kB │ gzip:   1.79 kB
+dist/assets/ModelingWorkbench-BuBP-6NP.css          7.03 kB │ gzip:   1.73 kB
+dist/assets/AssetLibrary-DfV6qRBB.css              31.37 kB │ gzip:   6.08 kB
+dist/assets/SceneComposer-Mkuk7MHL.css             40.75 kB │ gzip:   7.12 kB
+dist/assets/index-yjlpqW7G.css                    365.56 kB │ gzip:  50.54 kB
+dist/assets/modelCreation-BeeOWHuz.js               0.57 kB │ gzip:   0.52 kB
+dist/assets/LegacyEditor-uHtYdoIm.js                1.13 kB │ gzip:   0.92 kB
+dist/assets/PipelineStatus-BiAf3-GW.js              1.59 kB │ gzip:   1.32 kB
+dist/assets/authoringWriteState-2Zy241u9.js         1.98 kB │ gzip:   1.18 kB
+dist/assets/sceneLeaveGuard-C25YY0xE.js             3.20 kB │ gzip:   1.95 kB
+dist/assets/toolRoadTransfer-B6maNPl5.js            9.71 kB │ gzip:   5.02 kB
+dist/assets/ToolStudio-CrrmgbWo.js                 10.51 kB │ gzip:   5.78 kB
+dist/assets/BlenderAssetDialog-BEcNlKOp.js         17.35 kB │ gzip:   8.91 kB
+dist/assets/RoadStudio-BB28VpGu.js                 17.67 kB │ gzip:   7.82 kB
+dist/assets/sceneComposer-BCZLOg6h.js              40.28 kB │ gzip:  15.90 kB
+dist/assets/CanvasEditor-CRx-jdTC.js               56.57 kB │ gzip:  20.41 kB
+dist/assets/ModelingWorkbench-F_goGll7.js          63.14 kB │ gzip:  25.56 kB
+dist/assets/SceneComposerStandard-CLCQZ6LB.js      65.87 kB │ gzip:  25.27 kB
+dist/assets/AssetLibrary-FKfg_Sg1.js               96.47 kB │ gzip:  33.94 kB
+dist/assets/SceneComposer-kssvaos1.js             159.96 kB │ gzip:  59.19 kB
+dist/assets/index-B7lspneT.js                   1,701.35 kB │ gzip: 523.15 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6.21s

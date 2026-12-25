@@ -1,0 +1,9 @@
+{
+  "owner": "scene-editor",
+  "contracts": [
+    {
+      "service": "scene-editor-service",
+      "path": "../services/scene-editor-service/contracts"
+    }
+  ]
+}

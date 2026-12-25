@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "reports",
+  "id": "reports",
+  "kind": "frontend",
+  "api": "api/index.ts",
+  "business": ".",
+  "contracts": "contracts/index.ts",
+  "tests": "tests/run.mjs",
+  "deploy": "deploy/entry.mjs",
+  "businessDirectories": [
+    "views"
+  ],
+  "testDiscovery": {
+    "include": [
+      "**/*.test.ts"
+    ],
+    "colocated": true,
+    "hostIntegration": [
+      "src/modules/evaluation/views/evaluation-pages.test.ts"
+    ]
+  },
+  "deployment": {
+    "entry": "deploy/entry.mjs",
+    "mode": "platform-hosted",
+    "host": "apps/sim-workstation"
+  },
+  "dependencies": [
+    "evaluation"
+  ]
+}

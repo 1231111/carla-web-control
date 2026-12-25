@@ -1,0 +1,21 @@
+{
+  "command": "npm test -- --run",
+  "cwd": "apps/sim-workstation",
+  "timeLocal": "2026-12-22 12:47:56 +08:00",
+  "files": 109,
+  "total": 1153,
+  "passed": 1150,
+  "failed": 3,
+  "skipped": 0,
+  "failures": [
+    "src/app/router.test.ts:14 菜单只剩流程入口，路径与路由名唯一（既有 business-loop 导航）",
+    "src/app/router.test.ts:40 按测试流程分组，旧页归到合并后的入口（既有 business-loop 导航）",
+    "src/modules/live-engine/renderer/provenance.test.ts:28 既有 CRLF 固定摘要"
+  ],
+  "baseline": "7585c88",
+  "sameKnownFailures": true,
+  "typecheckAndBuild": "passed",
+  "buildDirectory": "C:/Users/abc/.codex/scene-authoring-program/main-merge-dist",
+  "note": "依据本轮工具执行结果记录的结构化结果，非重写的原始终端日志；未修改以上测试或实现。",
+  "productionAccepted": false
+}

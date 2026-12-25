@@ -1,0 +1,14 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run --reporter=dot
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+·············································································································································································································································································································
+
+ Test Files  26 passed (26)
+      Tests  301 passed (301)
+   Start at  14:13:04
+   Duration  8.36s (transform 17.58s, setup 0ms, collect 44.03s, tests 8.05s, environment 22ms, prepare 10.74s)
+

@@ -1,0 +1,140 @@
+F.F.FFFFF....................ss.s.s.s.s..s.                              [100%]
+================================== FAILURES ===================================
+_______________ test_optional_wrapper_preserves_api_only_routes _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002C7CFFEF0E0>
+
+    def test_optional_wrapper_preserves_api_only_routes(monkeypatch):
+        monkeypatch.delenv("SCENE_EDITOR_STATIC_DIR", raising=False)
+        client = TestClient(site.app)
+        assert client.get("/").status_code == 404
+        assert client.get("/health").json()["contract"] == "aw-hil.scene-editor/1"
+        assert client.get("/api/v1/scene-editor/contract").json()["scenarioSource"] == "platform-api"
+>       assert client.get("/api/v1/scene-pipeline/export-xosc").status_code == 405
+E       AssertionError: assert 401 == 405
+E        +  where 401 = <Response [401 Unauthorized]>.status_code
+E        +    where <Response [401 Unauthorized]> = get('/api/v1/scene-pipeline/export-xosc')
+E        +      where get = <starlette.testclient.TestClient object at 0x000002C7CFFEE7E0>.get
+
+modules\scene-editor\services\scene-editor-service\api\test_site.py:12: AssertionError
+_________ test_static_site_does_not_turn_unknown_api_or_page_into_spa _________
+
+tmp_path = WindowsPath('C:/Users/abc/AppData/Local/Temp/pytest-of-abc/pytest-184/test_static_site_does_not_turn0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002C788AAFDD0>
+
+    def test_static_site_does_not_turn_unknown_api_or_page_into_spa(tmp_path, monkeypatch):
+        (tmp_path / "index.html").write_text("editor", encoding="utf-8")
+        (tmp_path / "private.txt").write_text("private", encoding="utf-8")
+        (tmp_path / "assets-copy").mkdir()
+        (tmp_path / "assets-copy" / "app.js").write_text("private", encoding="utf-8")
+        monkeypatch.setenv("SCENE_EDITOR_STATIC_DIR", str(tmp_path))
+        client = TestClient(site.app)
+        for path in (
+            "/api/v1/unknown", "/missing-page", "/index.html", "/assets/missing.js",
+            "/assets-copy/app.js", "/assets/%2e%2e/private.txt", "/models/%2e%2e%5cprivate.txt",
+        ):
+>           assert client.get(path).status_code == 404, path
+E           AssertionError: /api/v1/unknown
+E           assert 401 == 404
+E            +  where 401 = <Response [401 Unauthorized]>.status_code
+E            +    where <Response [401 Unauthorized]> = get('/api/v1/unknown')
+E            +      where get = <starlette.testclient.TestClient object at 0x000002C788A06AB0>.get
+
+modules\scene-editor\services\scene-editor-service\api\test_site.py:47: AssertionError
+________________ test_proxy_preserves_identity_status_and_path ________________
+
+    def test_proxy_preserves_identity_status_and_path():
+        seen = {}
+        def handler(request):
+            seen["url"] = str(request.url); seen["user"] = request.headers.get("x-aw-user")
+            return httpx.Response(201, json={"code": 0, "data": {"id": "sc-1", "version": 1}})
+        r = client(handler).post("/api/v1/scenarios", json={"name": "x"},
+                                 headers={"x-aw-user": "alice"})
+>       assert r.status_code == 201 and r.json()["data"]["version"] == 1
+E       assert (401 == 201)
+E        +  where 401 = <Response [401 Unauthorized]>.status_code
+
+modules\scene-editor\services\scene-editor-service\api\test_scene_editor_service.py:21: AssertionError
+______________ test_versions_route_and_upstream_down_fail_closed ______________
+
+    def test_versions_route_and_upstream_down_fail_closed():
+        def down(request): raise httpx.ConnectError("down", request=request)
+        r = client(down).get("/api/v1/scenarios/sc-1/versions")
+>       assert r.status_code == 502 and "������" in r.json()["message"]
+E       assert (401 == 502)
+E        +  where 401 = <Response [401 Unauthorized]>.status_code
+
+modules\scene-editor\services\scene-editor-service\api\test_scene_editor_service.py:27: AssertionError
+____________ test_pipeline_export_validate_execute_not_configured _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002C788AAE5D0>
+
+    def test_pipeline_export_validate_execute_not_configured(monkeypatch):
+        monkeypatch.delenv("ESMINI_BIN", raising=False)
+        monkeypatch.delenv("SCENARIO_RUNNER_CMD", raising=False)
+        c = client(lambda r: httpx.Response(200, json={}))
+        contract = c.get("/api/v1/scene-editor/contract").json()
+        assert [r["tool"] for r in contract["route"]][:4] == ["������ҳ����", "scenariogeneration", "esmini", "CARLA ScenarioRunner"]
+        scenario = {"name": "cut-in", "map": {"mapId": "Town03"},
+                    "environment": {"weather": "clear"},
+                    "snapshot": {"participants": [
+                        {"name": "ego", "position": {"x": 1, "y": 2, "z": 0, "heading": 0}},
+                        {"name": "no-pos"}]}}
+        r = c.post("/api/v1/scene-pipeline/export-xosc", json={"scenario": scenario})
+>       assert r.status_code == 422 and r.json()["code"] == "authority_reference_required"
+E       assert (401 == 422)
+E        +  where 401 = <Response [401 Unauthorized]>.status_code
+
+modules\scene-editor\services\scene-editor-service\api\test_scene_editor_service.py:41: AssertionError
+________ test_subset_guard_rejects_newer_version_and_outside_elements _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002C788AAE060>
+
+    def test_subset_guard_rejects_newer_version_and_outside_elements(monkeypatch):
+        monkeypatch.delenv("ESMINI_BIN", raising=False)
+        monkeypatch.delenv("SCENARIO_RUNNER_CMD", raising=False)
+        c = client(lambda r: httpx.Response(200, json={}))
+        newer = (b'<OpenSCENARIO><FileHeader revMajor="1" revMinor="2"/>'
+                 b'<RoadNetwork><LogicFile filepath="Town03.xodr"/></RoadNetwork>'
+                 b'<Storyboard/></OpenSCENARIO>')
+        v = c.post("/api/v1/scene-pipeline/validate-xosc", content=newer).json()
+>       assert v["structuralPassed"] is False
+               ^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'structuralPassed'
+
+modules\scene-editor\services\scene-editor-service\api\test_scene_editor_service.py:90: KeyError
+_ test_legacy_execution_cannot_spawn_even_with_an_unlocked_configured_command _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002C788AAE900>
+
+    def test_legacy_execution_cannot_spawn_even_with_an_unlocked_configured_command(monkeypatch):
+        monkeypatch.setenv("SCENARIO_RUNNER_CMD", "fixture-runner --openscenario")
+        def forbidden(*_args, **_kwargs):
+            raise AssertionError("Legacy URL must not invoke any CARLA-writing command")
+        monkeypatch.setattr(main.pipeline, "execute_xosc", forbidden)
+        c = client(lambda _r: (_ for _ in ()).throw(AssertionError("No upstream execution allowed")))
+        response = c.post("/api/v1/scene-pipeline/execute-xosc", content=b"<OpenSCENARIO/>")
+>       assert response.status_code == 501 and response.json()["passed"] is False
+E       assert (401 == 501)
+E        +  where 401 = <Response [401 Unauthorized]>.status_code
+
+modules\scene-editor\services\scene-editor-service\api\test_scene_editor_service.py:108: AssertionError
+============================== warnings summary ===============================
+modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED modules/scene-editor/services/scene-editor-service/api/test_site.py::test_optional_wrapper_preserves_api_only_routes
+FAILED modules/scene-editor/services/scene-editor-service/api/test_site.py::test_static_site_does_not_turn_unknown_api_or_page_into_spa
+FAILED modules/scene-editor/services/scene-editor-service/api/test_scene_editor_service.py::test_proxy_preserves_identity_status_and_path
+FAILED modules/scene-editor/services/scene-editor-service/api/test_scene_editor_service.py::test_versions_route_and_upstream_down_fail_closed
+FAILED modules/scene-editor/services/scene-editor-service/api/test_scene_editor_service.py::test_pipeline_export_validate_execute_not_configured
+FAILED modules/scene-editor/services/scene-editor-service/api/test_scene_editor_service.py::test_subset_guard_rejects_newer_version_and_outside_elements
+FAILED modules/scene-editor/services/scene-editor-service/api/test_scene_editor_service.py::test_legacy_execution_cannot_spawn_even_with_an_unlocked_configured_command
+7 failed, 29 passed, 7 skipped, 2 warnings in 2.31s

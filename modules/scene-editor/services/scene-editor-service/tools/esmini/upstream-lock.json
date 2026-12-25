@@ -1,0 +1,74 @@
+{
+  "tool": "esmini",
+  "version": "3.13.0",
+  "platform": "windows-x86_64",
+  "release": {
+    "tag": "v3.13.0",
+    "url": "https://github.com/esmini/esmini/releases/download/v3.13.0/esmini-bin_Windows.zip",
+    "sha256": "c9912e8ba663deb0696da7b26bd354504198e2c1068a1501d1826b994cf94f28",
+    "bytes": 45883934,
+    "archiveRoot": "esmini",
+    "metadataSource": "https://api.github.com/repos/esmini/esmini/releases/tags/v3.13.0"
+  },
+  "executable": "bin/esmini.exe",
+  "requiredFiles": [
+    {
+      "path": "bin/esmini.exe",
+      "sha256": "d09652b7cbb6ee3bce59d00ecb284727bcacbdd64e02dadbe850e59c57a32f03",
+      "bytes": 33183232
+    },
+    {
+      "path": "bin/dat2csv.exe",
+      "sha256": "c9db411adb8999b1c064fc348324c55effb6133556398eace5251cb8ecc44fcc",
+      "bytes": 14700032
+    },
+    {
+      "path": "bin/esminiLib.dll",
+      "sha256": "f28b0aefe71f1cf0c77e22486c455a6d35a4ce537b81133d63334d31d6144214",
+      "bytes": 32916480
+    },
+    {
+      "path": "bin/esminiRMLib.dll",
+      "sha256": "145a826590abb81be90b79505462098dbceecdbb4e9afb8eb5470d0d268421a8",
+      "bytes": 14937088
+    },
+    {
+      "path": "version.txt",
+      "sha256": "f6bbc17bd63e8a9b93739d54ee59672cbda8f5e09500d34e364c0d77e0efd3c6",
+      "bytes": 126
+    }
+  ],
+  "probe": {
+    "args": [
+      "--version"
+    ],
+    "expectedText": "esmini GIT TAG: v3.13.0",
+    "expectedRevision": "esmini GIT REV: v3.13.0-0-28a7fbb7",
+    "expectedExitCode": 4294967295
+  },
+  "license": {
+    "name": "MPL-2.0",
+    "source": "https://github.com/esmini/esmini/blob/v3.13.0/LICENSE",
+    "file": "tools/esmini/LICENSE.md",
+    "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "copyright": "See upstream v3.13.0 source notices; binaries are not redistributed in this repository"
+  },
+  "recording": {
+    "format": "esmini-csv-3.13.0",
+    "stepS": 0.05,
+    "maxBytes": 8388608,
+    "args": [
+      "--headless",
+      "--fixed_timestep",
+      "0.05",
+      "--record",
+      "sim.dat",
+      "--csv_logger",
+      "sim.csv",
+      "--disable_log",
+      "--seed",
+      "0"
+    ],
+    "note": "CSV layout independently inspected from the locked official executable; no CARLA or physical-accuracy claim."
+  }
+}

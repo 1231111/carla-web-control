@@ -1,0 +1,22 @@
+[
+  {
+    "path": "modules/algorithm_center/data/algorithms/.legacy-management-migration-v1.json",
+    "sha256": "76d93b5c74a61f62ae3a82f235a215405956682a75254ca120c3146cd2298293"
+  },
+  {
+    "path": "modules/algorithm_center/data/algorithms/04e110f0-9872-43b6-8010-12f49d4e2fd8.json",
+    "sha256": "560441ab028a5b072aebebbe300edaa8b85572f893f4d4805a267d7d829811fe"
+  },
+  {
+    "path": "modules/algorithm_center/data/algorithms/0a677797-0a7d-4407-b8fb-b3a7e3f94d97.json",
+    "sha256": "31571887dfaec9820216e765a1e46237fae0080ea169be8ee13657908b619a9d"
+  },
+  {
+    "path": "modules/algorithm_center/data/algorithms/2ac36a9c-af21-4d98-ac61-4bc2e6d507a0.json",
+    "sha256": "c8a9de9e04ca3ca2d635a6342b4a37ee5369ba5981eb8b8029d285c5af002217"
+  },
+  {
+    "path": "modules/algorithm_center/data/algorithms/64b63e8a-e6e4-428b-a3c9-04130a27df33.json",
+    "sha256": "c090186e9120a3a628ff47ab14808a83059413119d1477d8ba9305cf5f75bda4"
+  }
+]

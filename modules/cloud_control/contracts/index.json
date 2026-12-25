@@ -1,0 +1,9 @@
+{
+  "owner": "cloud_control",
+  "contracts": [
+    {
+      "service": "cloud-control-service",
+      "path": "../services/cloud-control-service/contracts"
+    }
+  ]
+}

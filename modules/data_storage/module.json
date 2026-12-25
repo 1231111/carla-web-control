@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "data_storage",
+  "kind": "backend",
+  "api": "services",
+  "business": "services",
+  "contracts": "contracts",
+  "tests": "services",
+  "deploy": "deploy",
+  "services": [
+    {
+      "name": "ingestion-service",
+      "path": "services/ingestion-service",
+      "role": "ingest"
+    },
+    {
+      "name": "replay-service",
+      "path": "services/replay-service",
+      "role": "replay"
+    },
+    {
+      "name": "replication-service",
+      "path": "services/replication-service",
+      "role": "replicate"
+    },
+    {
+      "name": "archive-service",
+      "path": "services/archive-service",
+      "role": "archive"
+    }
+  ],
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "deploymentMode": "independent-services-owned-by-feature"
+}

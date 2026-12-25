@@ -1,0 +1,31 @@
+{
+  "aliases": 71,
+  "sameObjectAndPatch": "passed",
+  "defaultPaths": [
+    {
+      "module": "app.storage",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\data\\scenarios"
+    },
+    {
+      "module": "app.management_store",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\data\\management"
+    },
+    {
+      "module": "app.evaluation_store",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\app\\data\\evaluations"
+    },
+    {
+      "module": "app.data_center_store",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\data\\data-center"
+    },
+    {
+      "module": "app.replay_store",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\data\\replays"
+    },
+    {
+      "module": "app.model_studio.TOOLS_BLENDER",
+      "path": "D:\\AI-STAR v1\\carla-web-control\\services\\platform-api\\tools\\blender"
+    }
+  ],
+  "mainImported": false
+}

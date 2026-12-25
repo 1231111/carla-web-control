@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "tasks",
+  "api": "api",
+  "business": "domain",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "kind": "backend",
+  "importModules": [
+    "modules.platform.modules.tasks.contracts.authoring_run_contract_v1",
+    "modules.platform.modules.tasks.contracts.authoring_run_contract_v2",
+    "modules.platform.modules.tasks.contracts.simulation_snapshot",
+    "modules.platform.modules.tasks.domain.authoring_execution",
+    "modules.platform.modules.tasks.domain.authoring_road_material_binding",
+    "modules.platform.modules.tasks.domain.dynamics_binding",
+    "modules.platform.modules.tasks.domain.execution_preflight",
+    "modules.platform.modules.tasks.domain.fleet_evidence",
+    "modules.platform.modules.tasks.domain.fleet_runs",
+    "modules.platform.modules.tasks.domain.task_domain",
+    "modules.platform.modules.tasks.infrastructure.run_repository"
+  ]
+}

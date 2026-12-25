@@ -1,0 +1,27 @@
+{
+  "boundaries": {
+    "exitCode": 0,
+    "stdout": "process and module boundaries: ok\n",
+    "stderr": ""
+  },
+  "offline": {
+    "exitCode": 0,
+    "stdout": "ok   release manifests + contract stamps\nok   bind ports unique\nok   single-writer guard\noffline pre-flight only; four-host latency/throughput/power-loss/engine/HIL remain UNVERIFIED; productionAccepted=false\n",
+    "stderr": ""
+  },
+  "platformCompose": {
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "sceneCompose": {
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "diffWhitespace": {
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

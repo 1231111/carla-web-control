@@ -1,0 +1,124 @@
+.......................................................................
+================================== FAILURES ===================================
+_ BrakeOutcomeTests.test_p1_1_confirmed_stop_does_not_force_cancellation (expected='COMPLETED') _
+
+self = <evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation>
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+>               self.assertEqual(record["state"], expected)
+E               AssertionError: 'FAILED' != 'COMPLETED'
+E               - FAILED
+E               + COMPLETED
+
+modules\evaluation\tests\test_brake_outcome.py:117: AssertionError
+_ BrakeOutcomeTests.test_p1_1_confirmed_stop_does_not_force_cancellation (expected='STOPPED') _
+
+self = <evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation>
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+>               self.assertEqual(record["state"], expected)
+E               AssertionError: 'FAILED' != 'STOPPED'
+E               - FAILED
+E               + STOPPED
+
+modules\evaluation\tests\test_brake_outcome.py:117: AssertionError
+_ BrakeOutcomeTests.test_p1_1_confirmed_stop_does_not_force_cancellation (expected='FAILED') _
+
+self = <evaluation.tests.test_brake_outcome.BrakeOutcomeTests testMethod=test_p1_1_confirmed_stop_does_not_force_cancellation>
+
+    async def test_p1_1_confirmed_stop_does_not_force_cancellation(self):
+        for reason, operator, expected, task_status in (
+                (None, False, "COMPLETED", "completed"),
+                (None, True, "STOPPED", "cancelled"),
+                ("起步自检失败", False, "FAILED", "failed")):
+            with self.subTest(expected=expected):
+                manager = main.EngineManager()
+                manager._gateway_loop_requested_action = "stop" if operator or reason else None
+                replay = fixture()
+                record = {"state": "RUNNING", "id": "r", "runId": "run", "history": [],
+                          "simulationSnapshot": replay["simulationSnapshot"], "gatewayExecution": {},
+                          "brakeLoop": {"lastError": reason}, "brakeProgress": {"phase": "stopped"}}
+                archive = manager._gateway_archive = Mock(wal=None)
+                def publish(*args, **kwargs):
+                    replay["recording"]["brakeTermination"] = kwargs.get("brake_termination")
+                    replay["terminalState"] = (trial.terminal_state(replay, {"collisions": 0, "dataStatus": "complete"})
+                                               if kwargs.get("brake_termination") else "STOPPED")
+                    return replay
+                archive.finish.side_effect = publish
+                with patch.object(main, "_auto_evaluate_run", new_callable=AsyncMock), \
+                        patch.object(main.run_repository, "ingest_single"), \
+                        patch.object(main.simulation_snapshot, "dynamics_binding", return_value=None):
+                    await manager._apply_gateway_confirmation(record, {"action": "stop"})
+                    await manager._apply_gateway_confirmation(record, {"action": "stop", "idempotent": True})
+                self.assertEqual(record["state"], expected)
+>               archive.finish.assert_called_once()
+
+modules\evaluation\tests\test_brake_outcome.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Mock name='mock.finish' id='2264015486176'>
+
+    def assert_called_once(self):
+        """assert that the mock was called only once.
+        """
+        if not self.call_count == 1:
+            msg = ("Expected '%s' to have been called once. Called %s times.%s"
+                   % (self._mock_name or 'mock',
+                      self.call_count,
+                      self._calls_repr()))
+>           raise AssertionError(msg)
+E           AssertionError: Expected 'finish' to have been called once. Called 0 times.
+
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\unittest\mock.py:928: AssertionError
+=========================== short test summary info ===========================
+SUBFAILED(expected='COMPLETED') modules/evaluation/tests/test_brake_outcome.py::BrakeOutcomeTests::test_p1_1_confirmed_stop_does_not_force_cancellation
+SUBFAILED(expected='STOPPED') modules/evaluation/tests/test_brake_outcome.py::BrakeOutcomeTests::test_p1_1_confirmed_stop_does_not_force_cancellation
+SUBFAILED(expected='FAILED') modules/evaluation/tests/test_brake_outcome.py::BrakeOutcomeTests::test_p1_1_confirmed_stop_does_not_force_cancellation
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 3 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+3 failed, 71 passed, 7 warnings, 14 subtests passed in 8.00s

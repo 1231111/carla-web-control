@@ -1,0 +1,58 @@
+{
+  "scope": "platform-api process-local implementation ownership",
+  "source": "services/platform-api/modules",
+  "canonicalImportNamesUnchanged": true,
+  "sourceCompilation": "passed",
+  "aliases": {
+    "passed": 71,
+    "sameObjectAndPatch": true,
+    "allCanonicalSourcesInsideService": true,
+    "evidence": "platform-aliases.txt"
+  },
+  "publicApiAlgorithmAndStandalone": {
+    "passed": 30,
+    "subtestsPassed": 13,
+    "failed": 0,
+    "evidence": "platform-public-api.txt"
+  },
+  "http": {
+    "passed": 43,
+    "subtestsPassed": 21,
+    "failed": 0,
+    "initialRun": {
+      "passed": 42,
+      "failed": 1,
+      "reason": "scene publisher moved before platform fixture owner path update"
+    },
+    "evidence": [
+      "platform-http.txt",
+      "platform-contract-final.txt"
+    ]
+  },
+  "contractAndAlgorithmFinal": {
+    "passed": 7,
+    "failed": 0,
+    "evidence": "platform-contract-final.txt"
+  },
+  "defaultPaths": {
+    "passed": 7,
+    "mainImported": false,
+    "evidence": "platform-default-paths.json"
+  },
+  "openApi": {
+    "paths": 155,
+    "identical": true,
+    "evidence": "platform-openapi.json"
+  },
+  "serviceLocalEntries": {
+    "passed": 3,
+    "evidence": "platform-entries.json"
+  },
+  "preservedData": {
+    "files": 5,
+    "moved": false,
+    "evidence": "platform-preserved-data.json"
+  },
+  "productionProcessesStarted": false,
+  "productionAccepted": false
+}

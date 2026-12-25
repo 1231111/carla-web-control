@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "workstation",
+  "kind": "frontend",
+  "api": "src/shared/http",
+  "business": "src",
+  "contracts": "src/modules",
+  "tests": "src",
+  "deploy": "Dockerfile",
+  "entry": "package.json",
+  "deploymentMode": "independent-web-app"
+}

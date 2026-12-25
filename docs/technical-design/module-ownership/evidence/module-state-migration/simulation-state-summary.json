@@ -1,0 +1,70 @@
+{
+  "scope": "Simulation service state moves under its owning module",
+  "filesChanged": [
+    "modules/simulation/services/simulation-service/source_layout.py",
+    "modules/simulation/services/simulation-service/bootstrap.py",
+    "modules/simulation/services/simulation-service/tests/test_entry.py",
+    "deploy/windows/carla_gateway.py",
+    "deploy/windows/carla_version_switch.py",
+    "deploy/windows/start_all.py",
+    "deploy/windows/test_carla_gateway.py",
+    "deploy/windows/test_carla_version_switch.py",
+    "deploy/windows/test_start_all.py",
+    "deploy/cluster/test_tls_helpers.py",
+    "modules/algorithm_center/services/algorithm-service/source_layout.py",
+    "modules/cloud_control/services/cloud-control-service/source_layout.py",
+    "modules/data_storage/services/ingestion-service/source_layout.py",
+    "modules/data_storage/services/replay-service/source_layout.py",
+    "modules/data_storage/services/replication-service/source_layout.py",
+    "modules/data_storage/services/archive-service/source_layout.py"
+  ],
+  "behavior": {
+    "sourceDefaultDataRoot": "modules/simulation/services/simulation-service/data",
+    "flatReleaseDefaultDataRoot": "<release>/data",
+    "explicitOverride": "AISTAR_DATA_DIR preserved by service and Windows launch, manifest read and ownership checks",
+    "rootServicesFallbackRemoved": true,
+    "automaticBackendDataCopyRemoved": true,
+    "oldStateIdentityRejected": true,
+    "privateStateSaveAndReopen": "passed across separate Python processes",
+    "unusedOtherServiceLegacyDataFunctionsRemoved": 6,
+    "tlsSourceEntryPaths": "five source roles resolve under canonical modules"
+  },
+  "validation": {
+    "targetedTestsPassed": 62,
+    "groups": {
+      "windowsColdStartAndReuse": 32,
+      "windowsGatewayHandoff": 16,
+      "windowsVersionSwitch": 7,
+      "simulationEntryAndFlatLayout": 2,
+      "simulationBootstrapCheckpoint": 1,
+      "simulationPersistedStreamSettings": 4
+    },
+    "serviceLayoutAndDeployChecksPassed": 7,
+    "tlsHelperEntryPathsPassed": 5,
+    "pythonSyntaxPassed": true,
+    "initialEncodingFailure": "Windows batch help subprocess inherited GBK output while runner decoded UTF-8; final runner sets PYTHONUTF8=1 and PYTHONIOENCODING=utf-8, same group passed"
+  },
+  "remainingRootServicesReferences": [
+    {
+      "location": "tools/verify_module_boundaries.py",
+      "purpose": "Rejects source code in obsolete root services; intentionally retained"
+    },
+    {
+      "location": "tools/test_verify_module_boundaries.py",
+      "purpose": "Negative fixture for obsolete source roots; intentionally retained"
+    },
+    {
+      "location": "deploy/windows/test_carla_gateway.py and test_carla_version_switch.py",
+      "purpose": "Negative fixtures verify old services/backend state paths are rejected; intentionally retained"
+    }
+  ],
+  "physicalDataMove": "Performed and hashed by parent agent, not this subtask",
+  "productionServicesStarted": false,
+  "platformServiceEdited": false,
+  "documentationEdited": false,
+  "limitations": [
+    "No production gateway or CARLA connection was started",
+    "Final standalone gateway/platform release checks are owned by parent agent",
+    "Full frontend and unrelated simulation suites were not run"
+  ]
+}

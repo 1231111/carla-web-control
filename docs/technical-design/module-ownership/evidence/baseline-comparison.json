@@ -1,0 +1,1277 @@
+{
+  "compared": 158,
+  "newFailures": [
+    {
+      "case": [
+        "modules.scenarios.tests.test_authoring_contract.AuthoringContractTests",
+        "test_published_contract_matches_owner_source"
+      ],
+      "current": {
+        "result": "failure",
+        "message": "ValueError: 契约发布快照过期：authoring_run_contract_v1.py"
+      },
+      "baseline": {
+        "result": "passed",
+        "message": ""
+      }
+    }
+  ],
+  "sameFailedCases": [
+    {
+      "case": [
+        "modules.evaluation.tests.test_brake_outcome.BrakeOutcomeTests",
+        "test_p1_1_confirmed_stop_does_not_force_cancellation"
+      ],
+      "current": "AssertionError: 'FAILED' != 'COMPLETED'\n- FAILED\n+ COMPLETED",
+      "baseline": "AssertionError: 'FAILED' != 'COMPLETED'\n- FAILED\n+ COMPLETED"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_algorithm_loop_admission_claims_local_slot_before_reading_gateway_budget"
+      ],
+      "current": "TimeoutError",
+      "baseline": "TimeoutError"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_checkpoint_profile_is_opt_in_and_tracks_durable_frames_outside_the_record"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_extended_sensor_loop_reserves_stop_in_both_ledgers_before_admission"
+      ],
+      "current": "KeyError: 'algorithmLoopMaxSteps'",
+      "baseline": "KeyError: 'algorithmLoopMaxSteps'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_loop_budget_admission_requires_the_current_confirmed_healthy_owner"
+      ],
+      "current": "AssertionError: Lists differ: [] != ['GET']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'GET'\n\n- []\n+ ['GET']",
+      "baseline": "AssertionError: Lists differ: [] != ['GET']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'GET'\n\n- []\n+ ['GET']"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_loop_known_stop_rejection_never_retries_the_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_loop_stops_after_durable_collision_frame_and_publishes_native_event"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_loop_stops_once_when_a_late_collision_rejects_the_next_advance"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_missing_checkpoint_at_stop_cannot_pass_timing_with_complete_step_count"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_old_gateway_keeps_sixty_steps_and_independent_confirmation"
+      ],
+      "current": "KeyError: 'algorithmLoopMaxSteps'",
+      "baseline": "KeyError: 'algorithmLoopMaxSteps'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_polling_preserves_encoded_run_and_does_not_mutate_or_expose_private_fields"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_resumed_batch_checks_all_confirmed_frames_across_pause"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_dispatch_overrun_by_one_ns_fails_even_with_fast_batch"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_exact_step_and_batch_limits_pass"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_flushes_in_flight_checkpoint_before_operator_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_interval_includes_post_confirmation_work"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_invalid_evidence_prevents_further_steps_and_restores"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_lost_second_response_times_through_reconciliation_once"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_realtime_wal_keeps_timing_and_publication_separate"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_reconciles_lost_advance_and_requires_explicit_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_requires_journal_and_stops_after_a_durable_checkpoint_failure"
+      ],
+      "current": "AssertionError: 'native replay journal' not found in 'continuous algorithm runs require the bound carla-sensor-rest/v1 runtime'",
+      "baseline": "AssertionError: 'native replay journal' not found in 'continuous algorithm runs require the bound carla-sensor-rest/v1 runtime'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_stop_pushes_batch_over_limit_by_one_ns"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_stops_after_confirmed_full_brake_or_invalid_evidence"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_loop_strict_admission_owns_steps_and_archives_before_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_registration_versions_the_standard_contract_without_connecting"
+      ],
+      "current": "NameError: name 'AlgorithmCatalogError' is not defined",
+      "baseline": "NameError: name 'AlgorithmCatalogError' is not defined"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_runtime_reconciles_applied_frame_and_blocks_advance_after_safe_stop"
+      ],
+      "current": "AssertionError: HTTPException not raised",
+      "baseline": "AssertionError: HTTPException not raised"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_runtime_rejects_older_gateway_before_a_lease"
+      ],
+      "current": "KeyError: 'gateway_algorithm_sensors'",
+      "baseline": "KeyError: 'gateway_algorithm_sensors'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_runtime_rejects_receipt_with_foreign_observation_clock"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_sensor_runtime_requires_frozen_sensors_before_a_lease"
+      ],
+      "current": "KeyError: 'gateway_algorithm_sensors'",
+      "baseline": "KeyError: 'gateway_algorithm_sensors'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_stop_profile_excludes_pause_when_stop_requested_during_pause"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_stop_profile_starts_at_recovery_stop_after_first_advance_rejection"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_stop_publication_failure_disqualifies_timing_but_preserves_stop_and_recovery"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_admission_rejects_unknown_modes_and_prior_strict_step"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_cancelled_admission_stop_preserves_publication_failure"
+      ],
+      "current": "TimeoutError",
+      "baseline": "TimeoutError"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_failed_append_never_publishes_a_missing_confirmed_step"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_full_stops_before_next_advance_and_drains_accepted_receipts"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_pause_drains_and_locks_mode_until_same_run_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_shutdown_waits_for_an_in_flight_receipt_before_closing"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_unavailable_at_admission_does_not_fall_back_to_strict"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.ActualGatewayChainTests",
+        "test_wal_unknown_advance_is_reconciled_once_and_never_retried"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_actual_native_capture_to_real_pid_provider_loop_and_settings_restore"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_concurrent_stop_then_pause_never_demotes_stop_intent"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_loop_lost_stop_receipt_reconciles_terminal_summary_as_stopped"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_loop_pause_waits_current_owned_step_then_sends_one_pause"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_loop_runs_bounded_confirmed_steps_and_stops_without_demo_or_clock_fabrication"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_loop_unknown_step_stops_advancing_and_only_reads_reconciliation"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_stop_arriving_after_pause_submission_waits_then_confirms_stopped"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI",
+      "baseline": "fastapi.exceptions.HTTPException: 409: the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_baseline_loop.BaselineLoopTests",
+        "test_uploaded_example_file_reaches_frozen_run_and_applies_brake"
+      ],
+      "current": "FileNotFoundError: algorithms record not found: 1929bf7a-fec4-41e3-8028-e8bd892f355d",
+      "baseline": "FileNotFoundError: algorithms record not found: cf643d0a-98a6-4600-ba85-679eada08de1"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution.ExecutionPreflightTests",
+        "test_algorithm_parameter_and_environment_updates_have_complete_old_versions"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution.ExecutionPreflightTests",
+        "test_algorithm_protocol_and_contract_updates_preserve_previous_configuration"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution.ExecutionPreflightTests",
+        "test_capabilities_true_stale_clock_and_contract_do_not_grant_execution"
+      ],
+      "current": "AssertionError: True is not false",
+      "baseline": "AssertionError: True is not false"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution.ExecutionPreflightTests",
+        "test_incomplete_old_algorithm_version_never_uses_current_configuration"
+      ],
+      "current": "AssertionError: HTTPException not raised",
+      "baseline": "AssertionError: HTTPException not raised"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_algorithm_loop_admission_claims_local_slot_before_reading_gateway_budget"
+      ],
+      "current": "TimeoutError",
+      "baseline": "TimeoutError"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_checkpoint_profile_is_opt_in_and_tracks_durable_frames_outside_the_record"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_extended_sensor_loop_reserves_stop_in_both_ledgers_before_admission"
+      ],
+      "current": "KeyError: 'algorithmLoopMaxSteps'",
+      "baseline": "KeyError: 'algorithmLoopMaxSteps'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_loop_budget_admission_requires_the_current_confirmed_healthy_owner"
+      ],
+      "current": "AssertionError: Lists differ: [] != ['GET']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'GET'\n\n- []\n+ ['GET']",
+      "baseline": "AssertionError: Lists differ: [] != ['GET']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'GET'\n\n- []\n+ ['GET']"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_loop_known_stop_rejection_never_retries_the_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_loop_stops_after_durable_collision_frame_and_publishes_native_event"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_loop_stops_once_when_a_late_collision_rejects_the_next_advance"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_missing_checkpoint_at_stop_cannot_pass_timing_with_complete_step_count"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_old_gateway_keeps_sixty_steps_and_independent_confirmation"
+      ],
+      "current": "KeyError: 'algorithmLoopMaxSteps'",
+      "baseline": "KeyError: 'algorithmLoopMaxSteps'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_polling_preserves_encoded_run_and_does_not_mutate_or_expose_private_fields"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_resumed_batch_checks_all_confirmed_frames_across_pause"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_dispatch_overrun_by_one_ns_fails_even_with_fast_batch"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_exact_step_and_batch_limits_pass"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_flushes_in_flight_checkpoint_before_operator_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_interval_includes_post_confirmation_work"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_invalid_evidence_prevents_further_steps_and_restores"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_lost_second_response_times_through_reconciliation_once"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_realtime_wal_keeps_timing_and_publication_separate"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_reconciles_lost_advance_and_requires_explicit_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_requires_journal_and_stops_after_a_durable_checkpoint_failure"
+      ],
+      "current": "AssertionError: 'native replay journal' not found in 'continuous algorithm runs require the bound carla-sensor-rest/v1 runtime'",
+      "baseline": "AssertionError: 'native replay journal' not found in 'continuous algorithm runs require the bound carla-sensor-rest/v1 runtime'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_stop_pushes_batch_over_limit_by_one_ns"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_stops_after_confirmed_full_brake_or_invalid_evidence"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_loop_strict_admission_owns_steps_and_archives_before_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_registration_versions_the_standard_contract_without_connecting"
+      ],
+      "current": "NameError: name 'AlgorithmCatalogError' is not defined",
+      "baseline": "NameError: name 'AlgorithmCatalogError' is not defined"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_runtime_reconciles_applied_frame_and_blocks_advance_after_safe_stop"
+      ],
+      "current": "AssertionError: HTTPException not raised",
+      "baseline": "AssertionError: HTTPException not raised"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_runtime_rejects_older_gateway_before_a_lease"
+      ],
+      "current": "KeyError: 'gateway_algorithm_sensors'",
+      "baseline": "KeyError: 'gateway_algorithm_sensors'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_runtime_rejects_receipt_with_foreign_observation_clock"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_sensor_runtime_requires_frozen_sensors_before_a_lease"
+      ],
+      "current": "KeyError: 'gateway_algorithm_sensors'",
+      "baseline": "KeyError: 'gateway_algorithm_sensors'"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_stop_profile_excludes_pause_when_stop_requested_during_pause"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_stop_profile_starts_at_recovery_stop_after_first_advance_rejection"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_stop_publication_failure_disqualifies_timing_but_preserves_stop_and_recovery"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_admission_rejects_unknown_modes_and_prior_strict_step"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_cancelled_admission_stop_preserves_publication_failure"
+      ],
+      "current": "TimeoutError",
+      "baseline": "TimeoutError"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_failed_append_never_publishes_a_missing_confirmed_step"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_full_stops_before_next_advance_and_drains_accepted_receipts"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_pause_drains_and_locks_mode_until_same_run_stop"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_shutdown_waits_for_an_in_flight_receipt_before_closing"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_unavailable_at_admission_does_not_fall_back_to_strict"
+      ],
+      "current": "AssertionError: no logs of level WARNING or higher triggered on app.main",
+      "baseline": "AssertionError: no logs of level WARNING or higher triggered on app.main"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_gateway_execution_chain.ActualGatewayChainTests",
+        "test_wal_unknown_advance_is_reconciled_once_and_never_retried"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_system_telemetry.EvaluationSystemTelemetryTests",
+        "test_measured_zero_is_valid_and_distinct_from_missing"
+      ],
+      "current": "AssertionError: None != 0",
+      "baseline": "AssertionError: None != 0"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_system_telemetry.EvaluationSystemTelemetryTests",
+        "test_nonfinite_negative_and_malformed_load_do_not_leak_to_json"
+      ],
+      "current": "AssertionError: 'unsupported' != 'invalid'\n- unsupported\n+ invalid",
+      "baseline": "AssertionError: 'unsupported' != 'invalid'\n- unsupported\n+ invalid"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_system_telemetry.EvaluationSystemTelemetryTests",
+        "test_real_finite_load_is_normalized_without_overwriting_memory"
+      ],
+      "current": "AssertionError: None != 2.346",
+      "baseline": "AssertionError: None != 2.346"
+    },
+    {
+      "case": [
+        "modules.live_engine.tests.test_system_telemetry.EvaluationSystemTelemetryTests",
+        "test_transient_os_failure_is_unavailable_not_zero"
+      ],
+      "current": "AssertionError: 'unsupported' != 'unavailable'\n- unsupported\n+ unavailable",
+      "baseline": "AssertionError: 'unsupported' != 'unavailable'\n- unsupported\n+ unavailable"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_a_different_valid_archive_cannot_overwrite_a_published_manifest"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_corrupt_copied_object_and_manifest_are_rejected"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_declared_gap_remains_partial_and_never_returns_a_neighbouring_scan"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_frozen_sensor_binding_and_native_packet_roundtrip"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_last_packet_missing_or_corrupt_never_publishes_a_partial_import"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_manifest_changed_between_first_and_last_read_is_not_published"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_missing_run_or_sample_and_invalid_lookup"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_offline_publication_attaches_only_the_selected_frames_sensor_metadata"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_ownership_frame_sequence_and_coverage_must_match_the_run"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_repointed_index_is_not_trusted_even_when_both_objects_exist"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.resource_library.tests.test_sensor_objects.SensorObjectTests",
+        "test_valid_packets_must_use_the_actual_recorded_frame_clock"
+      ],
+      "current": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete",
+      "baseline": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_authoring_contract.AuthoringExecutionTests",
+        "test_direct_run_without_mode_cannot_execute_compatibility_projection"
+      ],
+      "current": "AssertionError: Lists differ: ['authoring_execution'] != ['authoring_execution', 'gateway_available', 'simulation_snapshot']\n\nSecond list contains 2 additional elements.\nFirst extra element 1:\n'gateway_available'\n\n- ['authoring_execution']\n[+1 more line; full report in element text]",
+      "baseline": "AssertionError: Lists differ: ['authoring_execution'] != ['authoring_execution', 'gateway_available', 'simulation_snapshot']\n\nSecond list contains 2 additional elements.\nFirst extra element 1:\n'gateway_available'\n\n- ['authoring_execution']\n[+1 more line; full report in element text]"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_authoring_contract.AuthoringExecutionTests",
+        "test_initialize_rechecks_an_existing_created_run_before_lease"
+      ],
+      "current": "AssertionError: Lists differ: ['authoring_execution'] != ['authoring_execution', 'gateway_available', 'simulation_snapshot']\n\nSecond list contains 2 additional elements.\nFirst extra element 1:\n'gateway_available'\n\n- ['authoring_execution']\n[+1 more line; full report in element text]",
+      "baseline": "AssertionError: Lists differ: ['authoring_execution'] != ['authoring_execution', 'gateway_available', 'simulation_snapshot']\n\nSecond list contains 2 additional elements.\nFirst extra element 1:\n'gateway_available'\n\n- ['authoring_execution']\n[+1 more line; full report in element text]"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_native_scene_models.ExecutionPreflightTests",
+        "test_algorithm_parameter_and_environment_updates_have_complete_old_versions"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_native_scene_models.ExecutionPreflightTests",
+        "test_algorithm_protocol_and_contract_updates_preserve_previous_configuration"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_native_scene_models.ExecutionPreflightTests",
+        "test_capabilities_true_stale_clock_and_contract_do_not_grant_execution"
+      ],
+      "current": "AssertionError: True is not false",
+      "baseline": "AssertionError: True is not false"
+    },
+    {
+      "case": [
+        "modules.scenarios.tests.test_native_scene_models.ExecutionPreflightTests",
+        "test_incomplete_old_algorithm_version_never_uses_current_configuration"
+      ],
+      "current": "AssertionError: HTTPException not raised",
+      "baseline": "AssertionError: HTTPException not raised"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_run_traffic.TrafficTests",
+        "test_publish_replay_and_evaluation"
+      ],
+      "current": "AssertionError: 'passed' == 'passed'",
+      "baseline": "AssertionError: 'passed' == 'passed'"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_contract.FaultBindingTests",
+        "test_fault_configuration_is_frozen_and_forwarded_only_when_enabled"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_delay_confirms_elapsed_time_without_modifying_bytes"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_distortion_keeps_sample_count"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_early_stop_preserves_partial_window"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_filter_that_removed_nothing_has_no_effect"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_freeze_is_bound_to_the_previous_verified_input"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_invalid_sensor_evidence_records_gap_instead_of_success"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_missing_changed_and_unbound_evidence_never_qualifies"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_sealed_wal_recovers_verified_receipts_only_after_snapshot_recheck"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_soiling_discloses_synthetic_intensity_scaling"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_stop_before_first_step_is_distinct_from_missing_archive"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_strict_drop_verifies_full_brake_and_no_delivery"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_unrenderable_ego_is_still_checked_for_sensor_decisions"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_sensor_fault_evidence.SensorFaultEvidenceTests",
+        "test_wal_replay_recovery_evaluation_and_exports"
+      ],
+      "current": "TypeError: 'JSONResponse' object is not subscriptable",
+      "baseline": "TypeError: 'JSONResponse' object is not subscriptable"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_traffic_main_contract.TrafficMainContracts",
+        "test_capture_publish_task_preflight_lease_and_native_replay"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/scenarios/capture-existing', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/scenarios/capture-existing', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_traffic_main_contract.TrafficMainContracts",
+        "test_four_vuts_and_following_pedestrian_share_an_indexed_native_frame"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/176c0944-0618-46a3-b23b-3395144c2374/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/f44ca8aa-cfd5-4c45-a896-7b89ae7a57cb/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_traffic_main_contract.TrafficMainContracts",
+        "test_four_vuts_without_a_trigger_cannot_report_complete_traffic_coverage"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/d47ba57e-ab23-4387-bb26-ff3e4f1f8c57/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/041e7fc2-7b9a-4ed6-9092-23f78de16de5/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_traffic_main_contract.TrafficMainContracts",
+        "test_invalid_plan_or_version_never_dispatches"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/scenarios/capture-existing', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/scenarios/capture-existing', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.simulation.tests.test_traffic_main_contract.TrafficMainContracts",
+        "test_signed_overlapping_actor_or_shifted_frame_is_rejected"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/1ded94b9-2e59-45e3-ad22-76c117f25bc4/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/299374d0-b211-4d7f-b75d-e848c72c37f8/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_authoring_execution.AuthoringFreezeTests",
+        "test_wrong_server_source_or_blueprint_is_rejected"
+      ],
+      "current": "AssertionError: \"engine_asset_binding_invalid\" does not match \"原生Actor蓝图绑定与同一Cook和qualification receipt不符\"",
+      "baseline": "AssertionError: \"engine_asset_binding_invalid\" does not match \"原生Actor蓝图绑定与同一Cook和qualification receipt不符\""
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_braking_plugin_contract.BrakingCRUDTests",
+        "test_create_then_update_freezes_complete_previous_standard_contract"
+      ],
+      "current": "AssertionError: 0 != 2",
+      "baseline": "AssertionError: 0 != 2"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_braking_plugin_contract.BrakingCRUDTests",
+        "test_invalid_create_or_partial_update_does_not_mutate_or_persist"
+      ],
+      "current": "NameError: name 'AlgorithmCatalogError' is not defined",
+      "baseline": "NameError: name 'AlgorithmCatalogError' is not defined"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_braking_plugin_contract.BrakingCRUDTests",
+        "test_wasm_version_file_only_in_detail_and_immutable_binding"
+      ],
+      "current": "NameError: name 'AlgorithmCatalogError' is not defined",
+      "baseline": "NameError: name 'AlgorithmCatalogError' is not defined"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_braking_plugin_contract.BrakingPreflightChainTests",
+        "test_arbitrary_list_types_or_corrupt_standard_contract_fail_without_500_or_writes"
+      ],
+      "current": "AssertionError: True is not false",
+      "baseline": "AssertionError: True is not false"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests",
+        "test_algorithm_parameter_and_environment_updates_have_complete_old_versions"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests",
+        "test_algorithm_protocol_and_contract_updates_preserve_previous_configuration"
+      ],
+      "current": "AssertionError: 1 != 2",
+      "baseline": "AssertionError: 1 != 2"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests",
+        "test_capabilities_true_stale_clock_and_contract_do_not_grant_execution"
+      ],
+      "current": "AssertionError: True is not false",
+      "baseline": "AssertionError: True is not false"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_execution_preflight.ExecutionPreflightTests",
+        "test_incomplete_old_algorithm_version_never_uses_current_configuration"
+      ],
+      "current": "AssertionError: HTTPException not raised",
+      "baseline": "AssertionError: HTTPException not raised"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_archived_mac_cannot_be_replaced_by_public_hash"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/003468dc-7ac3-4e34-bae8-16e2224bbd1f/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/90993653-dc59-48cf-ac38-b73362b9bcfa/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_binding_map_and_source_drift_reject_before_dispatch"
+      ],
+      "current": "AssertionError: 503 not found in (409,) : ('/cloud-control/runs/1a5fced3-3d75-436d-810f-9eab2c3f0d42/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (409,) : ('/cloud-control/runs/be379c7c-1ad5-4bc4-abc0-5d67264cdaa4/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_concurrent_unified_creation_and_dispatch_once"
+      ],
+      "current": "AssertionError: 503 not found in (403,) : ('/cloud-control/runs/e2f2a8a1-9ea1-43b4-952b-8a647eaf5988/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (403,) : ('/cloud-control/runs/237bda10-eaf4-410e-b588-62d154d7d01c/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_failed_stop_ack_is_never_resent"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/0bae11a7-f533-4dcd-a5f9-f3d2cdf3596f/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/83286b5b-a7c0-4ac8-a55b-de30e2682681/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_persistent_storage_error_does_not_dispatch"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/90f2d35e-c8a2-4de7-b529-09877039a285/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/217419ad-a14d-485b-b059-0dc84dd4de73/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_readback_cannot_regress_or_swap_the_run"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/d1edb26b-16e7-4dbb-b52d-64ef93fede95/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/1c2d1f99-bedd-41f7-a853-dcab8a11c42e/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_resigned_native_evidence_must_still_be_consistent"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/fe64c17b-c7ef-4e49-9c13-613bbaa8fcdb/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/808e453b-79ba-4ffd-bdd4-d52371cbd716/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_sealed_record_cannot_be_returned_to_created_or_promoted"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/44b0b130-57df-4e0d-9972-31c163bc85ee/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/ae8e5e25-28aa-4b67-942b-f91969f71c90/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_sealed_replay_recomputes_coverage_and_rejects_tampered_report"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/afabf579-d1ad-4df9-bc45-6d54ec5d3d3c/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/1bac0cc8-4dba-4b8d-9108-b674ba16fc66/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_transient_windows_lock_retries_only_the_same_rename"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/d733a65c-725b-47a3-ac98-7ee9a248fbd1/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/9568308d-1d90-493f-9528-169e9419a409/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_fleet_runs.FleetTests",
+        "test_unknown_after_lost_start_only_reads_original_run"
+      ],
+      "current": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/34cd81a5-d632-472f-bcbe-4e1f2aa92ef4/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')",
+      "baseline": "AssertionError: 503 not found in (200,) : ('/cloud-control/runs/d9139aaf-e43d-4125-8e37-44367cdb0036/start', 'session-store-unavailable: Redis 登录会话服务未配置，请检查 AW_HIL_AUTH_REDIS_URL')"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_simulation_snapshot.SimulationSnapshotTests",
+        "test_missing_or_changed_asset_does_not_rebind"
+      ],
+      "current": "AssertionError: True is not false",
+      "baseline": "AssertionError: True is not false"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_simulation_snapshot.SimulationSnapshotTests",
+        "test_task_recovery_requires_the_same_snapshot_and_rechecks_changed_files"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.tasks.tests.test_simulation_snapshot.SimulationSnapshotTests",
+        "test_task_versions_persist_into_confirmed_run_and_wal_replay"
+      ],
+      "current": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime",
+      "baseline": "fastapi.exceptions.HTTPException: 409: continuous algorithm runs require the bound carla-sensor-rest/v1 runtime"
+    },
+    {
+      "case": [
+        "modules.algorithm_center.tests.test_catalog.AlgorithmCatalogTests",
+        "test_health_check_labels_contract_valid_without_claiming_connection"
+      ],
+      "current": "PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\\\Users\\\\abc\\\\AppData\\\\Local\\\\Temp\\\\tmpf70yk2ew\\\\.catalog-owner.lock'",
+      "baseline": "PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\\\Users\\\\abc\\\\AppData\\\\Local\\\\Temp\\\\tmpmtm5ivsc\\\\.catalog-owner.lock'"
+    },
+    {
+      "case": [
+        "modules.algorithm_center.tests.test_catalog.AlgorithmCatalogTests",
+        "test_registration_version_history_and_immutable_resolution"
+      ],
+      "current": "PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\\\Users\\\\abc\\\\AppData\\\\Local\\\\Temp\\\\tmpjjdlsgzx\\\\center\\\\.catalog-owner.lock'",
+      "baseline": "PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\\\Users\\\\abc\\\\AppData\\\\Local\\\\Temp\\\\tmpah1f2wj_\\\\center\\\\.catalog-owner.lock'"
+    }
+  ]
+}
