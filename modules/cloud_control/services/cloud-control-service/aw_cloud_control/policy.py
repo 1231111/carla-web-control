@@ -6,6 +6,8 @@ import math
 
 from .protocol import VUTS
 
+from .reservation import SHARED_RESERVATION_POLICY, shared_reservation_commands
+
 
 def validate_state(batch, trusted, step, frame, sim_ms):
     """Compare each BSM only with independently accepted observations, never poisoned ones."""

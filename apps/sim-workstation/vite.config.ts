@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { managementProxy } from './dev-proxy'
+import { managementProxy, EXAM_LONG_READ_PATTERN, EXAM_PAGE_READ_PATTERN } from './dev-proxy'
 
 // Backend target for the management /api proxy. Local dev/preview default to
 // localhost:8000; in Docker Compose set VITE_BACKEND_URL=http://platform-api:8000
@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
   const target = backendUrl(env)
   const engineTarget = env.VITE_ENGINE_BACKEND_URL || 'http://127.0.0.1:8001'
   const proxy = {
+    [EXAM_PAGE_READ_PATTERN]: managementProxy(target, 30000),
+    [EXAM_LONG_READ_PATTERN]: managementProxy(target, 180000),
     '/engine-api': { target: engineTarget, changeOrigin: true,
       rewrite: (path: string) => path.replace(/^\/engine-api(?=\/|$)/, '/api') },
     '/engine-ws': { target: wsTarget(engineTarget), ws: true, changeOrigin: true,

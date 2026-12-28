@@ -1,6 +1,89 @@
 # 需求映射表 (docs/requirements-matrix.md)
 
+## §78.48 / V1.2.96 · 缺口一同版本制作通道（实施中）
+
+| 要求 | 当前状态 | 验收门禁 |
+| --- | --- | --- |
+| 原生官方地图/Actor进入独立编辑器 | 真实native目录及位姿标记已部署，普通operator实际选图/精确蓝图/出生点并编辑；无假GLB/道路 | [源码独立审查](verification/editor-formal-closure-20261228/source-independent-review.md)、真实UI截图 |
+| 原编辑器保存发布版本正式Run | 原SID b722…/v2 e613…保存发布预检冻结启动已走通；650a…与ee983…均0正式帧初速准备失败，未通过正向Run | NPC冻结2、native物理步后1.710071，原0.05严格拒绝；须修初始化后新任务同版本/seed正式评价归档回放 |
+| 未验证自制资产完整冻结负例 | native ego+现custom灯完整保存/显式发布scene18009594…/v2 9d0…；页面预检与冻结阻断、补充HTTP422；同scene task/Run0 | quality_review_missing明确下一步，资格原件不改；仅负例通过，不代表自制内容生效 |
+| 来源与标线门禁 | native内容寻址/真实目录/拒customID冒名已实现并审查；标线明确not_integrated | 旧封存不改，标线依赖不忽略；缺真实标线原件仍未验现场实物负例 |
+
+当前新入口已部署并完成三次真实准备失败取证；第三178474…已确认原生空挡仍为1.71007144645，0正式帧、failed/封存/回放阻断/清理一致。候选23文件348项/74子测试和独立源码/包检查通过，未解决实机初速；F+1正式自动挡交接实机未到达。尚无正向正式帧及同Run回放通过，gap1Accepted=false。新增冻结真实准备段需模型/合同决策，按AGENTS.md第38行批准后才实施；[待决策范围](verification/editor-formal-closure-20261228/initialization-contract-decision.md)。缺口二已通过；三/四待本项完成，不做内容包支线。[当前报告](verification/editor-formal-closure-20261228/report.md)、[证据目录](verification/editor-formal-closure-20261228/)。productionAccepted=false，未提交推送。
+
+## §78.47 / V1.2.95 · 缺口二普通用户与真实轨迹回放（当前通过）
+
+| 要求 | 当前结果 | 证据 |
+| --- | --- | --- |
+| 真正普通平台身份登录/自有版本/冻结/正式启动 | operator06cadef7…标准表单登录、文件导入、native发布自有精确版本，三新Run200；读取admin私有Run403且旧结果清除 | [完整报告](verification/business-closure-20261228/business-closure-report.md)、[身份审计](verification/business-closure-20261228/identity-setup-review.md) |
+| 已知真实事件丢失且无其他碰撞正证据 | c275e34e…108帧几何0/已交付0/missing1，整体inconclusive、scene blocked，不按0通过 | [三Run物理与评价审计](verification/business-closure-20261228/operator-three-run-independent-review.md) |
+| 窗口内真实迟到翻转 | 0077dc5e…原始F1603136657、交付658、截止659；原暂定no-collision-observed/final=false→failed，完整性不足保留 | 同上及[新机器索引](verification/business-closure-20261228/evidence-index.json) |
+| 页面评价与归档同Run一致、真实可播放回放 | 3页面评价与immutable revision/纯复算精确相同；3轮完整38页296帧播放/末帧自动暂停/逐帧/定位/切Run，17DOM/63PNG独立核验通过 | [视觉回放审计](verification/business-closure-20261228/visual-playback-independent-review.md)、[截图](verification/business-closure-20261228/browser/screenshot-index.json) |
+| 不退化/构建/交付/顺序 | simulation264+74subtests、archive135、platform270+34subtests、前端81、types/隔离构建/ZIP通过；gap2Accepted=true，继续gap1，productionAccepted=false | [实现与命令](verification/business-closure-20261228/implementation-report.md)、[回归](verification/business-closure-20261228/backend-final-regression.json)；未提交推送 |
+
+下方记录保留历史时点；旧admin截图仍明确非普通身份，既有gap1/3/4历史局部成功不据本轮追认整体闭环。
+
+## §78.46 / V1.2.93 · 运行生命周期优化第一切片
+
+| 要求 / 风险 | 本轮结果 | 未验与边界 |
+|---|---|---|
+| 同Run再次启动须写世界前幂等 | 一次性archive持久claim；同执行/不同执行重试均不再许可；真实39103779完成后同进程及重启后重试原件SHA、executionId和80帧不变 | 原任务/冻结/帧/seal不重写，失败重测须新冻结生成新Run |
+| 服务重启后可读真实执行与已提交进度 | 版本化execution状态、平台所有权校验后严格只读回退；旧未封存保守待核；真实三服务重启后completed/released及评价一致 | 不用缺记录或0帧推断从未写世界，不自动清未知残留 |
+| ACK未知不能重复native写 | claim/append/seal/finish未知只读对账；丢append ACK记录acknowledgedFrames/真实提交数；软件故障用例及真实临时mTLS通过 | 活跃native进程强杀后的自动恢复未实现/未正式验证 |
+| 世界占用与释放、急停可用 | OS跨进程准入竞争仅1许可；六项恢复原值读回/无参与者/精确seal才release；4类远端查询阻塞并发急停通过 | 既有单simulation写进程约束保持，不宣称多gateway legacy原子仲裁 |
+| 回归及当前源交付 | simulation264/74subtests、archive135、platform260/34subtests、transport/package14/777subtests、UI28；3新后端包仓库外检查过 | [报告](verification/run-lifecycle-20261227/report.md)、[证据](verification/run-lifecycle-20261227/evidence-index.json)；目标部署/长稳未代验，productionAccepted=false，未提交推送 |
+
+## §78.45 / V1.2.92 · 缺口二最后三项（当前验收）
+
+| 要求 | 当前证据 | 状态与限制 |
+|---|---|---|
+| 已知丢失、无几何和其他正证据须不足 | Run c3a752ff-468a-4271-b4fb-253b65326dd4：108f，geom0/accepted0/missing1，整体inconclusive | 正式分支通过；静态原生建筑事件，OBB范围为全部冻结参与者 |
+| 窗口内真实迟到翻转 | Run 029bc076-607c-48f3-a68b-8f2096b5bb82：F8497发生、F8498交付、F8499截止（完整帧见报告）；运行时checkpoint首次在实际交付帧转failed | 正式分支通过；翻转前是final=false暂定，无伪造passed |
+| 原件、几何、判定、封存回放同Run | 三个新108fRun独立审计，108/108 mandatory/SAT、源/帧/hash/封存/评价/输入隔离/F+1控制均匹配 | [新索引](verification/four-gaps-20261225/gap2-final/final-evidence-index.json)、[独立审计](verification/four-gaps-20261225/gap2-final/final-independent-review.md)；物理/控制及原生事件归一化一致 |
+| 真正普通平台用户登录→场景任务→启动或查看→评价证据→回放截图 | 本机Playwright真实读取七Run且页面评价精确一致，38截图 | 未通过：实际平台admin角色，runRole operator不能代替普通账户；已请求新增operator授权，管理员截图不计验收 |
+| 回归不退化、报告及生产门禁 | simulation170、archive90、platform192/34subtests、UI28通过，类型及构建通过 | [当前交付报告](verification/four-gaps-20261225/gap2-final-closure-report.md)；缺口二仍未齐，不进缺口一，productionAccepted=false，未提交推送 |
+
+## §78.43–78.44 / V1.2.91 · 缺口二当前验收（2026-12-27）
+
+以下为当前状态；下方V1.2.89及更早记录保留历史范围，旧单路drain前提不用于新双路任务。缺口二未验收，不进入缺口一；`productionAccepted=false`，未提交、未推送。
+
+| 要求 | 当前实现与正式证据 | 未闭环/边界 |
+|---|---|---|
+| 冻结期望来源、几何来源/膨胀/阈值、seed，事件源不进每帧分母 | 新策略冻结；7个正式Run seed29001，独立逐帧/摘要复核无错误；[Run索引](verification/four-gaps-20261225/gap2-formal/formal-injection-index.json) | 零碰撞仅限离散快照中的冻结参与者OBB，不外推地图全碰撞或帧间扫掠 |
+| 连续完整零碰撞与碰撞失败 | 新80帧零碰撞Run passed；新基线180帧、85接触帧failed；此前两轮80帧及400帧真实记录保留 | 正碰撞可同时完整性不足；不将运行completed当评价通过 |
+| 窗口内/超限迟到 | delay1/grace2正式Run接收并failed；delay4超限正式Run failed+不足 | 仅事件迟到导致终判翻转的独立正式场景仍待证；当前已有几何正证据 |
+| 已知丢失留痕，几何正仍failed，无独立正证据须inconclusive | 正式drop missing1、接受173，仍failed+不足；分离/重叠软件集成通过 | 当前Run仍有其他正证据；整段无独立正证据的正式负例未验收 |
+| 相同重复去重与冲突重复不足 | 两类真实注入正式Run均完成；相同接受数174同基线，冲突副本仅诊断且不足 | 真实碰撞失败保留，不用冲突副本伪造原生接触 |
+| 普通用户登录→任务→启动→评价→回放，页面与归档一致 | [手动步骤](verification/four-gaps-20261225/gap2-browser-acceptance.md)及[截图清单](verification/four-gaps-20261225/gap2-browser-screenshots.json)已就绪 | 工具URL校验强制停止；58截图槽全pending、实际0，页面/归档一致性未验证 |
+| 109+69回归不退化，报告真实范围 | simulation134、archive69、关联平台163、UI25 passed；类型与构建通过，[当前报告](verification/four-gaps-20261225/gap2-formal-injection-report.md)列出配置、原件、判定与路径 | 软件测试不替代正式负例和页面证据，各测试子组重叠不累计 |
+
 > 当前依据：根目录`PRODUCT_SPEC.md` V1.1.0及用户2026-12-03提供的招标DOCX。下方旧阶段记录保留原验证范围，不代表招标全项验收。状态：✅ 已实现并验证 / 🟡 部分实现 / ❌ 未实现（后续阶段）。
+
+## §78.37 / V1.2.84 · 六类 AI 考试（2026-12-25 进行中）
+
+| 用户附件需求 | 当前证据状态 | 对应验证与限制 |
+| --- | --- | --- |
+| sceneScript 正式帧、回执层级、无覆盖不可判零 | 软件修复及失败复现/回归通过 | [证据链报告](verification/ai-exam-20261225/stage1/platform-evidence-and-evaluation.md)，修复前3失败与最终73项/39子测试；未代替CARLA正式Run |
+| 六类合同、输入勾选、真值隔离、注册体检、执行槽与同帧组合 | 已实现软件入口与合同测试，正式六类闭环未齐 | 独立algorithm/simulation模块；严格Run/车辆/帧/时限，夹具或进程体检不代表原生六类通过 |
+| 同帧传感器/原生真值、官方场景、原生换道/灯恢复 | 生产代码及门禁已实现，原生实测进行中 | perception-01..09保留真实失败；09准备/采集已推进，算法TLS失败，0归档运行帧、清理已确认；NullRHI相机未验 |
+| 六类按真值评价与帧级追溯 | 纯计算和缺证据门禁通过 | [评价报告](verification/ai-exam-20261225/stage1/platform-evidence-and-evaluation.md)，ROI/最大基数一一匹配/定位误差恢复/控制追踪/缺覆盖；没有自选默认验收阈值 |
+| 规划单段、支持阶段与完整横穿感知 | 规划60帧/横穿160帧实际执行归档，前者inconclusive、后者质量failed | [规划](verification/ai-exam-20261225/stage1/actual-planning-01-evaluation.json)只评分tested规划，支持感知不算受测完成；[横穿](verification/ai-exam-20261225/stage1/actual-perception-crossing-160-evaluation.json)原生人物位移6.047744m跨冻结航向线、recall0.16875，未冒称原生车道中心验证 |
+| 显式拒绝后同世界恢复下一Run | 实际拒绝incident/safe-stop、清理、新Run40帧独立核验 | [恢复对照](verification/ai-exam-20261225/stage1/actual-recovery-pair.json)，仅explicit rejected范围，不代表timeout/crash/offline/HIL全部恢复 |
+| 超时/崩溃/非法输出/版本不兼容/对象下线及HIL心跳 | 真实本机子进程与服务、注入CAN协议软件验证通过 | [失败路径报告](verification/ai-exam-20261225/stage1/failure-paths.md)，20项/21子测试；真实child终止/槽释放/精确safe-stop回执/新lease恢复已验，无CARLA写和物理台架证明 |
+| 原生超时/崩溃失败Run | 均3已归档帧后failed，失败帧incident/原生制动清理恢复核验 | [实际失败对照](verification/ai-exam-20261225/stage1/actual-failure-pair.json)；crash收到精确safe-stop，timeout HTTP先到期未收到算法拒绝回执，资源释放时刻无独立OS快照，不夸大证明 |
+| 红灯信号执行/停止线观测/借用灯恢复 | 实际120帧同Run验证；行驶中红灯急停未通过 | [红灯核验](verification/ai-exam-20261225/stage1/actual-red-light-01-evaluation.json)，native灯11原生停线、120写红读红与green恢复/不销毁；自车一直静止距线9.721m，不冒称制动停车工况 |
+| 低速行驶触发红灯→规划制动停车 | moving-red03真实240帧语义核验成立，整体安全评价inconclusive | [movingred03](verification/ai-exam-20261225/stage1/actual-moving-red-03-evaluation.json)，速度0.828触发/下一帧真实red/规划stop/原生brake回读/在线前9.213m停车，原灯恢复；最高0.872m/s，不泛称高速急停 |
+| 冻结剧本required判卷 | 最新moving-red03因stop距离9.213>8 failed；04停出线段无回执inconclusive | [全13档案规则重评](verification/ai-exam-20261225/stage1/actual-final-rule-reassessment.json)，算法/场景/总结果分开，旧时点保留；不改既定阈值补通过 |
+| 原生超时错误回执与错帧输出拒绝 | timeout03/invalid-output01均3帧后failed并精确safe-stop/清理 | [超时](verification/ai-exam-20261225/stage1/actual-fault-timeout-03-evidence.json)、[错帧](verification/ai-exam-20261225/stage1/actual-fault-invalid-output-01-evidence.json)；未收到独立OS子进程退出快照，资源证明范围不扩大 |
+| 感知单段正式Run | perception-12完成40连续帧且清理确认；参考算法质量失败 | [独立真实评价](verification/ai-exam-20261225/stage1/actual-perception12-evaluation.json)：40真实blob/904496字节摘要与原sealed记录通过，TP6/FP83/FN34、recall0.15，evaluation=failed；不代表完整横穿或六类全部通过 |
+| 全栈/端到端正式编排Run | 各60连续原生帧与清理确认，总评价均inconclusive | [全栈](verification/ai-exam-20261225/stage1/actual-full-stack-01-evaluation.json)、[端到端](verification/ai-exam-20261225/stage1/actual-end-to-end-01-evaluation.json)；冻结/帧/真实blob核验通过，全栈感知无目标分母、规划和端到端缺碰撞原生排空水位，不宣称质量全通过 |
+| 正式云控四车约束、ACK、同Run归档 | 合同/状态机/独立审计及软件回归通过，真实四车未完整验收 | [云控报告](verification/ai-exam-20261225/stage1/cloud-formal-contract.md)；两阶段ACK不替代原生冲突区/顺序覆盖 |
+| 云控四车实际Run与定位单类Run | 各40连续原生帧及清理确认，四车总评价inconclusive，静止定位按冻结指标passed | [四车](verification/ai-exam-20261225/stage1/actual-cloud-four-01-evaluation.json)真实ACK率1.0但冲突/顺序缺覆盖；[定位](verification/ai-exam-20261225/stage1/actual-localization-01-evaluation.json)没有丢失恢复工况，不泛化道路定位能力；productionAccepted=false |
+| 运行中控制对象影子稳定后帧边界切换 | 不可变账本与归档/评价软件验证通过；原生最新结果见下一行 | [账本报告](verification/ai-exam-20261225/stage1/archive-review-and-switch-ledger.md)，连续影子、prepared原件、实际effect与分版本评价，55项/16子测试；不改初始冻结快照 |
+| 同Run真实控制器影子替换 | 100连续原生帧/清理确认，16旧版+84新版精确effect与F+1回读独立核验 | [真实替换评价](verification/ai-exam-20261225/stage1/actual-shadow-control-01-evaluation.json)，稳定1→2→prepared3、原冻结不变、事件/帧/sealed一致，按冻结控制指标passed；非全部驾驶工况/生产验收 |
+| 独立HIL网关、硬件注册体检监测安全停车 | 软件合同/模拟路径；真实台架blocked | 新modules/hil_gateway，缺真实域控/台架不宣称HIL通过 |
+| 显式CAN位映射与真实接口适配实现 | 可配置CAN/CAN-FD传输及注入总线测试通过，物理接口未验 | [CAN合同](../modules/hil_gateway/services/hil-gateway/contracts/can.md)，可选python-can非固定stub、无DBC猜值、完整帧/身份/急停映射；15项/17子测试，virtual不可bind、hardwareAccepted=false |
+| 普通用户全过程、干净目录独立部署性能、六类/全栈/端到端/云控正式Run | 未全部闭环 | 以最终总集成报告及原始Run身份为准；软件组间测试交叉不累加，productionAccepted=false |
 > “证据”指本次交付中可复现的检查点；Demo 数据一律标注 DEMO，不得作为真实测试结果。
 
 ## 规格 §3 — 产品界面
@@ -504,8 +587,31 @@
 
 | §78.36 / V1.2.83 | 平台与仿真持久数据也归模块内服务，消除根services路径依赖 | 实际数据迁移及定向验证完成；生产门禁保持 | [报告](technical-design/module-ownership/module-state-migration.md)。平台1929+仿真1文件逐一同大小/摘要；默认路径和Windows入口更新；平台20/10子断言及71别名、Windows/仿真62、发行与边界15/674子断言通过，组间不累加；根services移除，生成缓存可恢复归档。不切现场、不连接CARLA，productionAccepted=false。 |
 
+
+| §78.37 最终整合 | 六类考试/冻结/同帧/判卷/留档及故障路径 | 工作区实现与分项真实证据交付，生产未验收 | [总报告](verification/ai-exam-20261225/implementation-report.md)，各类型Run/指标/测试/未闭环逐项说明；productionAccepted=false |
+| 原生换道与移动红灯最终工况 | NPC换道三确认帧/后229帧保持；红灯320帧，停车1.855≤8m、违规0 | 原生动作/红灯scene规则实测通过，被测主车超车未通过、碰撞整体不足 | [换道](verification/ai-exam-20261225/overtaking-06-native-review.json)、[红灯](verification/ai-exam-20261225/stage1/actual-moving-red-06-evaluation.json) |
+| 同场景换版本复测与版本对比 | 两次40帧同scene及条件，新算法声明版本、8可用指标差值/不可用值null | 真实工作流已证；相同参考源码，不声称性能提升 | [独立对比复核](verification/ai-exam-20261225/stage1/actual-version-comparison-review.json) |
+| 云控真实四车/原生位置判冲突 | 140帧双ACK及560车帧真值；四区各一车进入 | 采样pair occupancy0，优先顺序unavailable，整体inconclusive | [真实四车复核](verification/ai-exam-20261225/stage1/actual-cloud-four-02-truth-review.json)，非共享路口/碰撞证明 |
+| HIL原始信号与监控证据 | 六字段帧头、映射、原input/output/status/monitor、急停沿网关到档案保留 | 软件真实mTLS链43项/19子测试，物理台架blocked | [留档报告](verification/ai-exam-20261225/stage1/hil-evidence-and-evaluation-revisions.md) |
+| 最终干净部署与普通用户 | 六服务新环境安装/新目录check/import/pipcheck及mTLS，GUI控制20帧；前端29项/类型构建 | Windows与协议范围通过，目标集群/相机/硬件/性能门禁保留 | [最终包](verification/ai-exam-20261225/deployment/final-packages.json)、[普通用户证据](verification/ai-exam-20261225/ui/browser-report.json) |
+
+| 四种适配器真实软件验证 | 本机进程、真实TCP mTLS gRPC、真实Docker不可变协议镜像及HIL网关mTLS链 | 软件协议与资源生命周期通过，物理域控/跨主机/生产模型未验 | [容器4项/0跳过](verification/ai-exam-20261225/stage1/container-local/report.md)、[gRPC](verification/ai-exam-20261225/stage1/grpc-adapter-final.txt)、[HIL原件链](verification/ai-exam-20261225/stage1/hil-evidence-and-evaluation-revisions.md) |
+
 | §78.38 / V1.2.85 | 场景编辑操作收敛；道路生成工具本机真实接线 | 文件/工具菜单与三栏视口；六模板真实生成/校验/导出，内置地图和仿真门禁保持 | [实测道路证据](verification/ai-exam-20261225/editor-usability/roadgen-evidence.json)，页面/测试与部署结果见[本轮报告](verification/ai-exam-20261225/editor-usability/report.md) |
 | B1139 / §78.39 / V1.2.86 | 已保存道路拖入画布并参数配置 | 道路库拖入/平台复读/单次撤销重做和真实尺寸重生成通过；整图坐标保持 | [道路拖拽](verification/ai-exam-20261225/editor-usability/road-drag-evidence.json)；单个OpenDRIVE引用，非鼠标平移/多路拼接，不标整条环境等要求全部通过 |
 | §78.40 / V1.2.87 | 车辆、行人、骑行者、交通灯、障碍物、路面标线统一拖入/移动/航向 | 六类软件交互通过，真实灯GLB拖入/移动/旋转/撤销重做通过，现场已发布 | [Actor实测](verification/ai-exam-20261225/editor-usability/actor-drag-evidence.json)、[报告与测试](verification/ai-exam-20261225/editor-usability/report.md)；本机缺行人/标线登记原件，落点为z=0制作平面，非CARLA能力证明 |
 | §78.40 road-marking | 斑马线独立静态类型、无碰撞、完整文档保真 | 模型/登记/保存契约通过；XOSC/原生语义未接入保持拒绝 | 仅标线允许none碰撞；真实GLB/来源/坐标/版本仍必需，productionAccepted=false，见[限制](verification/ai-exam-20261225/editor-usability/report.md) |
 | §78.41 / V1.2.88 | 紧凑资源拖拽与多Actor组移动 | 实测Ctrl选中两Actor后拖动任一个，两对象共享ENU增量；单次撤销及清理通过 | [真实组拖证据](verification/ai-exam-20261225/editor-usability/group-drag-evidence.json)；完整原件摘要仍在提示/诊断中，旋转不绕群组pivot |
+
+
+## V1.2.89 四项正式闭环（当前状态，未签收）
+
+| 规格 / 项目 | 要求 | 实现与状态 | 证据及未闭环 |
+|---|---|---|---|
+| §78.42 / V1.2.89 缺口一 | 编辑保存精确资产/位置/路线/触发/行为/判定、发布不可变版本、任务冻结及资格拒绝 | 预检/冻结重验/标线专用阻断与定向测试已实现；真实API在缺主车前置门禁422，无新场景/版本/任务 | [软件门禁](verification/ai-exam-20261225/closure-v2/gap1-editor-run.md)、[公开API失败](verification/four-gates-20261225/gap1-public-api.md)。无自制engineVerified车辆，正向正式Run及完整场景未验证资产冻结负例未闭环，不用官方相似模型替代 |
+| §78.42 / V1.2.89 缺口二 | 每帧安全事件/来源/序号/数量/缺失/完整性，迟到重复丢失留痕，无收齐证据禁止零碰撞通过 | 软件receipt/incident/归档/判卷门禁已实现；原生完整性来源未接入 | [安全观测](verification/four-gaps-20261225/safety-observation.md)。CARLA event-only无可验证watermark，complete=false；fixture或等待不代替，真实三工况及连续无碰撞正例待证据 |
+| §78.42 / V1.2.89 缺口三 | 被测主车自主超车，原生变道/横移/净距/回道判定、放弃/中止及两轮一致 | 原生阶段与几何/终态评价已收敛；缺自主超车对象与真实全过程正例 | [超车复审](verification/four-gaps-20261225/safety-observation.md)、[当前验收表](verification/four-gates-20261225/report.md)。NPC换道不代替主车，剧本不操纵主车，真实失败路径待本轮实测补录 |
+| §78.42 / V1.2.89 缺口四 | 四车共享冲突区，云控顺序/让行/速度、ACK及原生回读，异常停车及同Run回放 | 软件预约/独立路线/执行物冻结/协议故障/原生时序评价已实现；正在本轮正式实测 | [四车实现与边界](verification/production-closure-20261225/cloud-shared-implementation.md)。中心点占用不等于车体扫掠或完整无碰撞；最终Run/评价/档案/普通用户截图由[主报告](verification/four-gates-20261225/report.md)补录 |
+| §78.42 / V1.2.89 交付门禁 | 逐项正式Run ID、精确版本、帧级原件、评价、归档回放及普通用户截图，生产未签收前保持false | 本轮工作进行中，不宣称完成，不填未经核对的最终Run数 | [主报告及证据分级](verification/four-gates-20261225/report.md)。正式/隔离/fixture/影子分别记录，HIL blocked；不提交不推送，不修算法成绩，不扩建模内容包/140动力学/硬件性能；productionAccepted=false |
+
+2026-12-26取证补录（前述中途状态保留）：本轮正式12次尝试见[索引](verification/four-gates-20261225/formal-run-index.json)。缺口一仍blocked且最早保存前置422，未假称完整冻结负例通过；缺口二原生307碰撞失败及零事件inconclusive已证，drain与正式迟到/丢失仍未接入/未验证；缺口三正式5秒放弃失败已证，两轮自主全过程/变道中止未完成；缺口四两次1600帧共享顺序/所选指标通过及三v2故障原生停车、回放已证，浏览器配置冻结启动评价分页已走通，完整无碰撞仍不外推。相关类型/构建/测试与包边界通过，已修长归档/代理/分车指标。[最终报告](verification/four-gates-20261225/report.md)明确全部余项，完整验收未通过、productionAccepted=false、未提交未推送。

@@ -107,6 +107,10 @@ class OneClickTests(unittest.TestCase):
         self.mock(app.platform, "prepare_management")
         self.mock(app.auth_redis, "ensure")
         self.mock(app.auth_redis, "ready", return_value=True)
+        self.exam_start = self.mock(app.exam_services, "start", return_value={"ready": True})
+        self.mock(app.exam_services, "consumer_environment", return_value={"AW_HIL_LOCAL_EXAM_REVISION": "test-revision"})
+        self.mock(app.exam_services, "check", return_value={"services": {role:{"role":role,"port":port,"ready":True}
+            for role,port in (("algorithm",18101),("cloud",18102),("archive",18106),("hil",18107))}})
         self.mock(app.platform, "prepare_frontend")
         self.editor_prepare = self.mock(app.scene_editor, "prepare")
         self.mock(app.scene_editor, "ready", side_effect=lambda **kw: self.running.get(8010) == {8010})
@@ -120,6 +124,7 @@ class OneClickTests(unittest.TestCase):
         return self.stack.enter_context(patch.object(obj, name, **kwargs))
 
     def start(self, mode="carla", **options):
+        options.setdefault("exam_mode", False)
         app.start(mode, self.python, self.home, self.directory, True, **options)
 
     def test_cold_start_then_double_click_adds_no_process(self):
@@ -161,6 +166,59 @@ class OneClickTests(unittest.TestCase):
         self.browser.assert_not_called()
         self.editor_prepare.assert_not_called()
         app.auth_redis.ensure.assert_not_called()
+        self.exam_start.assert_not_called()
+
+    def test_exam_start_leaves_native_world_idle_and_opens_exam_only_after_services(self):
+        observed=[]
+        self.exam_start.side_effect=lambda *args:observed.append("independent-services-ready")
+        descriptor={"startupMode":"exam","worldId":"42","ready":True,"worldIdle":True}
+        self.mock(app,"exam_gateway_ready",side_effect=lambda *args:descriptor if self.running.get(8001) else None)
+        self.mock(app,"exam_management_ready",side_effect=lambda *args:self.running.get(8000)=={8000})
+        restore=self.mock(app,"ready_vehicle")
+        self.start(exam_mode=True)
+        envs=dict(self.launched)
+        self.assertEqual(observed,["independent-services-ready"])
+        self.assertEqual(envs["gateway"]["AISTAR_AUTO_CONNECT_CARLA"],"0")
+        self.assertEqual(envs["gateway"]["AISTAR_AUTO_START_CARLA"],"0")
+        self.assertEqual(envs["gateway"]["AISTAR_RESUME_SESSION_FILE"],"")
+        self.assertEqual(envs["gateway"]["AW_HIL_LOCAL_EXAM_REVISION"],envs["management"]["AW_HIL_LOCAL_EXAM_REVISION"])
+        restore.assert_not_called()
+        self.assertEqual(self.browser.call_args.args,("http://127.0.0.1:5173/ai-exam",))
+
+    def test_exam_dependency_failure_cannot_start_a_partial_stack_or_open_browser(self):
+        self.exam_start.side_effect=RuntimeError("archive mTLS readiness failed")
+        with self.assertRaisesRegex(RuntimeError,"archive mTLS"):
+            self.start(exam_mode=True)
+        self.assertEqual(self.launched,[])
+        self.browser.assert_not_called()
+
+    def test_exam_foreign_gateway_or_old_configuration_is_retained_without_false_ready(self):
+        self.running[8001]={1234}
+        self.mock(app,"exam_gateway_ready",return_value=None)
+        self.mock(app,"exam_management_ready",side_effect=lambda *args:self.running.get(8000)=={8000})
+        with self.assertRaisesRegex(RuntimeError,"8001"):
+            self.start(exam_mode=True)
+        self.assertEqual(self.running[8001],{1234})
+        self.browser.assert_not_called()
+
+    def test_exam_check_adds_four_role_ports_without_provisioning_services(self):
+        (self.directory / "execution-key.txt").write_text(self.key, encoding="ascii")
+        self.mock(app.gateway,"engine_world_id",return_value="42")
+        self.mock(app,"exam_gateway_ready",return_value={"startupMode":"exam","worldId":"42","ready":True,"worldIdle":True})
+        self.mock(app,"exam_management_ready",return_value=True)
+        self.mock(app.exam_services,"check",return_value={"ready":True,"services":{
+            "algorithm":{"role":"algorithm","port":18101,"ready":True},
+            "cloud":{"role":"cloud","port":18102,"ready":True},
+            "archive":{"role":"archive","port":18106,"ready":False,"reason":"source drift"},
+            "hil":{"role":"hil","port":18107,"ready":True}}})
+        self.mock(app.platform,"frontend_ready",return_value=True)
+        self.mock(app.scene_editor,"ready",return_value=True)
+        self.mock(app.auth_redis,"ready",return_value=True)
+        self.mock(app,"workstation_route_problem",return_value=None)
+        self.assertEqual(app.check("carla",self.directory,"1.0",exam_mode=True),1)
+        self.exam_start.assert_not_called()
+        self.assertFalse(self.running)
+        self.browser.assert_not_called()
 
     def test_editor_rebuild_is_explicit_even_when_process_is_already_healthy(self):
         self.start()
@@ -411,7 +469,7 @@ class OneClickTests(unittest.TestCase):
         client = app.client_python(self.directory, "0.9")
         self.mock(app, "prepare_carla", return_value=client)
         restore = self.mock(app, "restore_ego")
-        app.start("carla", self.python, self.home, self.directory, False, "0.9", restore="model3")
+        app.start("carla", self.python, self.home, self.directory, False, "0.9", restore="model3", exam_mode=False)
         app.prepare_carla.assert_called_once_with(self.python, self.home, True, self.directory, "0.9")
         gateway = dict(self.launched)["gateway"]
         self.assertEqual(Path(gateway["PYTHONPATH"].split(os.pathsep)[0]), app.client_site(client))

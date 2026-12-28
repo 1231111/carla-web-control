@@ -1,0 +1,37 @@
+{
+  "scenarioId": "a2bc488c-2a33-474f-9429-93e1dc8491fc",
+  "scenarioVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+  "algorithmIds": [
+    "32d2d319-813c-4f08-a5ea-de7ec3b8423b"
+  ],
+  "mode": "single",
+  "frameCount": 180,
+  "sensorConfig": {},
+  "targetSpeedMps": 3.0,
+  "evaluation": {
+    "contractVersion": "aw-hil.exam-criteria/1",
+    "thresholds": {
+      "control": {
+        "response_rate": {
+          "operator": ">=",
+          "value": 1.0,
+          "unit": "ratio"
+        }
+      }
+    }
+  },
+  "route": [
+    {
+      "x": 20.45281219482422,
+      "y": -13.196090698242188,
+      "z": 0.699999988079071
+    },
+    {
+      "x": -24.547138214111328,
+      "y": -13.115774154663086,
+      "z": 0.0
+    }
+  ],
+  "seed": 29001,
+  "eventGraceFrames": 2
+}

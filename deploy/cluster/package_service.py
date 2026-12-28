@@ -26,12 +26,13 @@ PROJECTS = {
     "replay": ("C1", "modules/data_storage/services/replay-service"),
     "replicate": ("C1", "modules/data_storage/services/replication-service"),
     "archive": ("L1", "modules/data_storage/services/archive-service"),
+    "hil-gateway": ("I1", "modules/hil_gateway/services/hil-gateway"),
 }
 SERVICES = (*PROJECTS, "workstation")
 _SHARED = {"camera_profiles", "camera_geometry", "camera_ipc", "camera_wire",
            "__init__", "transport", "raw_contracts", "raw", "data_http", "packet_files",
            "archive_reader", "braking_contract", "braking_policy",
-           "frame_channel_pb2", "frame_channel_pb2_grpc", "grpc_frame"}
+           "frame_channel_pb2", "frame_channel_pb2_grpc", "grpc_frame", "exam_contracts", "input_catalog", "exam_transitions", "hil_evidence", "safety_observation"}
 _PUBLIC = """
     backgrounds/factory-assembly.jpg.b64 backgrounds/factory-panorama.jpg.b64 backgrounds/SOURCE.md
     contracts/aw-hil-braking-1.0.schema.json contracts/brake-trial.worker.mjs contracts/brake-wasm.mjs
@@ -127,7 +128,8 @@ def release_inputs(service, *, dist=None, root=ROOT):
                 or any(not part or part.startswith((".", "test_")) or part in
                        ("tests", "data", "__pycache__", "cluster_runtime") for part in segments)
                 or path not in {"requirements.txt", "README.md", "DEPLOY.md", "module.json", "config/service.env.example"}
-                and not path.endswith((".py", ".onnx", ".mjs"))):
+                and not path.endswith((".py", ".onnx", ".mjs"))
+                and not re.fullmatch(r"contracts/[a-zA-Z0-9_-]+\.md", path)):
             raise ValueError(f"Invalid service input: {path}")
         inputs[path] = _regular(project, path)
     for module in shared:

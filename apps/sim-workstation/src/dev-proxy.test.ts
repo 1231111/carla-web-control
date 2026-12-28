@@ -32,7 +32,7 @@ describe('management transport error proxy', () => {
     expect(websocket.end).not.toHaveBeenCalled()
   })
 
-  it('only subscribes to proxy errors; it does not replace actual upstream HTTP500 responses', () => {
+  it('handles transport errors without replacing actual upstream HTTP500 responses', () => {
     const listeners = new Map<string, (...args: any[]) => void>()
     const proxy = { on: vi.fn((event, listener) => listeners.set(event, listener)) }
     const options = managementProxy('http://127.0.0.1:8000')
@@ -42,5 +42,10 @@ describe('management transport error proxy', () => {
     const outgoing = response()
     listeners.get('error')!(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }), {}, outgoing)
     expect(outgoing.writeHead.mock.calls[0][0]).toBe(503)
+  })
+
+  it('uses a finite per-route timeout while ordinary management stays at12seconds', () => {
+    expect(managementProxy('http://127.0.0.1:8000').proxyTimeout).toBe(12000)
+    expect(managementProxy('http://127.0.0.1:8000',180000).proxyTimeout).toBe(180000)
   })
 })

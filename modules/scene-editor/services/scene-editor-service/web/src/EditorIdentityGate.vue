@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { bindEditorIdentity, clearEditorIdentity, editorIdentityRequest, exchangeEditorSso, getEditorToken,
   readAndClearEditorSsoCode, SCENE_SESSION_EXPIRED_EVENT, type EditorIdentity } from './editorIdentity'
 import SourceModelLibrary from './SourceModelLibrary.vue'
@@ -7,6 +8,8 @@ import SourceModelLibrary from './SourceModelLibrary.vue'
 const identity = ref<EditorIdentity | null>(null), loading = ref(true), busy = ref(false), sourceModels = ref(new URLSearchParams(window.location.search).get('models') === '1')
 const userId = ref(''), credential = ref(''), error = ref(''), entered = ref(false), mountedUser = ref('')
 const controller = new AbortController()
+const router = useRouter()
+let bootstrapRevision = 0
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 function accept(value: EditorIdentity) {
   if (value.authenticated) {
@@ -49,6 +52,7 @@ async function logout() {
   finally { busy.value = false }
 }
 async function start() {
+  const revision = ++bootstrapRevision
   const code = readAndClearEditorSsoCode()
   if (code === null) {
     if (getEditorToken()) return refresh()
@@ -56,21 +60,52 @@ async function start() {
     loading.value = false
     return
   }
+  const returnHash = window.location.hash
   loading.value = true; error.value = ''
-  try { accept(await exchangeEditorSso(code, controller.signal)) }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : '主平台单点登录失败'; identity.value = null }
+  let result: EditorIdentity | undefined, failure: Error | undefined
+  try { result = await exchangeEditorSso(code, controller.signal) }
+  catch (cause) { failure = cause instanceof Error ? cause : new Error('主平台单点登录失败') }
+  try {
+    // The first history cleanup precedes the exchange. Initial lazy routing can
+    // still restore its captured fragment, so settle and clean Router state too.
+    if (!controller.signal.aborted) {
+      await router.isReady()
+      if (!controller.signal.aborted) {
+        const route = router.currentRoute.value
+        const codes = new URLSearchParams(route.hash.slice(1)).getAll('sso_code')
+        if (codes.length) {
+          if (codes.length === 1 && codes[0] !== code) throw new Error('场景入口已变化，请从主平台重新打开。')
+          const rejected = await router.replace({ path: route.path, query: route.query, hash: returnHash })
+          if (rejected || new URLSearchParams(router.currentRoute.value.hash.slice(1)).has('sso_code')) throw new Error('场景入口导航未完成。')
+        }
+      }
+    }
+  } catch {
+    // A rejected navigation must not expose the consumed fragment or be treated
+    // as a successful cleanup; do not bypass the guard or repeat the exchange.
+    if (!controller.signal.aborted) readAndClearEditorSsoCode()
+    failure ??= new Error('场景入口导航未完成，请从主平台重新打开。')
+  }
+  if (controller.signal.aborted || revision !== bootstrapRevision) return
+  try {
+    if (failure) throw failure
+    accept(result!)
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : '主平台单点登录失败'; identity.value = null }
   finally { loading.value = false }
 }
 function expired() {
+  bootstrapRevision++
   clearEditorIdentity()
   identity.value = { authenticated: false }
   entered.value = false
   mountedUser.value = ''
+  loading.value = false
   error.value = '登录会话已失效，请重新登录。'
 }
 onMounted(start)
 onMounted(() => window.addEventListener(SCENE_SESSION_EXPIRED_EVENT, expired))
 onBeforeUnmount(() => {
+  bootstrapRevision++
   controller.abort(); clearTimeout(expiryTimer); credential.value = ''
   window.removeEventListener(SCENE_SESSION_EXPIRED_EVENT, expired)
 })

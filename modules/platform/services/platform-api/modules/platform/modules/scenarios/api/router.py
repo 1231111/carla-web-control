@@ -5,6 +5,19 @@ from fastapi import APIRouter
 def build_router(_runtime):
     router = APIRouter()
 
+    async def validate_assets_for_write(snapshot, existing=None):
+        from ..contracts.official_scene_contract import is_native_editor_document
+        from .official import current_native_source
+        doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
+        before=_runtime.copy.deepcopy(existing) if existing is not None else None
+        source=await current_native_source(_runtime.gateway_client) if is_native_editor_document(doc) else None
+        # Preserve the existing single-writer no-await admission/mutation
+        # section. Moving registry/file admission to another thread would let
+        # an asset retire between its check and this scenario's publication.
+        _runtime._validate_scene_assets(snapshot, native_source=source)
+        if existing is not None and (_runtime.scenarios.get(existing.get('id')) is not existing or existing!=before):
+            raise _runtime.HTTPException(412,'场景在原生目录核验期间已变化，未写入，请重新加载并核对原文')
+
     @router.get('/api/v1/scenarios')
     async def list_scenarios(projectId: str | None=_runtime.Query(None), status: str | None=_runtime.Query(None), summary: bool=_runtime.Query(False), offset: int=_runtime.Query(0, ge=0, le=1000000), limit: int=_runtime.Query(100, ge=1, le=200)):
         out = [{**scenario, 'snapshotSchemaVersion': (scenario.get('snapshot') or {}).get('schemaVersion')} for scenario in _runtime.scenarios.values()]
@@ -54,7 +67,7 @@ def build_router(_runtime):
         sc = {'id': sc_id, 'name': body.name or 'Untitled Scenario', 'category': body.category or 'urban', 'tags': body.tags or [], 'version': 1, 'engine': body.engine or 'CARLA', 'map': body.map or {'mapId': map_id}, 'environment': _runtime.copy.deepcopy(env) if _runtime.is_native(snap) else body.environment or {'weather': 'clear', 'roadFriction': 0.8}, 'snapshot': snap, 'currentVersionId': None, 'createdAt': now, 'updatedAt': now, 'projectId': body.projectId or None, 'code': code, 'status': body.status or 'active', 'resourceIds': body.resourceIds or []}
         if _runtime.is_authored(snap):
             _runtime.require_explicit_author(request)
-            _runtime._validate_scene_assets(snap)
+            await validate_assets_for_write(snap)
             sc.update(_runtime.copy.deepcopy(_runtime.authoring_fields(snap)))
         snap['metadata']['name'] = sc['name']
         _runtime.scenarios[sc['id']] = sc
@@ -167,7 +180,7 @@ def build_router(_runtime):
             return _runtime.err(400, str(exc))
         if _runtime.is_authored(snap):
             _runtime.require_explicit_author(request)
-            _runtime._validate_scene_assets(snap)
+            await validate_assets_for_write(snap)
             sc.update(_runtime.copy.deepcopy(_runtime.authoring_fields(snap)))
         snap['sceneId'] = sc['id']
         snap['metadata']['name'] = sc['name']
@@ -279,7 +292,7 @@ def build_router(_runtime):
             if issues:
                 return _runtime.err(400, 'invalid snapshot: ' + '; '.join((f'{i.field}: {i.message}' for i in issues)))
             snap = _runtime.SceneSnapshot.model_validate(body.snapshot).model_dump(mode='json')
-            _runtime._validate_scene_assets(snap)
+            await validate_assets_for_write(snap, sc)
             snap['sceneId'] = scenario_id
             sc['snapshot'] = snap
         for key in ('name', 'category', 'tags', 'engine', 'map', 'environment'):
@@ -369,7 +382,7 @@ def build_router(_runtime):
             issues = _runtime.validate_scene_snapshot(sc['snapshot'])
             if issues:
                 return _runtime.err(400, 'cannot publish invalid snapshot: ' + '; '.join((f'{i.field}: {i.message}' for i in issues)))
-            _runtime._validate_scene_assets(sc['snapshot'])
+            await validate_assets_for_write(sc['snapshot'], sc)
         sc['version'] = int(sc.get('version') or 1) + 1
         sc['updatedAt'] = _runtime._now()
         rec = _runtime._new_version_record(sc)

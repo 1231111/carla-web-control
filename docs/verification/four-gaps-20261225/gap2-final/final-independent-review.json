@@ -1,0 +1,1039 @@
+{
+  "contractVersion": "aw-hil.gap2-final-independent-review/1",
+  "scope": "new-three-formal108-native-runs-checkpoints-archive-evaluation-replay",
+  "runs": [
+    {
+      "label": "baseline-108",
+      "runId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "taskId": "724b3cdc-5f79-4783-969b-d79086931a59",
+      "sceneVersionId": "46e7a2e4-d6d3-4351-ab01-1b37cfe21b01",
+      "objects": [
+        {
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71",
+          "deadlineMs": 1000,
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "outputMode": "control",
+          "selectedInputs": [
+            {
+              "frequencyHz": 20,
+              "inputId": "constraints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "ego_state",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "route_waypoints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "target_speed",
+              "required": true
+            }
+          ],
+          "type": "control",
+          "version": "reference-control-20261226-v1"
+        }
+      ],
+      "frozenFrameCountBeforeStart": 108,
+      "actualFrameCount": 108,
+      "frameRange": [
+        1408740805,
+        1408740912
+      ],
+      "apiHttpStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200,
+        "start": 200
+      },
+      "frozenSha256": "31b4f8315f98938d64302ae2da42aed03b732ba820d8b6a54c19dbd5e6685c7d",
+      "frameSealAllMatch": true,
+      "sealedRawSha256": "58cbc9727e6c08f5b3272cdf22b53f60d68b39783861134eac8a4f5f9f4f6117",
+      "evaluationRevisionSha256": "86cda0a977fc9708ab1b1973d483b356961f6bcf4392e20fa9d776d1b6111250",
+      "sameRunReplayExact": true,
+      "originalCheckpointsIncludedInImmutableSealedFrameHashes": true,
+      "all108CheckpointsExactIndependentTraceRecomputation": true,
+      "evaluationCheckpointsExactlyEqualSealedCheckpoints": true,
+      "runtimeCheckpointHook": "exam_runtime.py before archive.append_frame; no derived backfill to source frames",
+      "fixedDeltaSeconds": 0.05,
+      "maxStepTimeErrorSec": 7.450580569168253e-10,
+      "mandatorySources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 108,
+        "completeMandatoryReceipts": 108,
+        "completeGeometrySnapshots": 108,
+        "sourceReceipts": 216,
+        "honestIncompleteCallbackDrainReceipts": 216,
+        "independentSatPairs": 108,
+        "independentGeometryContacts": 0,
+        "candidateExchanges": 108,
+        "noGroundTruthExchanges": 108,
+        "matchingFPlus1NativeControlReadbacks": 108
+      },
+      "minimumIndependentSatGapM": 10.08175168492365,
+      "independentSatNumericalErrors": {
+        "signedGapM": 3.552713678800501e-15,
+        "depthM": 0.0,
+        "axes": 2.220446049250313e-16
+      },
+      "acceptedNativeEvents": 1,
+      "totalUniqueNativePayloadsIncludingDroppedAndTerminal": 1,
+      "terminalIncidents": [],
+      "injection": null,
+      "injectionEvidence": null,
+      "uniqueAnomalies": [],
+      "transitionRefs": [
+        {
+          "vehicleId": "ego",
+          "eventRefs": [
+            {
+              "actorId": "161",
+              "eventFrameId": 1408740908,
+              "eventSimTimeSec": 192212.96227249503,
+              "graceThroughFrameId": 1408740910,
+              "graceThroughSimTimeSec": 192213.06227249504,
+              "otherActorId": "0",
+              "receivedAtFrameId": 1408740908,
+              "receivedAtSimTimeSec": 192212.96227249503,
+              "sequence": 1,
+              "sourceId": "collision:ego",
+              "windowStartFrameId": 1408740908,
+              "windowStartSimTimeSec": 192212.96227249503,
+              "withinGrace": true
+            }
+          ],
+          "frameId": 1408740908,
+          "from": "no-collision-observed",
+          "geometryRefs": [],
+          "simTimeSec": 192212.96227249503,
+          "to": "failed"
+        }
+      ],
+      "checkpointWindowSamples": [
+        {
+          "relativeFrame": 102,
+          "frameId": 1408740907,
+          "simTimeSec": 192212.9122724943,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 103,
+          "frameId": 1408740908,
+          "simTimeSec": 192212.96227249503,
+          "checkpoint": {
+            "collisionVerdict": "failed",
+            "eventRefs": [
+              {
+                "actorId": "161",
+                "eventFrameId": 1408740908,
+                "eventSimTimeSec": 192212.96227249503,
+                "graceThroughFrameId": 1408740910,
+                "graceThroughSimTimeSec": 192213.06227249504,
+                "otherActorId": "0",
+                "receivedAtFrameId": 1408740908,
+                "receivedAtSimTimeSec": 192212.96227249503,
+                "sequence": 1,
+                "sourceId": "collision:ego",
+                "windowStartFrameId": 1408740908,
+                "windowStartSimTimeSec": 192212.96227249503,
+                "withinGrace": true
+              }
+            ],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": {
+              "eventRefs": [
+                {
+                  "actorId": "161",
+                  "eventFrameId": 1408740908,
+                  "eventSimTimeSec": 192212.96227249503,
+                  "graceThroughFrameId": 1408740910,
+                  "graceThroughSimTimeSec": 192213.06227249504,
+                  "otherActorId": "0",
+                  "receivedAtFrameId": 1408740908,
+                  "receivedAtSimTimeSec": 192212.96227249503,
+                  "sequence": 1,
+                  "sourceId": "collision:ego",
+                  "windowStartFrameId": 1408740908,
+                  "windowStartSimTimeSec": 192212.96227249503,
+                  "withinGrace": true
+                }
+              ],
+              "frameId": 1408740908,
+              "from": "no-collision-observed",
+              "geometryRefs": [],
+              "simTimeSec": 192212.96227249503,
+              "to": "failed"
+            },
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 104,
+          "frameId": 1408740909,
+          "simTimeSec": 192213.01227249578,
+          "checkpoint": {
+            "collisionVerdict": "failed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 105,
+          "frameId": 1408740910,
+          "simTimeSec": 192213.06227249652,
+          "checkpoint": {
+            "collisionVerdict": "failed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        }
+      ],
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 0,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 0,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 1,
+        "observedEventCount": 1,
+        "geometryOverlapCount": 0,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 0,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 0,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "evidenceFileSha256": {
+        "baseline-108-request.json": "4eb0ed66d89b24a1d68cf7ddb1a0f2cd4a93f8e07969a46c546e187cc7a76bc0",
+        "baseline-108-task.json": "e314a0861a960a49d09ba332cc0528cd0ac6c999ce7653c37ee84cf8017c2912",
+        "baseline-108-start.json": "02d995fc8ea969e6bdf6d20d6cede5fa1e29c163fe45da85346c45b5dabf5248",
+        "baseline-108-status.json": "603801e5d084c7fd1e911daa5bdb01909585480c50d6e8c49b98f03ee16749f4",
+        "baseline-108-archive.json": "20a6ff93fffe78facec0f90391ddd6387c537fae05fdfff2a53ac3b8a0904cf2",
+        "baseline-108-evaluation.json": "2dd18bc7213f15c6a9ab2a7c56b0eaa149f490890d9e66b5e1de2f9d854fc0dd",
+        "baseline-108-replay.json": "5d52ba1dbe0857176742eb5ded624fa6a5723da4aa5ffc87d70d760836db1b02"
+      },
+      "nativeArchivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "auditErrors": [],
+      "productionAccepted": false
+    },
+    {
+      "label": "known-drop-108",
+      "runId": "c3a752ff-468a-4271-b4fb-253b65326dd4",
+      "taskId": "d57e6ec1-b117-4e95-a77f-8bce2e0c7885",
+      "sceneVersionId": "46e7a2e4-d6d3-4351-ab01-1b37cfe21b01",
+      "objects": [
+        {
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71",
+          "deadlineMs": 1000,
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "outputMode": "control",
+          "selectedInputs": [
+            {
+              "frequencyHz": 20,
+              "inputId": "constraints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "ego_state",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "route_waypoints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "target_speed",
+              "required": true
+            }
+          ],
+          "type": "control",
+          "version": "reference-control-20261226-v1"
+        }
+      ],
+      "frozenFrameCountBeforeStart": 108,
+      "actualFrameCount": 108,
+      "frameRange": [
+        1408814621,
+        1408814728
+      ],
+      "apiHttpStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200,
+        "start": 200
+      },
+      "frozenSha256": "56fa7ba11ab00bd3f60f236c40cfd1b5ec3f3980765ca896cb1bf87a77a2502f",
+      "frameSealAllMatch": true,
+      "sealedRawSha256": "2fbb70c74c77d99b8a71be3ba54bc1539847ffdcdeb240f94d3a69dbf6d12824",
+      "evaluationRevisionSha256": "78a8052582a75f60cc84536d67dea184f8c69aed552d6b5575ad365a4a74ddcb",
+      "sameRunReplayExact": true,
+      "originalCheckpointsIncludedInImmutableSealedFrameHashes": true,
+      "all108CheckpointsExactIndependentTraceRecomputation": true,
+      "evaluationCheckpointsExactlyEqualSealedCheckpoints": true,
+      "runtimeCheckpointHook": "exam_runtime.py before archive.append_frame; no derived backfill to source frames",
+      "fixedDeltaSeconds": 0.05,
+      "maxStepTimeErrorSec": 7.450580569168253e-10,
+      "mandatorySources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 108,
+        "completeMandatoryReceipts": 108,
+        "completeGeometrySnapshots": 108,
+        "sourceReceipts": 216,
+        "honestIncompleteCallbackDrainReceipts": 216,
+        "independentSatPairs": 108,
+        "independentGeometryContacts": 0,
+        "candidateExchanges": 108,
+        "noGroundTruthExchanges": 108,
+        "matchingFPlus1NativeControlReadbacks": 108
+      },
+      "minimumIndependentSatGapM": 10.08175168492365,
+      "independentSatNumericalErrors": {
+        "signedGapM": 3.552713678800501e-15,
+        "depthM": 0.0,
+        "axes": 2.220446049250313e-16
+      },
+      "acceptedNativeEvents": 0,
+      "totalUniqueNativePayloadsIncludingDroppedAndTerminal": 1,
+      "terminalIncidents": [],
+      "injection": {
+        "kind": "drop",
+        "occurrence": "all",
+        "participantId": "ego"
+      },
+      "injectionEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 1,
+        "injectedEventCount": 1,
+        "kind": "drop",
+        "nativeCallbacksOnly": true,
+        "occurrence": "all",
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "uniqueAnomalies": [
+        {
+          "event": {
+            "actorId": "165",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 0,
+              "disposition": "dropped",
+              "graceFrames": 2,
+              "ingressFrameId": 1408814724,
+              "payloadSha256": "1f91918972bfff9936b491bf9bf66fe0f018e5606810ae9c7d1a0ac189889485",
+              "rawEvent": {
+                "actorId": "165",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1408814724,
+                "impulse": {
+                  "x": 6.281921163808768e-12,
+                  "y": -6286.9462890625,
+                  "z": 3.919384500787994e-15
+                },
+                "nativeTimestampSec": 192229.97765740007,
+                "otherActorId": "0",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 192229.97765740007,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1408814724,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1408814724,
+            "impulse": {
+              "x": 6.281921163808768e-12,
+              "y": -6286.9462890625,
+              "z": 3.919384500787994e-15
+            },
+            "nativeTimestampSec": 192229.97765740007,
+            "otherActorId": "0",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 192229.97765740007,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1408814724,
+          "kind": "missing",
+          "reason": "frozen-observation-fault:drop-native-callback",
+          "receivedAtFrameId": 1408814724,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "transitionRefs": [],
+      "checkpointWindowSamples": [
+        {
+          "relativeFrame": 102,
+          "frameId": 1408814723,
+          "simTimeSec": 192229.92765739933,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 103,
+          "frameId": 1408814724,
+          "simTimeSec": 192229.97765740007,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 104,
+          "frameId": 1408814725,
+          "simTimeSec": 192230.02765740082,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 105,
+          "frameId": 1408814726,
+          "simTimeSec": 192230.07765740156,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        }
+      ],
+      "evaluation": {
+        "status": "insufficient-evidence",
+        "verdict": "inconclusive",
+        "algorithmVerdict": "inconclusive",
+        "sceneVerdict": "blocked",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "native event source/diagnostic evidence unavailable or anomalous; event delivery integrity insufficient",
+            "eventDiagnostics": {
+              "late": 0,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 1,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 0,
+              "graceExceeded": 0
+            }
+          },
+          {
+            "code": "script-evidence-unavailable",
+            "reason": "frozen script rules lack complete native observations",
+            "errors": [
+              "event evidence is missing; zero events cannot prove a result"
+            ]
+          }
+        ]
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": false,
+        "eventDrainRequired": false,
+        "collisionCount": 0,
+        "observedEventCount": 0,
+        "geometryOverlapCount": 0,
+        "status": "inconclusive",
+        "pathAgreement": true,
+        "reasons": [
+          "native event source/diagnostic evidence unavailable or anomalous",
+          "event delivery integrity insufficient"
+        ],
+        "eventDiagnostics": {
+          "late": 0,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 1,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 0,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "evidenceFileSha256": {
+        "known-drop-108-request.json": "87072f2244db6def121d7b8e00fc35cd7ad22d57cc15caba82029bfbe2733b50",
+        "known-drop-108-task.json": "6216c7d280ac882f5dfeff56f0ef8ee1390a6371db59f174331d1a2a10cf6e46",
+        "known-drop-108-start.json": "d07c9bd608342191986def899a512d912cb7f09448d8af395669bb3fd6019b42",
+        "known-drop-108-status.json": "0fd074053945ffd467707a1b5d9cd01382ae6bccc43e4a44b8eb2d72b06436b8",
+        "known-drop-108-archive.json": "21ead6cc10de0a39f000bfba503644b5901cf5af2d7fefd8c8cea96ebe932e15",
+        "known-drop-108-evaluation.json": "d64e8e3e41890581050ae1ace988748017af4c511d3f9f085c1abb641e95c049",
+        "known-drop-108-replay.json": "6532c7d76e68ba59b3f6bac86feef3a37b7ded4229387dab30db74bca95f1e2c"
+      },
+      "nativeArchivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\c3a752ff-468a-4271-b4fb-253b65326dd4",
+      "auditErrors": [],
+      "productionAccepted": false
+    },
+    {
+      "label": "late-flip-108",
+      "runId": "029bc076-607c-48f3-a68b-8f2096b5bb82",
+      "taskId": "4a76170d-7b4e-4891-8edf-1883b2d382a8",
+      "sceneVersionId": "46e7a2e4-d6d3-4351-ab01-1b37cfe21b01",
+      "objects": [
+        {
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71",
+          "deadlineMs": 1000,
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "outputMode": "control",
+          "selectedInputs": [
+            {
+              "frequencyHz": 20,
+              "inputId": "constraints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "ego_state",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "route_waypoints",
+              "required": true
+            },
+            {
+              "frequencyHz": 20,
+              "inputId": "target_speed",
+              "required": true
+            }
+          ],
+          "type": "control",
+          "version": "reference-control-20261226-v1"
+        }
+      ],
+      "frozenFrameCountBeforeStart": 108,
+      "actualFrameCount": 108,
+      "frameRange": [
+        1408908394,
+        1408908501
+      ],
+      "apiHttpStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200,
+        "start": 200
+      },
+      "frozenSha256": "83302f663684aa48c6b9ae524288386fe0c87148212f894ab60bf761cce64f98",
+      "frameSealAllMatch": true,
+      "sealedRawSha256": "341bd9f3829d7bf824cffeecb1a1ddbff828b0bbb6b933060bc3731d7dde396d",
+      "evaluationRevisionSha256": "58eb48f4b122ce81c77c47390b3323703fe1a7cabfbe15d4c0fa5095f5994dcb",
+      "sameRunReplayExact": true,
+      "originalCheckpointsIncludedInImmutableSealedFrameHashes": true,
+      "all108CheckpointsExactIndependentTraceRecomputation": true,
+      "evaluationCheckpointsExactlyEqualSealedCheckpoints": true,
+      "runtimeCheckpointHook": "exam_runtime.py before archive.append_frame; no derived backfill to source frames",
+      "fixedDeltaSeconds": 0.05,
+      "maxStepTimeErrorSec": 7.450580569168253e-10,
+      "mandatorySources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 108,
+        "completeMandatoryReceipts": 108,
+        "completeGeometrySnapshots": 108,
+        "sourceReceipts": 216,
+        "honestIncompleteCallbackDrainReceipts": 216,
+        "independentSatPairs": 108,
+        "independentGeometryContacts": 0,
+        "candidateExchanges": 108,
+        "noGroundTruthExchanges": 108,
+        "matchingFPlus1NativeControlReadbacks": 108
+      },
+      "minimumIndependentSatGapM": 10.08175168492365,
+      "independentSatNumericalErrors": {
+        "signedGapM": 3.552713678800501e-15,
+        "depthM": 0.0,
+        "axes": 2.220446049250313e-16
+      },
+      "acceptedNativeEvents": 1,
+      "totalUniqueNativePayloadsIncludingDroppedAndTerminal": 1,
+      "terminalIncidents": [],
+      "injection": {
+        "delayFrames": 1,
+        "kind": "late",
+        "occurrence": "all",
+        "participantId": "ego"
+      },
+      "injectionEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 1,
+        "injectedEventCount": 1,
+        "kind": "late",
+        "nativeCallbacksOnly": true,
+        "occurrence": "all",
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "uniqueAnomalies": [
+        {
+          "event": {
+            "actorId": "169",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 1,
+              "disposition": "late",
+              "graceFrames": 2,
+              "ingressFrameId": 1408908497,
+              "payloadSha256": "be6d4e107a68d823aae3b54384ded980578730aead8f1d2365320c041f25a6c7",
+              "rawEvent": {
+                "actorId": "169",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1408908497,
+                "impulse": {
+                  "x": 6.281921163808768e-12,
+                  "y": -6286.9462890625,
+                  "z": 3.919384500787994e-15
+                },
+                "nativeTimestampSec": 192249.59290450066,
+                "otherActorId": "0",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 192249.59290450066,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1408908498,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1408908497,
+            "impulse": {
+              "x": 6.281921163808768e-12,
+              "y": -6286.9462890625,
+              "z": 3.919384500787994e-15
+            },
+            "nativeTimestampSec": 192249.59290450066,
+            "otherActorId": "0",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 192249.59290450066,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1408908497,
+          "kind": "late",
+          "reason": "native-collision-callback-within-grace",
+          "receivedAtFrameId": 1408908498,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "transitionRefs": [
+        {
+          "vehicleId": "ego",
+          "eventRefs": [
+            {
+              "actorId": "169",
+              "eventFrameId": 1408908497,
+              "eventSimTimeSec": 192249.59290450066,
+              "graceThroughFrameId": 1408908499,
+              "graceThroughSimTimeSec": 192249.69290450067,
+              "otherActorId": "0",
+              "receivedAtFrameId": 1408908498,
+              "receivedAtSimTimeSec": 192249.6429045014,
+              "sequence": 1,
+              "sourceId": "collision:ego",
+              "windowStartFrameId": 1408908497,
+              "windowStartSimTimeSec": 192249.59290450066,
+              "withinGrace": true
+            }
+          ],
+          "frameId": 1408908498,
+          "from": "no-collision-observed",
+          "geometryRefs": [],
+          "simTimeSec": 192249.6429045014,
+          "to": "failed"
+        }
+      ],
+      "checkpointWindowSamples": [
+        {
+          "relativeFrame": 102,
+          "frameId": 1408908496,
+          "simTimeSec": 192249.54290449992,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 103,
+          "frameId": 1408908497,
+          "simTimeSec": 192249.59290450066,
+          "checkpoint": {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 104,
+          "frameId": 1408908498,
+          "simTimeSec": 192249.6429045014,
+          "checkpoint": {
+            "collisionVerdict": "failed",
+            "eventRefs": [
+              {
+                "actorId": "169",
+                "eventFrameId": 1408908497,
+                "eventSimTimeSec": 192249.59290450066,
+                "graceThroughFrameId": 1408908499,
+                "graceThroughSimTimeSec": 192249.69290450067,
+                "otherActorId": "0",
+                "receivedAtFrameId": 1408908498,
+                "receivedAtSimTimeSec": 192249.6429045014,
+                "sequence": 1,
+                "sourceId": "collision:ego",
+                "windowStartFrameId": 1408908497,
+                "windowStartSimTimeSec": 192249.59290450066,
+                "withinGrace": true
+              }
+            ],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": {
+              "eventRefs": [
+                {
+                  "actorId": "169",
+                  "eventFrameId": 1408908497,
+                  "eventSimTimeSec": 192249.59290450066,
+                  "graceThroughFrameId": 1408908499,
+                  "graceThroughSimTimeSec": 192249.69290450067,
+                  "otherActorId": "0",
+                  "receivedAtFrameId": 1408908498,
+                  "receivedAtSimTimeSec": 192249.6429045014,
+                  "sequence": 1,
+                  "sourceId": "collision:ego",
+                  "windowStartFrameId": 1408908497,
+                  "windowStartSimTimeSec": 192249.59290450066,
+                  "withinGrace": true
+                }
+              ],
+              "frameId": 1408908498,
+              "from": "no-collision-observed",
+              "geometryRefs": [],
+              "simTimeSec": 192249.6429045014,
+              "to": "failed"
+            },
+            "vehicleId": "ego"
+          }
+        },
+        {
+          "relativeFrame": 105,
+          "frameId": 1408908499,
+          "simTimeSec": 192249.69290450215,
+          "checkpoint": {
+            "collisionVerdict": "failed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        }
+      ],
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 1,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 1,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 1,
+        "observedEventCount": 1,
+        "geometryOverlapCount": 0,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 1,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 1,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "evidenceFileSha256": {
+        "late-flip-108-request.json": "818b36dc92d0d7abd57fe91cea7538f421886ccd9b763f612c25947594963fdd",
+        "late-flip-108-task.json": "20c7b50b9ba03e00529ac40b16bd238f5423c94038a711cb68a105aab3526f6b",
+        "late-flip-108-start.json": "9f092385da486a9c5d372950690122eb375eed19fd3509e15166d6535f4bca1d",
+        "late-flip-108-status.json": "65a6417aa3754144742e103cd92512a3f604d6d8b924133ab9e5c13d257436a1",
+        "late-flip-108-archive.json": "afcd8cdbb5465eb431e5e70db99c73071de63e05d20fd1f55283fb8830efbfdd",
+        "late-flip-108-evaluation.json": "6d883e80a646001c3f3848d290588b4e095563c4ee1f19303e4b3db6b096c9a4",
+        "late-flip-108-replay.json": "9e372796815b5e7c2fbece53b0905bf60051682b1b8ba66295ac4a79c7007504"
+      },
+      "nativeArchivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\029bc076-607c-48f3-a68b-8f2096b5bb82",
+      "auditErrors": [],
+      "productionAccepted": false
+    }
+  ],
+  "baselineComparisons": [
+    {
+      "label": "known-drop-108",
+      "baselineRunId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "onlyTopRunTaskAndObservationFaultRemoved": true,
+      "allOtherFrozenCanonicalBytesEqual": true,
+      "conditionSha256": "6a71015580005d458765940694afdb88938193f487b05c8e246078587e134f02",
+      "relativeFrameRawObbEgoAndControlExactlyEqual": true,
+      "physicsSha256": "990ef05c2f18b2ba1d084c1c6dc1bed2f5789beb010bc1311510dcf072b1cb0f",
+      "normalizedOriginalNativePayloadExactlyEqual": true,
+      "nativePayloadSha256": "7bc0f6ec495909057eb90f39cce730716eeccd62a6a79a03830d9505dfb7941d"
+    },
+    {
+      "label": "late-flip-108",
+      "baselineRunId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "onlyTopRunTaskAndObservationFaultRemoved": true,
+      "allOtherFrozenCanonicalBytesEqual": true,
+      "conditionSha256": "6a71015580005d458765940694afdb88938193f487b05c8e246078587e134f02",
+      "relativeFrameRawObbEgoAndControlExactlyEqual": true,
+      "physicsSha256": "990ef05c2f18b2ba1d084c1c6dc1bed2f5789beb010bc1311510dcf072b1cb0f",
+      "normalizedOriginalNativePayloadExactlyEqual": true,
+      "nativePayloadSha256": "7bc0f6ec495909057eb90f39cce730716eeccd62a6a79a03830d9505dfb7941d"
+    }
+  ],
+  "classification": {
+    "formalKnownDropWithoutAnyIndependentPositiveContact": "verified:0 accepted native events,0 geometry contacts,terminal ledger has no extra positive/pending",
+    "formalLateNativeEventCausalCheckpointTransition": "verified:provisional no-collision-observed before actual delivery;failed at delivery;never provisional passed",
+    "runtimeCheckpointArchival": "all108 original checkpoint-containing native frame hashes match immutable seal/API/replay;eval exact;source hook before append",
+    "postHocSubrangeOrOldHistoryBackfill": false
+  },
+  "limits": [
+    "Native otherActorId=0 denotes static environment contact; ego/lead OBB pairs prove only frozen actor separation, not static environment mesh collision coverage.",
+    "Window and arrival times are native simulation times/frames, not network wall-clock measurements.",
+    "Provisional no-collision-observed is not a passed result;late final remains failed plus geometry/event disagreement insufficiency.",
+    "The known-drop formal branch is scoped to the complete108-frame pre-frozen task; no later unrecorded simulation interval is claimed.",
+    "Only this derived review JSON/MD was written; original evidence/source/services/world unchanged."
+  ],
+  "productionAccepted": false
+}

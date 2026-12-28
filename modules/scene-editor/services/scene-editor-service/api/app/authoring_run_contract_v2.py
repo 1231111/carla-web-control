@@ -1,7 +1,7 @@
 """Published authoring-plan/2 contract with explicit SceneScript/1 support.
 
 Version 1 remains unchanged and rejects a document script.  Version 2 admits
-only the two production target templates and carries the script digest in the
+the explicitly supported templates and carries the script digest in the
 immutable plan.  This module validates the wire contract only; it does not
 execute events or claim CARLA evidence.
 """
@@ -23,7 +23,7 @@ from .schemas import SceneDocument
 
 ENGINE_PLAN_SCHEMA = "aw-hil.authoring-plan/2"
 SCENE_SCRIPT_SCHEMA = "aw-hil.scene-script/1"
-SCRIPT_TEMPLATES = ("overtaking", "red-light-stop")
+SCRIPT_TEMPLATES = ("overtaking", "red-light-stop", "pedestrian-crossing", "cut-in", "custom")
 SCRIPT_ACTIONS = ("set-speed", "follow-route", "change-lane", "signal-state", "hold")
 SCRIPT_TRIGGERS = ("time", "distance", "distance-to-line", "speed", "after-event")
 
@@ -50,7 +50,7 @@ PLAN_FIELDS = set(V1_PLAN_FIELDS) | {"scriptSha256"}
 
 def _script_support(script, actors):
     _need(script.schemaVersion == SCENE_SCRIPT_SCHEMA, "document.script.schemaVersion", "剧本契约版本不受支持")
-    _need(script.template in SCRIPT_TEMPLATES, "document.script.template", "正式运行仅支持超车和路口红灯急停剧本")
+    _need(script.template in SCRIPT_TEMPLATES, "document.script.template", "剧本模板未接入运行契约")
     for index, event in enumerate(script.events):
         _need(event.trigger.type in SCRIPT_TRIGGERS,
               f"document.script.events[{index}].trigger.type", "触发器未接入本运行契约")
@@ -62,13 +62,19 @@ def _script_support(script, actors):
               "document.script.evaluations", "超车剧本必须有超车完成判定")
         _need(sum(actor.kind == "vehicle" for actor in actors) >= 2,
               "document.actors", "超车剧本必须有主车和至少一辆参照车辆")
-    else:
+    elif script.template == "red-light-stop":
         _need(bool(script.stopLines), "document.script.stopLines", "红灯急停剧本必须有停止线")
         _need(any(event.action.type == "signal-state" for event in script.events),
               "document.script.events", "红灯急停剧本必须有原生信号灯状态事件")
         metrics = {rule.metric for rule in script.evaluations}
         _need({"red-light-violations", "stop-before-line"} <= metrics,
               "document.script.evaluations", "红灯急停剧本必须有闯红灯和停止线判定")
+    elif script.template == "pedestrian-crossing":
+        _need(any(actor.kind == "pedestrian" for actor in actors), "document.actors", "行人横穿需要真实行人参与者")
+        _need(any(event.action.type in {"set-speed", "follow-route"} and any(actor.id == event.actorId and actor.kind == "pedestrian" for actor in actors) for event in script.events),
+              "document.script.events", "行人横穿需要绑定行人的移动事件")
+    elif script.template == "cut-in":
+        _need(any(event.action.type == "change-lane" for event in script.events), "document.script.events", "切入剧本需要原生换道动作")
 
 
 def _validate_script(document: SceneDocument):

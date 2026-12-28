@@ -22,6 +22,7 @@ import launcher_runtime as runtime
 import platform_services as platform
 import scene_editor_service as scene_editor
 import auth_redis
+import exam_services
 from shared.config import carla_client_wheel, discover_carla_installations
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -298,6 +299,26 @@ def gateway_idle(key):
                         for task in (status.get("platform") or {}).get("tasks", [])))
 
 
+def exam_gateway_ready(key, world_id, revision):
+    """A native exam can be ready without creating a camera or an ego vehicle."""
+    try:
+        value = runtime.get_json(GATEWAY + "/api/engine/exam/readiness", timeout=15,
+                                 headers={"X-AIStar-Execution-Key": key})
+        if (value.get("contractVersion") != "aw-hil.exam-readiness/1" or value.get("ready") is not True
+                or value.get("worldId") != world_id or value.get("configurationRevision") != revision):
+            return None
+        return {**value, "startupMode": "exam"}
+    except (OSError, ValueError):
+        return None
+
+
+def exam_management_ready(revision):
+    try:
+        return platform.management_ready() and runtime.get_json(platform.MANAGEMENT + "/health").get("examConfigurationRevision") == revision
+    except (OSError, ValueError):
+        return False
+
+
 def wait_for_gateway(session, key, native_world_id, version):
     """Poll only the original gateway. A different listener is never a recovery."""
     owners = runtime.port_owners(8001)
@@ -347,7 +368,7 @@ def wait_for_gateway(session, key, native_world_id, version):
     return result
 
 
-def carla_stack(mode, python, key, home, state_dir, logs, version, switch_version=False):
+def carla_stack(mode, python, key, home, state_dir, logs, version, switch_version=False, exam_mode=False):
     render = gateway.render_profile()
     say(f"[carla] Render profile {render.name}: {render.quality_level} "
         f"{render.width}x{render.height}@{render.fps}fps "
@@ -380,6 +401,23 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
                                          world, logs, seconds=180, detached_parent=True)
     if mode == "carla-only":
         return None, None
+    if exam_mode:
+        config = exam_services.consumer_environment("gateway", state_dir)
+        revision = config["AW_HIL_LOCAL_EXAM_REVISION"]
+        def launch_exam_gateway():
+            env = gateway.gateway_environment(engine_dir, key, None)
+            env.update(config)
+            env.update(AISTAR_AUTO_START_CARLA="0", AISTAR_AUTO_CONNECT_CARLA="0",
+                       AISTAR_RESUME_SESSION_FILE="", AISTAR_SESSION_CHECKPOINT_FILE=str(state_dir / "session-resume.json"),
+                       AISTAR_DATA_DIR=str(gateway.gateway_data_dir(ROOT)), PYTHONNOUSERSITE="1")
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(client_site(isolated)), str(client_site(python))]))
+            return ([str(isolated), "-u", str(ROOT / "modules/simulation/services/simulation-service/main.py")],
+                    ROOT / "modules/simulation/services/simulation-service", env)
+        confirmed = ensure_service("gateway", 8001, launch_exam_gateway,
+            lambda: exam_gateway_ready(key, native_world_id, revision), logs, seconds=90)
+        if confirmed.get("worldIdle") is not True:
+            say("[exam] Existing actors or a synchronous owner remain. Retained unchanged; release them explicitly before a formal Run.")
+        return confirmed, None
     ready = authenticated_session(key, native_world_id)
     session = ready or gateway_session()
     if session and (ready or gateway.gateway_ready(session)):
@@ -498,18 +536,20 @@ def ready_vehicle(session, state_dir, key, version, restore, carry_ego):
 
 
 def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False, restore=None,
-          rebuild_scene_editor=False):
+          rebuild_scene_editor=False, exam_mode=True):
     if mode not in ("carla", "carla-only"):
         raise ValueError("Unsupported launcher mode")
     logs = state_dir / "logs"
     if mode != "carla-only":
         auth_redis.ensure(ROOT, url=auth_redis.configured_url())
         say("[6379] Redis login/session store ready.")
+        exam_services.start(ROOT, python, state_dir, logs)
+        say("[exam] Algorithm, archive, cloud-control and HIL gateway services ready; physical HIL still requires a checked device.")
     key = runtime.execution_key(state_dir) if mode != "carla-only" else None
     failures = []
     session = None
     try:
-        session, carry_ego = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
+        session, carry_ego = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version, exam_mode)
         if mode == "carla" and not session:
             raise RuntimeError("The gateway session changed during startup.")
     except RECOVERABLE as exc:
@@ -517,7 +557,8 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
     if mode != "carla-only":
         def business_spec():
             platform.prepare_management(ROOT, python)
-            return platform.management_spec(ROOT, python, "carla", key)
+            argv, directory, env = platform.management_spec(ROOT, python, "carla", key)
+            return argv, directory, {**env, **exam_services.consumer_environment("platform", state_dir)}
         def web_spec():
             node = shutil.which("node.exe")
             if not node:
@@ -525,7 +566,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
             platform.prepare_frontend(ROOT, Path(node))
             return platform.frontend_spec(ROOT, Path(node))
         for name, port, factory, probe in (
-            ("management", 8000, business_spec, platform.management_ready),
+            ("management", 8000, business_spec, lambda: exam_management_ready(exam_services.consumer_environment("platform", state_dir)["AW_HIL_LOCAL_EXAM_REVISION"]) if exam_mode else platform.management_ready()),
             ("workstation", 5173, web_spec, platform.frontend_ready),
         ):
             try:
@@ -552,15 +593,18 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
                 failures.append(problem)
             else:
                 try:
-                    session = ready_vehicle(session, state_dir, key, version, restore, carry_ego)
+                    if not exam_mode:
+                        session = ready_vehicle(session, state_dir, key, version, restore, carry_ego)
                 except RECOVERABLE as exc:
                     failures.append(str(exc))
     if failures:
         raise RuntimeError("\n".join(failures) + f"\nService logs: {logs}")
     if mode == "carla-only":
         return
-    url = platform.WORKSTATION + "/sim-workstation"
-    if session and not session.get("connected"):
+    url = platform.WORKSTATION + ("/ai-exam" if exam_mode else "/sim-workstation")
+    if session and session.get("startupMode") == "exam":
+        say("[exam] Native world verified without creating actors. Select a scene and checked algorithm in AI Exam.")
+    elif session and not session.get("connected"):
         say("Select a vehicle in the workstation when the world is idle.")
     say(f"Ready: {url}")
     say(f"Scene editor: {scene_editor.SCENE_EDITOR}/compose")
@@ -569,6 +613,14 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
 
 
 def workstation_route_problem(mode, session, version):
+    if (session or {}).get("startupMode") == "exam":
+        problem = platform.startup_route_problem(mode)
+        if problem:
+            return problem
+        world_id = gateway.engine_world_id(version)
+        if world_id != session.get("worldId"):
+            return "Native exam world changed during startup"
+        return None
     expected_world = (session or {}).get("source", {}).get("worldId")
     problem = platform.startup_route_problem(mode)
     if problem is None and mode == "carla":
@@ -599,7 +651,7 @@ def wait_for_routes(mode, session, version):
     return None
 
 
-def check(mode, state_dir, version="1.0"):
+def check(mode, state_dir, version="1.0", exam_mode=True):
     checks = {}
     session = None
     render = gateway.render_profile()
@@ -619,13 +671,36 @@ def check(mode, state_dir, version="1.0"):
     if mode == "carla":
         path = state_dir / "execution-key.txt"
         key = path.read_text(encoding="ascii").strip() if path.is_file() else ""
-        session = authenticated_session(key, native_world_id) if key and native_world_id else None
+        try:
+            config = exam_services.consumer_environment("gateway", state_dir)
+        except (ValueError, RuntimeError, OSError):
+            config = {}
+        session = (exam_gateway_ready(key, native_world_id, config.get("AW_HIL_LOCAL_EXAM_REVISION"))
+                   if exam_mode and key and native_world_id else authenticated_session(key, native_world_id) if key and native_world_id else None)
         checks[8001] = bool(session)
     if mode != "carla-only":
-        checks[8000] = platform.management_ready()
+        try:
+            revision = exam_services.consumer_environment("platform", state_dir)["AW_HIL_LOCAL_EXAM_REVISION"]
+        except (OSError, ValueError, RuntimeError, KeyError):
+            revision = None
+        checks[8000] = exam_management_ready(revision) if exam_mode and revision else platform.management_ready() if not exam_mode else False
         checks[5173] = platform.frontend_ready()
         checks[8010] = scene_editor.ready(root=ROOT)
         checks[6379] = auth_redis.ready(auth_redis.configured_url())
+        report = exam_services.check(state_dir)
+        services = report.get("services")
+        if type(services) is dict:
+            rows = services.items()
+        elif type(services) is list:  # compatibility with early local state receipts
+            rows = ((row.get("role", "exam"), row) for row in services if type(row) is dict)
+        else:
+            rows = ()
+        for role, service in rows:
+            if type(service) is not dict or type(service.get("port")) is not int:
+                continue
+            checks[service["port"]] = service.get("ready") is True
+            if service.get("ready") is not True:
+                say(f"[{service['port']}] {role}: {service.get('reason', 'not ready')}")
     for port, ready in checks.items():
         say(f"[{port}] {'ready' if ready else 'not ready'} (listening PIDs: {sorted(runtime.port_owners(port))})")
     if all(checks.values()) and mode != "carla-only":
@@ -633,7 +708,8 @@ def check(mode, state_dir, version="1.0"):
         if problem:
             say(problem)
             return 1
-        verify_vehicle(session)
+        if not exam_mode:
+            verify_vehicle(session)
     return 0 if all(checks.values()) else 1
 
 
@@ -642,6 +718,8 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
+    parser.add_argument("--workstation", action="store_true",
+                        help="open the live camera workstation and enable its explicit vehicle restore policy; default leaves the world idle for AI exams")
     parser.add_argument("--rebuild-scene-editor", action="store_true",
                         help="force rebuilding the independent scene editor before startup")
     parser.add_argument("--carla-version", choices=("1", "2", *gateway.CARLA_VERSIONS, "0.9.16"),
@@ -672,7 +750,7 @@ def main():
     if args.check:
         # --check 不弹选择：命令行/环境变量指定才校验该版本，否则跟随运行中引擎或上次偏好。
         requested, _ = resolve_requested_version(args.carla_version)
-        return check(args.mode, state_dir, select_version(state_dir, requested))
+        return check(args.mode, state_dir, select_version(state_dir, requested), exam_mode=not args.workstation)
     python = Path(sys.executable)
     if sys.version_info[:2] != (3, 12):
         raise RuntimeError("The local CARLA setup requires Python 3.12 (the interpreter the client wheel is installed for).")
@@ -699,7 +777,8 @@ def main():
             apply_version_environment(version, package)
         restore = "spectator" if args.spectator else args.restore_ego
         start(args.mode, python, None, state_dir, not args.no_browser, version, switch_version, restore,
-              rebuild_scene_editor=args.rebuild_scene_editor)
+              rebuild_scene_editor=args.rebuild_scene_editor,
+              exam_mode=not (args.workstation or args.restore_ego))
         if explicit or args.switch_version:
             preference = state_dir / "carla-version.json"
             temp = preference.with_suffix(".tmp")

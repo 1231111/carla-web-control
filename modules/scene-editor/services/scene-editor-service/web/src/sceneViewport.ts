@@ -9,7 +9,7 @@ import { brokenMarking } from './roadRendering'
 import { loadEditorTexture } from './editorTexture'
 import type { SceneScript } from './sceneScript'
 
-export type ViewActor = Pick<SceneActor, 'id' | 'assetId' | 'assetVersion' | 'kind' | 'blueprintId' | 'role' | 'pose' | 'assetDigest'> & { route: readonly ScenePoint[] }
+export type ViewActor = Pick<SceneActor, 'id' | 'assetId' | 'assetVersion' | 'kind' | 'blueprintId' | 'role' | 'pose' | 'assetDigest' | 'nativeBinding'> & { route: readonly ScenePoint[] }
 export interface PoseUpdate { id: string; pose: ScenePose }
 export interface RouteUpdate { id: string; route: ScenePoint[] }
 export type ViewMode = 'move' | 'rotate' | 'route' | 'box'
@@ -36,6 +36,17 @@ interface Batch {
   model?: ScenePrototype
   draws: T.InstancedMesh[]
   reason?: string
+  ownedModel?: boolean
+}
+/** A symbolic heading marker, deliberately not a vehicle mesh or physical bounding box. */
+function poseMarker(): ScenePrototype {
+  const geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([
+    .9,0,0, -.4,.35,0, -.15,0,0, .9,0,0, -.15,0,0, -.4,-.35,0,
+  ], 3))
+  geometry.computeBoundingBox()
+  const material = new T.MeshBasicMaterial({ color: 0x38bdf8, side: T.DoubleSide })
+  const bounds = geometry.boundingBox!.clone().expandByScalar(.08)
+  return { parts: [{ geometry, material, local: new T.Matrix4() }], bounds, skinnedParts: 0, dispose() { geometry.dispose(); material.dispose() } }
 }
 
 function message(error: unknown) { return error instanceof Error ? error.message : '资产载入失败' }
@@ -77,9 +88,10 @@ export class ActorLayer {
     this.batches.delete(key)
     dropDraws(batch)
     for (const lease of batch.leases) lease.release()
+    if (batch.ownedModel) batch.model?.dispose()
   }
 
-  replace(actors: readonly ViewActor[], assets: readonly ActorAssetRecord[]) {
+  replace(actors: readonly ViewActor[], assets: readonly ActorAssetRecord[], nativeIds: readonly string[] = []) {
     if (this.disposed) return
     this.errors = []
     this.placements.clear()
@@ -91,7 +103,9 @@ export class ActorLayer {
       byVersion.set(address, asset)
     }
     const groups = new Map<string, { record: ActorAssetRecord; actors: ViewActor[] }>()
+    const native = new Set(nativeIds), markerRows: ViewActor[] = []
     for (const actor of actors) {
+      if (native.has(actor.id)) { markerRows.push(actor); continue }
       const address = actor.assetId + '@' + actor.assetVersion
       const record = byVersion.get(address)
       try {
@@ -105,7 +119,7 @@ export class ActorLayer {
       } catch (error) { this.errors.push(address + ' ' + message(error)) }
     }
     for (const [key, batch] of this.batches) {
-      if (!groups.has(key) || batch.reason) this.clearBatch(key, batch)
+      if ((!groups.has(key) && !(key === 'native-pose-marker' && markerRows.length)) || batch.reason) this.clearBatch(key, batch)
     }
     for (const [key, { record, actors: rows }] of groups) {
       try {
@@ -141,6 +155,12 @@ export class ActorLayer {
         if (batch) this.clearBatch(key, batch)
         this.errors.push(record.assetId + ' ' + message(error))
       }
+    }
+    if (markerRows.length) {
+      const key = 'native-pose-marker', previous = this.batches.get(key)
+      const batch: Batch = previous ?? { frame: { glb: new T.Matrix4(), collision: new T.Matrix4(), collisionCenter: new T.Vector3() }, leases: [], placements: [], draws: [], ownedModel: true }
+      batch.placements = markerRows.map(actor => ({ id: actor.id, world: actorWorld(actor.pose), bounds: new T.Box3() }))
+      this.batches.set(key, batch); this.install(batch, batch.model ?? poseMarker())
     }
     this.report()
     this.invalidate()
@@ -579,11 +599,11 @@ export class SceneViewportController {
     this.dirty = true
   }
 
-  setActors(actors: readonly ViewActor[], assets: readonly ActorAssetRecord[]) {
+  setActors(actors: readonly ViewActor[], assets: readonly ActorAssetRecord[], nativeIds: readonly string[] = []) {
     this.cancel()
     if (!this.actors.size && actors.length && this.roadBounds.isEmpty()) this.needsFit = true
     this.actors = new Map(actors.map(actor => [actor.id, actor]))
-    this.layer.replace(actors, assets)
+    this.layer.replace(actors, assets, nativeIds)
     this.setScript(this.currentScript)
   }
 
@@ -716,6 +736,7 @@ export class SceneViewportController {
     if (additive) return this.sendSelection(seen ? this.selection.filter(id => id !== hit) : [...this.selection, hit])
     if (!seen) this.sendSelection([hit])
     if (this.readonlyView || this.mode === 'route') return
+    if (this.selection.some(id => this.actors.get(id)?.nativeBinding)) { this.problem('gesture', '地图原生灯位姿固定，不支持移动/旋转；整组未修改'); return }
     const anchor = this.ground(start, this.actors.get(hit)!.pose.z)
     if (!anchor) return
     if (this.selection.some(id => {

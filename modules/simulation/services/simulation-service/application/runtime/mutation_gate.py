@@ -41,12 +41,13 @@ class _Ticket:
 class MutationGate:
     def __init__(self, read_source, *, persistent_control=lambda: False, safety_state=lambda: False,
                  keyboard_active=lambda: False, keyboard_collision_override=lambda: False,
-                 monotonic=time.monotonic, queue_ttl=5.):
+                 monotonic=time.monotonic, queue_ttl=5., admission_guard=lambda owner: None):
         if not isinstance(queue_ttl, (int, float)) or isinstance(queue_ttl, bool) or not 0 < queue_ttl <= 60:
             raise ValueError("Queue TTL must be within (0, 60] seconds")
         self._source, self._persistent, self._safety_state = read_source, persistent_control, safety_state
         self._keyboard_active = keyboard_active
         self._keyboard_collision_override = keyboard_collision_override
+        self._admission_guard = admission_guard
         self._clock, self._queue_ttl = monotonic, queue_ttl
         self._lock, self._local = threading.RLock(), threading.local()
         self._owner, self._epoch = None, 0
@@ -58,6 +59,18 @@ class MutationGate:
 
     def _read_source(self):
         return _freeze(self._source())
+
+    def _external_admission(self, owner):
+        # Network/storage probes must never hold the short metadata lock used
+        # by independent emergency braking. Recheck identity/epoch afterwards.
+        with self._lock:
+            observed = self._epoch, self._read_source()
+        self._admission_guard(owner)
+        return observed
+
+    def _verify_admission(self, observed):
+        if observed != (self._epoch, self._read_source()):
+            self._deny("admission_source_changed", "Safety state or native source changed during admission")
 
     def source(self):
         """Capture a local identity for source-bound callbacks; no engine RPC."""
@@ -106,7 +119,9 @@ class MutationGate:
     def claim(self, owner_id):
         if not isinstance(owner_id, str) or not 0 < len(owner_id) <= 256:
             raise ValueError("An existing execution owner ID is required")
+        admission = self._external_admission(owner_id)
         with self._lock:
+            self._verify_admission(admission)
             if self._owner is not None or self._legacy or self._execution or self._safety_active:
                 self._deny("mutation_busy", "Another operation still owns world mutation")
             if self._keyboard_active():
@@ -188,8 +203,14 @@ class MutationGate:
                     self._execution -= 1
 
     @contextmanager
-    def legacy(self, *, allow_safety=False, exclusive=False, keyboard=False):
+    def legacy(self, *, allow_safety=False, exclusive=False, keyboard=False, _queued_ticket=None):
+        local = getattr(self._local, "context", None)
+        admission = self._external_admission(None) if local is None else None
         with self._lock:
+            if admission is not None:
+                self._verify_admission(admission)
+            if _queued_ticket is not None:
+                self._verify_queued(_queued_ticket)
             current = getattr(self._local, "context", None)
             if current is not None:
                 if current[0] != "legacy" or current[1].epoch != self._epoch:
@@ -222,7 +243,9 @@ class MutationGate:
                         self._epoch += 1
 
     def reserve(self, *, require_idle=False):
+        admission = self._external_admission(None)
         with self._lock:
+            self._verify_admission(admission)
             if self._owner is not None or self._execution:
                 self._deny("mutation_busy", "Leased world cannot accept legacy queued work")
             if require_idle and (self._legacy or self._safety_active or self._latched()
@@ -232,20 +255,15 @@ class MutationGate:
 
     @contextmanager
     def queued(self, ticket, *, exclusive=False):
-        with self._lock:
-            if (not isinstance(ticket, _Ticket) or ticket.nonce is not self._nonce or ticket.owner is not None or ticket.deadline is None
-                    or ticket.epoch != self._epoch or ticket.source != self._read_source()):
-                self._deny("queued_source_changed", "Queued operation belongs to an old world/ownership epoch")
-            if self._clock() >= ticket.deadline:
-                self._deny("queued_expired", "Queued operation expired before it could execute")
-            # Admit atomically with the queue-ticket check, without holding the
-            # short metadata lock across the native operation itself.
-            context = self.legacy(exclusive=exclusive)
-            context.__enter__()
-        try:
+        with self.legacy(exclusive=exclusive, _queued_ticket=ticket):
             yield ticket
-        finally:
-            context.__exit__(None, None, None)
+
+    def _verify_queued(self, ticket):
+        if (not isinstance(ticket, _Ticket) or ticket.nonce is not self._nonce or ticket.owner is not None or ticket.deadline is None
+                or ticket.epoch != self._epoch or ticket.source != self._read_source()):
+            self._deny("queued_source_changed", "Queued operation belongs to an old world/ownership epoch")
+        if self._clock() >= ticket.deadline:
+            self._deny("queued_expired", "Queued operation expired before it could execute")
 
     @contextmanager
     def safety(self, source, *, read_source=None, keep_manual_control=None):

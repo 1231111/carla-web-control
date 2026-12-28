@@ -212,6 +212,10 @@ def _is_gateway(row, backend_dir):
     args = _windows_argv(command)[1:]
     if args[:1] == ["-u"]:
         args = args[1:]
+    # 云控考试入口由 exam_services._local_checkout_environment 以模块方式启动
+    # （-m aw_cloud_control.cluster_api），不是 main.py；这里按工程内的真实模块文件确认归属。
+    if args[:2] == ["-m", "aw_cloud_control.cluster_api"]:
+        return any((Path(d) / "aw_cloud_control" / "cluster_api.py").is_file() for d in dirs)
     if len(args) != 1:
         return False
     script = Path(args[0])

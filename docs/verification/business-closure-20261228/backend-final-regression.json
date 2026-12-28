@@ -1,0 +1,90 @@
+{
+  "at": "2026-12-27T17:52:08.530360+00:00",
+  "groups": [
+    {
+      "name": "simulation",
+      "cwd": "modules/simulation/services/simulation-service",
+      "argv": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/test_exam_script_integration.py",
+        "tests/test_cloud_exam_runtime.py",
+        "tests/test_official_native_source.py",
+        "tests/test_exam_sensor_preflight.py",
+        "tests/test_exam_frames.py",
+        "tests/test_native_safety_geometry.py",
+        "tests/test_safety_observation_receipts.py",
+        "tests/test_exam_safety_runtime_integration.py",
+        "tests/test_event_delivery_channel.py",
+        "tests/test_event_delivery_integration.py",
+        "tests/test_exam_execution_lifecycle.py",
+        "tests/test_exam_controller_boundaries.py",
+        "tests/test_exam_switch_integration.py",
+        "tests/test_mutation_gate.py",
+        "tests/test_emergency_stop.py",
+        "tests/test_safety_reset.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exitCode": 0,
+      "summary": "264 passed, 2 warnings, 74 subtests passed in 4.97s"
+    },
+    {
+      "name": "archive",
+      "cwd": "modules/data_storage/services/archive-service",
+      "argv": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/test_safety_receipt_archive.py",
+        "tests/test_exam_archive.py",
+        "tests/test_exam_archive_v2.py",
+        "tests/test_exam_cloud_archive.py",
+        "tests/test_exam_switch_archive.py",
+        "tests/test_safety_verdict_archive.py",
+        "tests/test_exam_execution_admission.py",
+        "tests/test_exam_tls.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exitCode": 0,
+      "summary": "135 passed, 2 warnings in 26.37s",
+      "environmentOverrides": {
+        "PYTHONPATH": "workspace root for declared cluster_runtime imports"
+      }
+    },
+    {
+      "name": "platform",
+      "cwd": "modules/platform/services/platform-api",
+      "argv": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "modules/platform/modules/evaluation/tests/test_safety_verdict_trace.py",
+        "modules/platform/modules/evaluation/tests/test_safety_event_delivery.py",
+        "modules/platform/modules/evaluation/tests/test_safety_geometry_v2.py",
+        "modules/platform/modules/evaluation/tests/test_exam_evaluation.py",
+        "modules/platform/modules/evaluation/tests/test_exam_collision_script.py",
+        "modules/platform/modules/evaluation/tests/test_script_evaluation.py",
+        "modules/platform/modules/evaluation/tests/test_cloud_conflict_truth.py",
+        "modules/platform/modules/tasks/tests/test_exam_tasks.py",
+        "modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+        "modules/platform/modules/tasks/tests/test_exam_facade_boundaries.py",
+        "modules/platform/modules/tasks/tests/test_exam_archive_reader.py",
+        "modules/platform/modules/tasks/tests/test_exam_execution_status.py",
+        "modules/platform/modules/tasks/tests/test_official_publish_budget.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exitCode": 0,
+      "summary": "270 passed, 2 warnings, 34 subtests passed in 7.58s",
+      "environmentOverrides": {
+        "PYTHONPATH": "workspace root for declared cluster_runtime imports"
+      }
+    }
+  ],
+  "reason": "existing gap2 regression gate plus actual modified official-publish endpoint",
+  "productionAccepted": false,
+  "initialCollectionFailure": "runner omitted workspace PYTHONPATH for archive/platform; no tests executed in those groups; corrected only runner environment, no source/test assertion changes"
+}

@@ -1,0 +1,317 @@
+{
+  "contractVersion": "aw-hil.gap1-frontend-implementation/1",
+  "recordedAtUtc": "2026-12-27T19:44:19.436823+00:00",
+  "scope": "editor native catalog and same published version UI plus existing official helper compatibility",
+  "specification": "PRODUCT_SPEC.md V1.2.96 section 78.48",
+  "sourceLocked": true,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "submitted": false,
+  "pushed": false,
+  "sourceRowsSha256": "797b3a55db63a363b19a16369ea1daf857095cf008c5b662e07eb4121819ee4b",
+  "sourceFiles": [
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/ActorEditorDialog.vue",
+      "bytes": 13873,
+      "sha256": "9c14e4e764389b2ca58a91b090be80540899de8bd899cffa01e8859ff2f8cd6c"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/AssetSelectionDialog.vue",
+      "bytes": 17694,
+      "sha256": "81f5737ff8b1497486228bdb0b20ddcc2cf8ce17415eda22133c0890d0a76f93"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeAssetChoice.vue",
+      "bytes": 5178,
+      "sha256": "7cd0bd6a96d57f418a7126173e50344ca3b0e8a0091871e1c3e43a830f46e79b"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeMapChoice.vue",
+      "bytes": 3226,
+      "sha256": "338dcb6d3b3524b15b916e389a41c9d7416f63015526f9df1cc0c63b957154e6"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneComposer.vue",
+      "bytes": 70523,
+      "sha256": "f4bbba4cf006107d9ae7a63f09219725e92da2abdacf524f7e2d820a6d3fcb3b"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneRoadPicker.vue",
+      "bytes": 12472,
+      "sha256": "234c0312de34d9c145f7d910876bcd12590069bb3d8fa72d72cfcd16c959194d"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneViewport.vue",
+      "bytes": 7660,
+      "sha256": "888a5b034a70b06c7a81d66a77f7a142fbdb69a1d945ff711cb217d8d7689e30"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/ScriptProperties.vue",
+      "bytes": 17494,
+      "sha256": "3c4a6fe7d671c4deb03adaffb163ccd9a5e780e39d8a84892cff8e554b668492"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/EditorIdentityGate.vue",
+      "bytes": 10516,
+      "sha256": "61515df60bb46e8de51d2bf2f6a1ae670a633ed7652b2a1918bae8a022ab7d50"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.ts",
+      "bytes": 6923,
+      "sha256": "e29f2f26b001782a82ed533469700e7903e5c696c2951e6b54f6189d067edd57"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneComposer.ts",
+      "bytes": 35005,
+      "sha256": "7ae4d0b265bd1e69c35bfc99d5d584359062fdf8e207c07c5cd7a5e2a93160af"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.ts",
+      "bytes": 37775,
+      "sha256": "82ea8055e055b6a55458bb3cccab8a15c05c29751d5cd08a6efa6112e4ef81f9"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/AssetSelectionDialog.test.ts",
+      "bytes": 12200,
+      "sha256": "b4b65946653b68f0c73fd0b5b7577b2bed18ac160fc0621a8278d2ac4b8df2d3"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/editorIdentityGate.test.ts",
+      "bytes": 9908,
+      "sha256": "4ebf68a91667db601329b2886532d4a0c6b3886b781c56657b57c1282804306e"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.fixture.ts",
+      "bytes": 3514,
+      "sha256": "b112e03d442ee16dfbd8bf1d891d55d4b631d0df9da39f16a15f6d8b9f1e26e7"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.test.ts",
+      "bytes": 7748,
+      "sha256": "c84d02259ee4b8141a8d665000a28af91dfa2be426ced0c1df365b858d5a8035"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeChoices.test.ts",
+      "bytes": 10060,
+      "sha256": "934cb17afc0a060533fd45ac01254d443cfee03a10a2251543eeb7330fa54cd3"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeComposer.test.ts",
+      "bytes": 13674,
+      "sha256": "bcf1933d23b69316f6c68be78566b606652aaca0fb4c171c944f3bd65ded53d5"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneComponents.test.ts",
+      "bytes": 65092,
+      "sha256": "7c80f8afd8d276e98c130fdf2ad01fbe5a026e0b44cef1a73e3f1cccbff67e16"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.test.ts",
+      "bytes": 10207,
+      "sha256": "3f72c923d7548ab262d53719201822ab1fcdff4718033fd62f73a1260feefcce"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewportInteraction.test.ts",
+      "bytes": 18465,
+      "sha256": "768207c8cb8fdd4442cd7fa2fc24b619a05c9508949c4b485c11a9b936d0e14a"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewportComponent.test.ts",
+      "bytes": 5084,
+      "sha256": "aff4bc83a248c96f865d0ef852958e732b4bfe8a1aac190e626dec58d398c7f8"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/models/exam.ts",
+      "bytes": 27882,
+      "sha256": "031bfd1c98bcdf87e052653077a2ac791e8319a9de775dfd376403bb303cabe0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/api/exam.ts",
+      "bytes": 5426,
+      "sha256": "fcbe6fc028d7c1cc69fa95d23dffd3e43b79100647dacc15bbbf9161fea0b5ea"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/api/exam.test.ts",
+      "bytes": 5674,
+      "sha256": "932bcc7fb8b3f108d79e3a2081a767bc2856f6466250c7bb5f414e6220dee9bc"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/ExamCenterView.vue",
+      "bytes": 57996,
+      "sha256": "92850befd162be5ffe860a20bb50db6d291f540b15d950b862e7a2cb2ce032f0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/exam-center.test.ts",
+      "bytes": 68351,
+      "sha256": "3983b55291560662858daa444906263106f6261622a2bf6370dbcf208612e375"
+    }
+  ],
+  "checks": [
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm.cmd test -- src/sceneComposer.test.ts src/sceneComponents.test.ts src/SceneRoadPicker.test.ts src/AssetSelectionDialog.test.ts src/sceneDocument.test.ts src/sceneDocumentApi.test.ts src/sceneViewport.test.ts src/sceneViewportInteraction.test.ts src/sceneViewportComponent.test.ts src/sceneAssetCache.test.ts src/nativeAssets.test.ts src/nativeChoices.test.ts src/nativeComposer.test.ts src/editorIdentity.test.ts src/editorIdentityGate.test.ts src/sceneEntry.test.ts",
+      "testFiles": 16,
+      "passed": 369,
+      "exitCode": 0,
+      "outputChunk": "efdf93",
+      "note": "final complete previous affected suite plus two UI-created route integration regressions after production fix"
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm.cmd test -- src/modules/algorithms/api/exam.test.ts src/modules/algorithms/views/exam-center.test.ts src/modules/simulation/components/examArchiveReplay.test.ts src/modules/simulation/models/examArchiveReplay.test.ts",
+      "testFiles": 4,
+      "passed": 95,
+      "exitCode": 0,
+      "outputChunk": "f3f494"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm.cmd run build -- --outDir 'C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/scene-editor-dist' --emptyOutDir",
+      "typeCheckIncluded": true,
+      "modules": 1785,
+      "exitCode": 0,
+      "outputChunks": [
+        "c2f1b8",
+        "01d007"
+      ],
+      "warnings": [
+        "existing chunk size warning"
+      ]
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm.cmd run build -- --outDir 'C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/workstation-dist' --emptyOutDir",
+      "typeCheckIncluded": true,
+      "modules": 2055,
+      "exitCode": 0,
+      "outputChunk": "048514",
+      "warnings": [
+        "existing chunk size warning",
+        "existing factory-panorama build-time reference"
+      ]
+    }
+  ],
+  "artifacts": {
+    "frontend-editor-dist-copy.json": {
+      "source": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\scene-editor-dist",
+      "target": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\web\\dist",
+      "revision": "routepoint-fix",
+      "fileCount": 127,
+      "indexSha256": "cfb6d9a328299da616150ad29a43d83dffe38c28b01c704bc48888ef32b27aaa",
+      "removedReviewedHashedFiles": [
+        "assets/AssetLibrary-CHps0oM_.js",
+        "assets/BlenderAssetDialog-B0vV3JQX.js",
+        "assets/CanvasEditor-CSzmHCxE.js",
+        "assets/LegacyEditor-CVR1Vtpq.js",
+        "assets/ModelingWorkbench-MXjC9oKt.js",
+        "assets/PipelineStatus-BJrDATR9.js",
+        "assets/RoadStudio-DdPHuwkH.js",
+        "assets/SceneComposer-Ea0yxaJa.css",
+        "assets/SceneComposer-HNxoa6Yo.js",
+        "assets/SceneComposerStandard-J3rLU9o0.js",
+        "assets/ToolStudio-D_-6JiL3.js",
+        "assets/authoringWriteState-dqn-iBs1.js",
+        "assets/index-Bl-pA1xo.js",
+        "assets/modelCreation-BP8A36JJ.js",
+        "assets/sceneComposer-CTAnP05s.js",
+        "assets/sceneLeaveGuard-BP1e4Lqg.js",
+        "assets/toolRoadTransfer-BqFzoezD.js"
+      ],
+      "allFileHashesEqual": true,
+      "builtSelectors": [
+        "道路来源",
+        "参与者资产来源",
+        "选择原生资产",
+        "原生地图出生点",
+        "场景保存发布读回",
+        "native_vut_double_control"
+      ]
+    },
+    "frontend-workstation-package.json": {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\workstation.zip",
+      "sha256": "716a2ab825bf96884f851d823a750e1d9e3b0e8ae0b334ef36c129efea0b2915",
+      "entries": 94,
+      "crcChecked": true,
+      "allInputsMatchFreshDist": true,
+      "sourceUnchangedSince95TestsAnd2055ModuleBuild": true,
+      "repackagedAfterEditorRoutepointFix": true,
+      "examViewChunk": "assets/ExamCenterView-asnQja3Y.js"
+    },
+    "frontend-scene-runtime-routepoint-fix-package.json": {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\scene-editor-runtime-routepoint-fix.zip",
+      "revision": "routepoint-fix",
+      "sha256": "2f22c5f4eff0123cebcfa1daf7e267ff7b4b7ade91b2b8b27d159070145ad7da",
+      "manifestSha256": "d63d3ee58bd67204c37caf2a35b8137a0ac40c927f8a1c440f0bb46152ef3200",
+      "payloadFiles": 315,
+      "entries": 316,
+      "crcChecked": true,
+      "manifestAndSidecarsMatch": true,
+      "allCurrentInputsMatch": true,
+      "backendSourceLockSha256": "df4d52053e36e77b64eaa43532865a81f84224d5573fa8e439cc62b683a0dc88",
+      "backendSourceRows": 18,
+      "backendSourceLockUnchanged": true
+    }
+  },
+  "artifactVerificationRecords": [
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-editor-dist-copy.json",
+      "sha256": "ee0a76afd1d5e700b4d9de610bfa2040068e89abf2d79d43de8e24b9957a93ba"
+    },
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-workstation-package.json",
+      "sha256": "6e65eea077ffa42a2315af145910fc770c46aa5dd5c7e6b02bc7a5ec2063be9d"
+    },
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-scene-runtime-routepoint-fix-package.json",
+      "sha256": "be2477e59a3c6d209befcdf6c662c272972d5b1c5969f8edf9ae43957f330ce5"
+    }
+  ],
+  "runtimeLimitations": [
+    "No native GLB/map geometry: pose markers and grid only, no visual equivalence claim",
+    "Native map lamps stay fixed at source pose; custom GLB lamps remain unverified",
+    "Native formal ego.route and behaviors must be empty; preflight rejects native_vut_double_control; DUT navigation is independently frozen task.route",
+    "Road mu is design metadata only; native material not read or applied, NATIVE_DEFAULTS",
+    "Custom content qualification and unsupported native road-marking gates remain server enforced",
+    "Fresh browser and formal same-version positive/negative acceptance pending root verification"
+  ],
+  "notPerformedByThisAgent": [
+    "service reload",
+    "browser operation",
+    "account operation",
+    "CARLA operation",
+    "business historical data write",
+    "algorithm changes",
+    "commit",
+    "push"
+  ],
+  "revision": "routepoint-fix",
+  "priorImplementation": {
+    "path": "D:/AI-STAR v1/carla-web-control/docs/verification/editor-formal-closure-20261228/frontend-implementation-before-routepoint-fix.json",
+    "sha256": "adeaca514918c3d8e9ea156531739829466e961ac092fb18e26c7c203d58d71a"
+  },
+  "routepointRegression": {
+    "changedSource": [
+      "modules/scene-editor/services/scene-editor-service/web/src/ScriptProperties.vue",
+      "modules/scene-editor/services/scene-editor-service/web/src/sceneComponents.test.ts"
+    ],
+    "oldCodeReproduced": {
+      "outputChunk": "1e4ebd",
+      "observed": "two UI-created route points each include pose yawDeg, rejected by strict document normalization"
+    },
+    "fixedProducer": "copy explicit x/y/z when adding route Point; add/remove marks dirty; no normalizer relaxation",
+    "otherProducerAudit": "ActorEditorDialog already uses explicit x/y/z; no production edit needed. Standard composer/route sampling also construct coordinate-only points.",
+    "addedUiIntegrationCases": 2,
+    "finalComponentTests": 71,
+    "finalAffectedSuiteTests": 369,
+    "coverage": [
+      "native map and two actual component asset choices",
+      "NPC initially empty route",
+      "add two route points via button then coordinate and speed input",
+      "apply actor changes preserving pose yaw",
+      "inline remove/apply/undo with dirty checks",
+      "create custom script and time/set-speed-zero event",
+      "existing real sceneDocumentApi normalize/validate/write/exact version read code"
+    ],
+    "evidenceClass": "software-only component interaction and fixture HTTP; root owns ordinary browser and formal CARLA acceptance"
+  }
+}

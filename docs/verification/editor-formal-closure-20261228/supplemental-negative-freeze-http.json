@@ -1,0 +1,79 @@
+{
+  "contractVersion": "aw-hil.supplemental-negative-freeze-http/1",
+  "evidenceKind": "supplemental authenticated HTTP negative; ordinary browser UI separately blocked before POST",
+  "actor": {
+    "id": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+    "role": "operator"
+  },
+  "loginHTTPStatus": 200,
+  "credentialsOrTokensRecorded": false,
+  "method": "POST",
+  "path": "/api/v1/exam/tasks",
+  "request": {
+    "scenarioId": "18009594-5bdf-4acc-bfb2-866cca74d1e1",
+    "scenarioVersionId": "9d0ea0da-07e5-4e19-bccc-7d710ab1cad9",
+    "algorithmIds": [
+      "32d2d319-813c-4f08-a5ea-de7ec3b8423b"
+    ],
+    "mode": "single",
+    "frameCount": 100,
+    "seed": 29001,
+    "eventGraceFrames": 2,
+    "sensorConfig": {},
+    "evaluation": {
+      "contractVersion": "aw-hil.exam-criteria/1",
+      "thresholds": {
+        "control": {
+          "response_rate": {
+            "unit": "ratio",
+            "operator": ">=",
+            "value": 1
+          }
+        }
+      },
+      "parameters": {}
+    },
+    "route": [
+      {
+        "x": 65.23527526855469,
+        "y": -13.414804458618164,
+        "z": 0.5999999642372131
+      },
+      {
+        "x": 20.45281219482422,
+        "y": -13.196090698242188,
+        "z": 0.699999988079071
+      }
+    ],
+    "targetSpeedMps": 2
+  },
+  "onlyChangedFromPositiveRequest": [
+    "scenarioId",
+    "scenarioVersionId"
+  ],
+  "httpStatus": 422,
+  "response": {
+    "code": 422,
+    "message": "quality_review_missing：资产精确版本尚未通过人工质量审核；下一步：先完成该精确资产版本的来源、坐标和质量审核；质量审核不代替 CARLA 原生资格。",
+    "data": {},
+    "traceId": "c1bea95f-1bb5-46aa-adcf-4f2f4c90b5d5"
+  },
+  "beforeSameScene": {
+    "tasks": 0,
+    "runs": 0,
+    "taskIds": [],
+    "runIds": []
+  },
+  "afterSameScene": {
+    "tasks": 0,
+    "runs": 0,
+    "taskIds": [],
+    "runIds": []
+  },
+  "protectedSceneAndQualificationUnchanged": {
+    "modules/platform/services/platform-api/data/scenarios/18009594-5bdf-4acc-bfb2-866cca74d1e1.json": true,
+    "modules/platform/services/platform-api/data/management/resources/actor-asset-2355e88cdbbe7a1a84d2c0aa4787f67f52d95133198f0b3cf6d8e499b3f38e5f.json": true
+  },
+  "requestDidNotStartRun": true,
+  "productionAccepted": false
+}

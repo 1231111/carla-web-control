@@ -1,0 +1,86 @@
+{
+  "contractVersion": "aw-hil.custom-asset-negative-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T20:34:10.254322+00:00",
+  "result": "complete-real-published-scene-blocked-before-formal-execution",
+  "negativeGateAccepted": true,
+  "scenarioId": "18009594-5bdf-4acc-bfb2-866cca74d1e1",
+  "scenarioVersionId": "9d0ea0da-07e5-4e19-bccc-7d710ab1cad9",
+  "documentSha256": "97fc46a0011a2fdfa233857beb1f568e104331950da597cb35b4575c030edefe",
+  "completeSceneSavedAndExplicitlyPublished": true,
+  "nativeEgoAssetId": "carla-native-33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+  "customAsset": {
+    "assetId": "aw-hil-traffic-light-design",
+    "assetVersion": 1,
+    "sourceSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+    "kind": "traffic-light",
+    "nativeBlueprint": null
+  },
+  "browserFlow": {
+    "actualSavedPublishedScreenshotsReviewed": true,
+    "actualServerPreflightCode": "quality_review_missing",
+    "freezeClicked": true,
+    "postSent": false,
+    "classification": "ordinary-user browser blocked on preflight before freeze HTTP; not a browser POST422"
+  },
+  "supplementalHttp": {
+    "classification": "supplemental authenticated HTTP negative; ordinary browser UI separately blocked before POST",
+    "actor": {
+      "id": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+      "role": "operator"
+    },
+    "method": "POST",
+    "path": "/api/v1/exam/tasks",
+    "httpStatus": 422,
+    "code": "quality_review_missing",
+    "responseSha256": "60facdf1e74f53cc20913974d01f6a473c40d97b9865492d5f95ca485f42111b",
+    "onlyChangedPositiveRequestFields": [
+      "scenarioId",
+      "scenarioVersionId"
+    ]
+  },
+  "newTasksForScene": 0,
+  "newRunsForScene": 0,
+  "customQualificationUnchangedFromPreGapBaseline": true,
+  "publishedDocumentMatchesActualStoredVersion": true,
+  "protectedFilesUnchangedDuringAudit": true,
+  "protectedFileSha256": {
+    "modules\\platform\\services\\platform-api\\data\\scenarios\\18009594-5bdf-4acc-bfb2-866cca74d1e1.json": "492a2bd45fce9d7f9abe2014c278b6509645a6ec664e0bbd2c5145adeca1f0a5",
+    "modules\\platform\\services\\platform-api\\data\\management\\resources\\actor-asset-2355e88cdbbe7a1a84d2c0aa4787f67f52d95133198f0b3cf6d8e499b3f38e5f.json": "c57b04f809cfa21aa57b90a73e63f3d727cb7dbf1bbe3f36b16cfd21a91eeda7"
+  },
+  "screenshots": [
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\24-custom-lamp-complete-saved.png",
+      "sha256": "c10fde35f693d25df7a7890a60a3cada98eae22a80de39d6877f3ae7f323d6aa",
+      "manuallyViewed": true
+    },
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\25-custom-lamp-published.png",
+      "sha256": "cbeaa9e12ad3971abb8984a0276de9a5237c5bbca9baf8a6efb26c3d44459686",
+      "manuallyViewed": true
+    },
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\26-custom-lamp-preflight-blocked.png",
+      "sha256": "16c05623d25ca5ed939fb66f11f7622f46bd2aa3107cb13f347497437757956c",
+      "manuallyViewed": true
+    },
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\27-custom-lamp-freeze-blocked.png",
+      "sha256": "c586410c01aa8da785d609015fdff1cd0b7fefa89d01be7cb8e0e1a14c6a8ed7",
+      "manuallyViewed": true
+    }
+  ],
+  "gateMeaning": "Stored complete scene and direct authenticated freeze refusal are verified. First actual blocker is missing quality review; no engine/content qualification has been passed or fabricated.",
+  "selfAuthoredAssetEngineEffective": false,
+  "contentPackageAccepted": false,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "notPerformed": [
+    "browser",
+    "HTTP",
+    "service",
+    "world",
+    "account",
+    "business/source edits"
+  ],
+  "errors": []
+}

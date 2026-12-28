@@ -1,0 +1,17 @@
+{
+  "runId": "39103779-dada-484a-ba82-23862792d7eb",
+  "executionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+  "before": {
+    "claim": "3c43f5f49787106d5f729c95ef6e7d7b66a7e5276053253ac219797c859b78d0",
+    "release": "e83ddecbfd0924eb6df4a5ac20bff1084df9c0050bc5b9440f1b4b21e54f6858",
+    "sealed": "367c2e42a830d959514d76416ffacb583b03bc662891d80adf0ee6b36589ce1f"
+  },
+  "after": {
+    "claim": "3c43f5f49787106d5f729c95ef6e7d7b66a7e5276053253ac219797c859b78d0",
+    "release": "e83ddecbfd0924eb6df4a5ac20bff1084df9c0050bc5b9440f1b4b21e54f6858",
+    "sealed": "367c2e42a830d959514d76416ffacb583b03bc662891d80adf0ee6b36589ce1f"
+  },
+  "sameImmutableFiles": true,
+  "frameCount": 80,
+  "productionAccepted": false
+}

@@ -68,3 +68,25 @@ modules/scene-editor/services/scene-editor-service/web/public/models/source-cata
 modules/scene-editor/services/scene-editor-service/contracts/xosc-1.0.xsd -text whitespace=cr-at-eol,-trailing-space
 modules/scene-editor/services/scene-editor-service/tools/esmini/LICENSE.md -text whitespace=-trailing-space
 docs/technical-design/module-ownership/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+
+# Exact release stamps bind these shared source bytes across Windows/Linux checkouts.
+cluster_runtime/*.py text eol=crlf
+cluster_runtime/exam_transitions.py text eol=lf
+cluster_runtime/hil_evidence.py text eol=lf
+
+# Keep the newly published official-scene snapshots identical to their manifest.
+modules/scene-editor/services/scene-editor-service/api/app/official_scene_contract.py text eol=lf
+modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py text eol=lf
+modules/simulation/services/simulation-service/application/runtime/official_scene_contract.py text eol=lf
+
+# Reviewed evidence summaries retain the bytes used by their SHA-256 indexes.
+docs/verification/ai-exam-20261225/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/business-closure-20261228/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/editor-formal-closure-20261228/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/four-gaps-20261225/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/four-gates-20261225/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/production-closure-20261225/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/verification/run-lifecycle-20261227/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+
+# Preserve the supplied technical design, including its final blank line.
+docs/technical-design/ai-exam/平台基础能力详细设计-重构实施版-2026-12-25.md -text whitespace=cr-at-eol,-blank-at-eof

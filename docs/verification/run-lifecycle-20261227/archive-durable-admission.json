@@ -1,0 +1,53 @@
+{
+  "contractVersion": "aw-hil.archive-durable-admission-review/1",
+  "at": "2026-12-27T15:52:09.951281+00:00",
+  "scope": "archive service durable exam admission/world reservation/status/finish only",
+  "sourceSha256": {
+    "modules/data_storage/services/archive-service/cold_archive/exam_archive.py": "4355f0030ccf44e24b952fe1222b670b32638c3bb8cdeb8cfc18403b4502170a",
+    "modules/data_storage/services/archive-service/cold_archive/exam_api.py": "26c8f219321846ab27060c0ab153a7661e2794a3bad2b3f38f812e4fc6877bdc",
+    "modules/data_storage/services/archive-service/tests/test_exam_execution_admission.py": "ac825af07b9f61a32129ea324b0f322f92263d6a8f2d6326dab61b5c18214182"
+  },
+  "routes": {
+    "claim": "POST /internal/v1/exam/runs/{runId}/execution/claim",
+    "status": "GET /internal/v1/exam/runs/{runId}/execution",
+    "finish": "POST /internal/v1/exam/runs/{runId}/execution/finish",
+    "world": "GET /internal/v1/exam/execution-worlds/{worldId}"
+  },
+  "durableRecords": [
+    ".execution/claims/{runId}.json",
+    ".execution/releases/{runId}.json"
+  ],
+  "crossProcessLock": ".execution/admission.lock: Windows msvcrt.locking / POSIX fcntl.flock",
+  "validation": {
+    "combinedArchiveTests": 133,
+    "newTestsInCombinedGroup": 43,
+    "oldArchiveRegressionTests": 90,
+    "additionalRealLoopbackMtlsTest": 1,
+    "totalNewUniqueTests": 44,
+    "crossProcessRaces": "real Windows spawn, same world/different Runs and same Run/different execution IDs, each exactly one accepted",
+    "astFiles": 3,
+    "platformReaderConformanceStages": [
+      "admitted-unsealed",
+      "sealed-release-unconfirmed",
+      "released",
+      "legacy-zero-frame-unknown"
+    ]
+  },
+  "readOnlyLocalLegacyInventory": {
+    "root": "modules/data_storage/services/archive-service/data/exam",
+    "unsealedFrozenCount": 0,
+    "readErrors": 0,
+    "executionMetadataPresent": false,
+    "historyWritten": false
+  },
+  "legacyEvidenceCompatibility": "old frozen/frame/seal format and bytes preserved; legacy sealed outcomes readable, all legacy unsealed require reconciliation",
+  "limits": [
+    "These are software/isolated private-service tests, not CARLA process-kill or real-world recovery acceptance.",
+    "No automatic native cleanup, lease takeover, heartbeat expiry, history reset or orphan release is implemented.",
+    "single writer gateway remains deployment invariant; no claim of atomic legacy-versus-exam admission across multiple gateways.",
+    "Execution status streams and verifies all committed frame files; very long Run/large history status latency remains unmeasured.",
+    "File fsync precedes atomic publication; POSIX also syncs directory entries; no arbitrary storage-controller power-loss guarantee.",
+    "Production services/world/accounts were not changed or restarted; TLS integration owned only an ephemeral loopback test archive and random test credentials."
+  ],
+  "productionAccepted": false
+}

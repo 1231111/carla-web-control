@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-27T18:09:42.716110+00:00",
+  "worldId": "14285400470314357154",
+  "serverVersion": "1.0",
+  "synchronousMode": false,
+  "fixedDeltaSeconds": null,
+  "participants": [],
+  "purpose": "read-only native idle verification after complete browser archive playback; no native replay execution",
+  "productionAccepted": false
+}

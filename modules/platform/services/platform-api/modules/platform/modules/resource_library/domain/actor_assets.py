@@ -11,6 +11,7 @@ from typing import Callable
 from urllib.parse import quote
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from modules.platform.modules.resource_library.infrastructure.actor_asset_files import ActorAssetFileStore, AssetPublicationUnknown, MAX_ASSET_BYTES, SHA_RE, unique
 from modules.platform.modules.scenarios.contracts.authoring_schema_v1 import ActorAsset
@@ -90,7 +91,7 @@ def validate_carla_content(value,config,binding,quality_review):
     require(type(binding) is dict and binding=={
         'sourceSha256':config['source']['sha256'],'blueprintId':blueprint,
         'targetCarlaVersion':'1.0','reviewState':'approved','evidenceSha256':native['evidenceSha256']},
-        '原生Actor蓝图绑定与同一Cook和qualification receipt不符')
+        'engine_asset_binding_invalid：原生Actor蓝图绑定与同一Cook和qualification receipt不符')
     return copy.deepcopy(value)
 
 
@@ -166,6 +167,10 @@ class ActorAssetRegistry:
         self.bundles=bundles
 
     def _rows(self): return [r for r in self.resources.values() if r.get('type') == ASSET_RESOURCE_TYPE]
+
+    def registered_asset_ids(self):
+        # Includes retired records: a custom identity can never become native.
+        return {row.get('assetId') for row in self._rows()}
 
     def _verify_dynamics(self, asset, expected=None, *, pinned=False):
         reference = asset.get('dynamicsProfile')
@@ -356,7 +361,8 @@ class ActorAssetRegistry:
 
     def create(self,value,raw=None,*,bundle_sha=None,frame=None,recorder=None):
         asset=validate_asset(value)
-        if asset['assetId']=='authoring-access': raise AssetError(422,'资产编号占用服务保留路径')
+        if asset['assetId'] in {'authoring-access','native-source'} or asset['assetId'].startswith('carla-native-'):
+            raise AssetError(422,'资产编号占用原生目录或服务保留路径；自制资产不得使用原生身份')
         if asset['version']!=1: raise AssetError(422,'新资产必须从版本 1 开始')
         if any(row.get('assetId')==asset['assetId'] for row in self._rows()): raise AssetError(409,'资产编号已存在或已退役，禁止重绑')
         dynamics_digest=self._verify_dynamics(asset)
@@ -468,10 +474,26 @@ class ActorAssetRegistry:
         candidate=copy.deepcopy(current); candidate.update(status='retired',retiredAt=_now(),updatedAt=_now())
         self._save(candidate,current); return {'retired':asset_id,'version':current['version']}
 
-    def validate_scene(self,snapshot,*,require_frame=False,verify_files=True):
+    def validate_scene(self,snapshot,*,require_frame=False,verify_files=True,native_source=None):
         doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
         if not isinstance(doc,dict): return
-        for actor in doc.get('actors',[]):
+        actors=doc.get('actors',[])
+        from modules.platform.modules.scenarios.contracts.official_scene_contract import is_native_editor_document, validate_native_editor_document, NATIVE_ASSET_PREFIX
+        if is_native_editor_document(doc):
+            if verify_files and native_source is None:
+                raise AssetError(409,'native_source_missing：保存或执行原生编辑场景必须由服务器重新读取完整CARLA目录')
+            try:
+                from modules.platform.modules.scenarios.api.ports import authoring_document_v1
+                # Offline readability still requires the exact server envelope
+                # and its compatibility projection, never just a plausible ID.
+                authoring_document_v1.read_document(snapshot)
+                refs=validate_native_editor_document(doc,native_source if verify_files else None,
+                    custom_asset_ids=self.registered_asset_ids())
+            except ValueError as exc: raise AssetError(409,str(exc)) from exc
+            actors=refs['customActors']
+        elif any(str(actor.get('assetId','')).startswith(NATIVE_ASSET_PREFIX) for actor in actors):
+            raise AssetError(409,'native_editor_provenance：原生引用必须绑定显式原生编辑来源及完整目录摘要')
+        for actor in actors:
             if not verify_files and actor.get('dynamicsProfile') is None and actor.get('assetDigest') is None:
                 # Existing metadata-only reads did not require asset files or a
                 # present legacy registry row. Add only the new binding check.
@@ -529,7 +551,16 @@ def create_actor_asset_router(registry,actor=None,audit=None,gateway=None):
     async def execute(request,action,asset_id=None,version=None,digest=None):
         committed=False; operation=None
         try:
-            who=auth(request,'read' if action in ('list','get','file','unbound-read','bundle-read','bundle-file') else 'delete' if action=='delete' else 'write')
+            who=auth(request,'read' if action in ('list','get','file','unbound-read','bundle-read','bundle-file','native-source') else 'delete' if action=='delete' else 'write')
+            if action=='native-source':
+                from modules.platform.modules.scenarios.api.official import current_native_source
+                from modules.platform.modules.scenarios.contracts.official_scene_contract import native_asset_catalog
+                if gateway is None: raise AssetError(503,'原生目录网关未接入')
+                if request.query_params: raise AssetError(400,'原生目录不接受客户端世界或来源覆盖')
+                data=await run_in_threadpool(native_asset_catalog,await current_native_source(gateway))
+                if registry.registered_asset_ids().intersection(row['assetId'] for row in data['assets']):
+                    raise AssetError(409,'native_asset_collision：已有自制资产占用原生精确身份，请管理员核对；禁止重绑')
+                return success(data)
             if action=='authoring-access':
                 return success({'canAuthor':True})
             if action=='list':
@@ -631,6 +662,8 @@ def create_actor_asset_router(registry,actor=None,audit=None,gateway=None):
     async def list_assets(request:Request): return await execute(request,'list')
     @router.get('/authoring-access')
     async def authoring_access(request:Request): return await execute(request,'authoring-access')
+    @router.get('/native-source')
+    async def native_source(request:Request): return await execute(request,'native-source')
     @router.post('')
     async def create(request:Request): return await execute(request,'create')
     @router.post('/files')

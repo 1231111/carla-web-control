@@ -12,6 +12,7 @@ const props = defineProps<{
   selectedIds: readonly string[]
   readonly?: boolean
   script?: SceneScript
+  nativeActorIds?: readonly string[]
 }>()
 const emit = defineEmits<{
   select: [ids: string[]]
@@ -24,6 +25,7 @@ const mode = ref<ViewMode>('move')
 const stats = shallowRef<ViewStats>()
 const selection = shallowRef<SelectionBox>()
 const failure = ref('')
+const poseLocked = computed(() => props.actors.some(actor => props.selectedIds.includes(actor.id) && actor.nativeBinding))
 const toolbar = [
   { mode: 'move', label: '移动', hint: '拖动对象移动，按住 Ctrl 或 Shift 多选' },
   { mode: 'rotate', label: '航向', hint: '横向拖动对象调整航向' },
@@ -31,6 +33,7 @@ const toolbar = [
   { mode: 'box', label: '框选', hint: '拖出选框，按住 Shift 追加选择' },
 ] as const
 const note = computed(() => {
+  if (poseLocked.value) return '地图原生灯位姿固定，不支持重定位；自制灯仍可设计编辑，正式运行须原生资格。'
   if (props.readonly && mode.value !== 'box') return '只读 · 单击对象选择，拖动空白区域环视'
   if (props.selectedIds.length > 1 && mode.value === 'move') return `已选 ${props.selectedIds.length} 个 · 拖动任一对象可整体移动`
   if (props.selectedIds.length > 1 && mode.value === 'rotate') return `已选 ${props.selectedIds.length} 个 · 同步调整所选对象航向`
@@ -49,10 +52,10 @@ function choose(tool: ViewMode) {
   viewport?.setMode(tool, !!props.readonly)
 }
 function sync() {
-  viewport?.setActors(props.actors, props.assets)
+  viewport?.setActors(props.actors, props.assets, props.nativeActorIds)
   viewport?.select(props.selectedIds)
 }
-watch([() => props.actors, () => props.assets], sync, { deep: true })
+watch([() => props.actors, () => props.assets, () => props.nativeActorIds], sync, { deep: true })
 watch(() => props.road, road => viewport?.setRoad(road))
 watch(() => props.script, script => viewport?.setScript(script), { deep: true })
 watch(() => props.readonly, () => choose('move'))
@@ -84,9 +87,10 @@ defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 <template>
   <section class="scene-viewport" data-testid="scene-viewport" :data-stats="JSON.stringify(stats)">
     <div ref="host" class="drawing" />
+    <p v-if="nativeActorIds?.length" class="native-marker-note">原生位姿标记，无 GLB 模型预览；箭头是编辑符号，不代表车辆尺寸或已加载地图。</p>
     <div class="toolbar" role="toolbar" aria-label="视口工具">
       <button v-for="tool in toolbar" :key="tool.mode" type="button"
-        :aria-pressed="mode === tool.mode" :disabled="readonly && tool.mode !== 'box'"
+        :aria-pressed="mode === tool.mode" :disabled="readonly && tool.mode !== 'box' || poseLocked && (tool.mode === 'move' || tool.mode === 'rotate')"
         :title="tool.hint" :data-testid="'viewport-' + tool.mode" @click="choose(tool.mode)">{{ tool.label }}</button>
       <button type="button" data-testid="viewport-focus" :disabled="!selectedIds.length" @click="focus()">聚焦</button>
       <button type="button" data-testid="viewport-fit" @click="fit">全景</button>
@@ -107,3 +111,4 @@ defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 @media(max-width:1130px){.toolbar{top:12px;left:10px}.status{left:auto;right:14px;transform:none;max-width:calc(100% - 320px)}}
 @media(max-width:760px){.toolbar{left:8px;top:10px;padding:2px;gap:1px;max-width:calc(100% - 220px)}.toolbar button{padding:3px 5px;font-size:10px}.status{right:8px;max-width:calc(100% - 228px);gap:4px;font-size:10px;flex-wrap:wrap}}
 </style>
+<style scoped>.native-marker-note{position:absolute;left:12px;bottom:145px;margin:0;padding:5px 8px;max-width:calc(100% - 30px);background:#0b1120df;color:#7dd3fc;font-size:11px;pointer-events:none}</style>

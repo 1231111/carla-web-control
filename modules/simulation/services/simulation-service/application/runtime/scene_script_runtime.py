@@ -374,6 +374,16 @@ class SceneScriptRuntime:
         self._last_frame: int | None = None
         self._last_time_s: float | None = None
 
+    def confirm_native_completion(self, event_id: str, frame: int, simulation_time_s: float):
+        """Complete a lane action only after the owner's native pose confirmation."""
+        state = self._states.get(event_id)
+        if (event_id not in self.events or self.events[event_id]["action"]["type"] != "change-lane"
+                or state is None or state["state"] != "active" or self._last_frame is None
+                or frame != self._last_frame + 1 or simulation_time_s < self._last_time_s):
+            _fail("native_completion_invalid", "Lane completion must follow the current issued native frame")
+        state["state"] = "completed"
+        self._completed_at[event_id] = simulation_time_s
+
     def advance(self, frame: int, simulation_time_s: float,
                 observations: Mapping[str, ActorObservation | Mapping[str, Any]]) -> ScriptStep:
         if type(frame) is not int or frame < 0 or self._last_frame is not None and frame != self._last_frame + 1:
@@ -386,6 +396,8 @@ class SceneScriptRuntime:
         completed: list[EventReceipt] = []
         for event_id, state in self._states.items():
             if state["state"] == "active" and now >= state["endTimeS"]:
+                if self.events[event_id]["action"]["type"] == "change-lane":
+                    _fail("lane_change_deadline", "Lane change deadline elapsed without native completion")
                 state["state"] = "completed"
                 self._completed_at[event_id] = now
                 event = self.events[event_id]

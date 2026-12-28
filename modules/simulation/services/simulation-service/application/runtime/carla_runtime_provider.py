@@ -477,6 +477,28 @@ class CarlaRuntimeProvider:
         self._collision_evidence.begin(binding, source, sensor_id, result["frame"], result["simulationTime"], DT)
         result["collisionSensorId"] = sensor_id
 
+    def _script_collision_observations(self, result, runtime, binding):
+        script = (result.get("authoringFrame") or {}).get("sceneScript")
+        if not isinstance(script,dict) or script.get("schemaVersion") != "aw-hil.scene-script-frame/2":
+            return
+        coverage = script["coverage"]["collision"]
+        identity = self._collision_identity(runtime,binding)
+        observation = (self._collision_evidence.frame_observations(binding["runId"],result["frame"],result["simulationTime"])
+                       if identity and self._collision_evidence is not None else None)
+        if observation is None:
+            coverage.update(reason="native-collision-listener-or-run-unavailable")
+            return
+        coverage.update({key:observation[key] for key in ("sensorId","nativeActorId","droppedCount","continuous","status","reason")})
+        plan = self._simulation.authoring.plan
+        actor_id = coverage["actorId"]
+        rules = [rule for rule in plan["document"]["script"]["evaluations"]
+                 if rule["metric"]=="collision-count" and rule["actorId"]==actor_id]
+        for event in observation["events"]:
+            for rule in rules:
+                script["eventReceipts"].append({"runId":binding["runId"],"eventId":rule["id"],
+                    "actorId":actor_id,"state":"observed","frame":event["frame"],
+                    "simulationTimeS":event["simulationTime"],"kind":"collision"})
+
     @staticmethod
     def _collision_stop_error():
         return ExecutionNotApplied("native_collision_stop_required", "本次 Run 发生碰撞，请停止并封存已有证据")
@@ -1112,6 +1134,7 @@ class CarlaRuntimeProvider:
                         result["rawSensorArchiveError"] = self._raw_archive_error
                 if action == "start":
                     self._start_collision_observation(runtime, binding, result)
+                self._script_collision_observations(result,runtime,binding)
                 if recorded_frame is not None and self._collision_evidence is not None:
                     # A callback may arrive shortly after the engine snapshot.
                     if collision_stop_required or self._collision_evidence.stop_required():

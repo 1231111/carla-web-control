@@ -1,0 +1,105 @@
+{
+  "scope": "read-only original formal Run audit; no evidence edits",
+  "runId": "e80855ba-9644-4f78-86b2-2374c4b9c31a",
+  "frames": 400,
+  "frameRange": [
+    809431235,
+    809431634
+  ],
+  "durationSec": 19.950000297278166,
+  "egoDisplacementM": 7.740720849073028,
+  "egoDeltaENU": {
+    "x": -7.740634918212891,
+    "y": 0.02982616424560547,
+    "z": -0.02099347859621048
+  },
+  "egoMaxSpeedMps": 2.521488332711079,
+  "leadDisplacementM": 0.44506836231033253,
+  "leadMaxSpeedMps": 1.2079803608282393,
+  "inputTargetsMps": [
+    3.0
+  ],
+  "controlRanges": {
+    "throttle": [
+      0.14355350018667634,
+      0.35
+    ],
+    "brake": [
+      0.0,
+      0.0
+    ],
+    "steer": [
+      0.0,
+      0.0
+    ]
+  },
+  "allAppliedMatchReadback": true,
+  "collisionSensorIds": [
+    null
+  ],
+  "expectedSources": [
+    "carla-collision:missing"
+  ],
+  "sourceReason": "native-collision-sensor-missing",
+  "originalVerdict": "inconclusive",
+  "productionAccepted": false,
+  "abandonReview": {
+    "runId": "e3deacb9-1e0f-42ae-883d-91bbaec091d2",
+    "frameRange": [
+      810348639,
+      810348778
+    ],
+    "egoDisplacementM": 0.0,
+    "egoMaxSpeedMps": 0.0,
+    "resultStatus": "completed",
+    "cleanupConfirmed": true,
+    "events": [
+      {
+        "actorId": "ego",
+        "eventId": "roundtrip:start:810348640",
+        "frame": 810348640,
+        "kind": "overtaking-start",
+        "originLane": {
+          "laneId": 5,
+          "roadId": "20"
+        },
+        "proof": "native-overtaking-roundtrip/1",
+        "ruleId": "roundtrip",
+        "runId": "e3deacb9-1e0f-42ae-883d-91bbaec091d2",
+        "simulationTimeS": 103309.11338606104,
+        "state": "observed",
+        "targetId": "lead",
+        "targetLane": {
+          "laneId": 4,
+          "roadId": "20"
+        }
+      },
+      {
+        "actorId": "ego",
+        "durationS": 5.000000074505806,
+        "eventId": "roundtrip:overtaking-abandoned:810348740",
+        "frame": 810348740,
+        "kind": "overtaking-abandoned",
+        "lane": {
+          "laneId": 5,
+          "roadId": "20"
+        },
+        "lateralDisplacementM": 0.0,
+        "netGapM": -16.694634160378918,
+        "proof": "native-overtaking-roundtrip/1",
+        "reason": "frozen-completion-deadline",
+        "ruleId": "roundtrip",
+        "runId": "e3deacb9-1e0f-42ae-883d-91bbaec091d2",
+        "simulationTimeS": 103314.11338613555,
+        "state": "observed",
+        "targetId": "lead"
+      }
+    ],
+    "sceneVerdict": "failed",
+    "actualS": 5.000000074505806,
+    "thresholdS": 5.0,
+    "outcome": "overtaking-abandoned",
+    "reason": "frozen-completion-deadline",
+    "intervalFrameRefCount": 101
+  }
+}

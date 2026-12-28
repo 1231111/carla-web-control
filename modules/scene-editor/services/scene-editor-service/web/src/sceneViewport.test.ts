@@ -29,6 +29,26 @@ function boxModel() {
   return { proto: preparePrototype(root), onDispose: [texture, material, box].map(v => vi.spyOn(v, 'dispose')) }
 }
 
+it('原生演员只渲染可拾取朝向标记，不请求GLB；移动和资源释放仍按entity ID', () => {
+  const load = vi.fn(async () => new Uint8Array()), parse = vi.fn(async () => boxModel().proto), notify = vi.fn()
+  const pool = new SceneAssetCache({ load, parse, dispose: model => model.dispose() })
+  const layer = new ActorLayer(() => {}, notify, pool)
+  const native: ViewActor = { ...actor('native-pose'), assetId: 'carla-native-' + 'a'.repeat(64), assetVersion: 1, assetDigest: 'a'.repeat(64), blueprintId: 'vehicle.native.fixture', role: 'ego' }
+  layer.replace([native], [], ['native-pose'])
+  expect(load).not.toHaveBeenCalled(); expect(parse).not.toHaveBeenCalled(); expect(layer.assetCount).toBe(0)
+  expect(layer.size).toBe(1); expect(layer.root.children).toHaveLength(1)
+  expect(layer.pick(new T.Raycaster(new T.Vector3(.2, 5, -.03), new T.Vector3(0, -1, 0)))).toBe('native-pose')
+  const marker = layer.root.children[0] as T.InstancedMesh
+  const geometryDispose = vi.spyOn(marker.geometry, 'dispose'), materialDispose = vi.spyOn(marker.material as T.Material, 'dispose')
+  layer.preview([{ id: 'native-pose', pose: { x: 10, y: 0, z: 0, yawDeg: 90 } }])
+  expect(layer.bounds(['native-pose']).min.x).toBeGreaterThan(9)
+  layer.replace([], [], [])
+  expect(layer.size).toBe(0); expect(layer.root.children).toHaveLength(0)
+  expect(geometryDispose).toHaveBeenCalledOnce(); expect(materialDispose).toHaveBeenCalledOnce()
+  expect(notify).not.toHaveBeenCalledWith(expect.stringContaining('缺少'))
+  layer.dispose()
+})
+
 describe('场景实例与视锥', () => {
   it('百个对象共享两组实例，逐对象剔除，宽相与三角形拾取一致', async () => {
     const { proto, onDispose } = boxModel(), loaded = pending<void>()

@@ -1,0 +1,44 @@
+{
+  "contractVersion": "aw-hil.editor-v1-persisted-review/1",
+  "reviewKind": "read-only saved version/captured UI reference check; not current-world preflight or formal Run",
+  "scenarioId": "b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a",
+  "scenarioVersionId": "4b21f83e-89e3-487d-a0f9-1d2a57365dc3",
+  "publishedVersion": "v1",
+  "documentSha256": "f7ccfa816a87b2cbd9e7b5943cf026aa2808f344086fcab790a65dcb86cd70bd",
+  "envelopeSha256": "f7ccfa816a87b2cbd9e7b5943cf026aa2808f344086fcab790a65dcb86cd70bd",
+  "sourceSha256Pin": "6bfc1562288b7aedefee29a349655d7421f6f040f9145956598ad066e3942304",
+  "sourcePinMatchesUICatalogString": true,
+  "catalogSourceRehashVerified": false,
+  "catalogSourceRehashLimitation": "JavaScript parsed-and-reserialized UI evidence loses integer/float lexical representation; raw HTTP source or server-side frozen source still required for full SHA check; no hash rule changed",
+  "worldId": "14285400470314357154",
+  "mapName": "Carla/Maps/Town10HD_Opt",
+  "nativeRefCount": 159,
+  "actors": [
+    {
+      "actorId": "actor-e63415dd-2e35-4047-8819-84c5160c3373",
+      "role": "ego",
+      "blueprintId": "vehicle.tesla.model3",
+      "assetId": "carla-native-33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "assetVersion": 1,
+      "assetDigest": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "catalogReferenceMatches": true,
+      "blueprintManifestShaMatches": true,
+      "routeCount": 0
+    },
+    {
+      "actorId": "actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a",
+      "role": "traffic",
+      "blueprintId": "vehicle.tesla.model3",
+      "assetId": "carla-native-33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "assetVersion": 1,
+      "assetDigest": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "catalogReferenceMatches": true,
+      "blueprintManifestShaMatches": true,
+      "routeCount": 0
+    }
+  ],
+  "backendSourceLockChangedFiles": [],
+  "formalRunCountClaimed": 0,
+  "engineVerifiedClaimed": false,
+  "productionAccepted": false
+}

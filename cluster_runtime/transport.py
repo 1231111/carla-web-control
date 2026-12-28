@@ -6,6 +6,7 @@ import http.client
 import json
 import math
 import os
+import re
 from pathlib import Path
 import ssl
 import threading
@@ -99,7 +100,9 @@ class Endpoint:
 
     def request(self, method, path, body=None, *, timeout=1.5, max_bytes=65536,
                 headers=None, accept="application/json"):
-        if not path.startswith("/internal/v1/") or not 0 < timeout <= 30 or max_bytes < 0:
+        receipt_path = bool(re.fullmatch(r"/internal/v1/exam/slots/[A-Za-z0-9_.-]+/(?:frame|shadow/[A-Za-z0-9_.-]+/frame)", path))
+        maximum_timeout = 30.5 if receipt_path else 30
+        if not path.startswith("/internal/v1/") or not 0 < timeout <= maximum_timeout or max_bytes < 0:
             raise ValueError("Invalid internal service request")
         deadline = time.monotonic() + timeout
         if time.monotonic() - getattr(self._local, "last_used", 0) > 10:
@@ -190,7 +193,7 @@ class Endpoint:
             self.verify(service, timeout=timeout)
 
 
-def service_app(service, token, *, ready=None, read_token=None):
+def service_app(service, token, *, ready=None, read_token=None, sensor_token=None):
     from fastapi import FastAPI
     from fastapi.responses import JSONResponse
     from starlette.concurrency import run_in_threadpool
@@ -202,6 +205,9 @@ def service_app(service, token, *, ready=None, read_token=None):
     capability = "/internal/v1/capabilities"
     writer = ("Bearer " + token).encode("ascii")
     reader = ("Bearer " + (read_token or token)).encode("ascii")
+    if sensor_token is not None and sensor_token in {token,read_token}:
+        raise ValueError("Sensor-only credentials must be independent of evidence credentials")
+    sensor_reader = ("Bearer " + sensor_token).encode("ascii") if sensor_token else None
     slots = threading.BoundedSemaphore(12)
 
     @app.middleware("http")
@@ -219,6 +225,14 @@ def service_app(service, token, *, ready=None, read_token=None):
         can_write = hmac.compare_digest(value, writer)
         if request.method == "GET" and not path.endswith("/watermarks"):
             allowed = hmac.compare_digest(value, reader) or (path == capability and can_write)
+            if service == "archive" and re.fullmatch(
+                    r"/internal/v1/exam/(?:runs/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}/execution|execution-worlds/[0-9]{1,20})", path):
+                # Runtime writers need only their bounded execution receipts
+                # to reconcile unknown ACKs. Full archive/blob reads retain
+                # their independent reader/sensor-only capabilities.
+                allowed = allowed or can_write
+            if sensor_reader is not None and re.fullmatch(r"/internal/v1/exam/runs/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}/blobs/[0-9a-f]{64}",path):
+                allowed = allowed or hmac.compare_digest(value,sensor_reader)
         else:
             allowed = can_write
         if not allowed:

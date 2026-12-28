@@ -1,0 +1,279 @@
+{
+  "contractVersion": "aw-hil.run-lifecycle-formal-independent-review/1",
+  "runId": "39103779-dada-484a-ba82-23862792d7eb",
+  "taskId": "9510fa44-3862-41f7-b2a0-5985cce124d3",
+  "executionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+  "worldId": "14285400470314357154",
+  "preFrozenFrameCount": 80,
+  "actualFrameCount": 80,
+  "frameRange": [
+    1563217647,
+    1563217726
+  ],
+  "seed": 29001,
+  "claim": {
+    "contractVersion": "aw-hil.exam-execution-admission/1",
+    "executionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+    "frozenSha256": "d081324faed99d745103c0b13effa16fe421e71ff8055431ee8a5745c418fb8e",
+    "runId": "39103779-dada-484a-ba82-23862792d7eb",
+    "worldId": "14285400470314357154"
+  },
+  "release": {
+    "claimSha256": "3c43f5f49787106d5f729c95ef6e7d7b66a7e5276053253ac219797c859b78d0",
+    "cleanupConfirmed": true,
+    "contractVersion": "aw-hil.exam-execution-release/1",
+    "executionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+    "frozenSha256": "d081324faed99d745103c0b13effa16fe421e71ff8055431ee8a5745c418fb8e",
+    "reason": "native cleanup and exact terminal seal independently read back",
+    "runId": "39103779-dada-484a-ba82-23862792d7eb",
+    "sealSha256": "367c2e42a830d959514d76416ffacb583b03bc662891d80adf0ee6b36589ce1f",
+    "worldId": "14285400470314357154"
+  },
+  "originalFileSha256": {
+    "claim": "3c43f5f49787106d5f729c95ef6e7d7b66a7e5276053253ac219797c859b78d0",
+    "release": "e83ddecbfd0924eb6df4a5ac20bff1084df9c0050bc5b9440f1b4b21e54f6858",
+    "sealed": "367c2e42a830d959514d76416ffacb583b03bc662891d80adf0ee6b36589ce1f",
+    "frozen": "d081324faed99d745103c0b13effa16fe421e71ff8055431ee8a5745c418fb8e"
+  },
+  "apiHttpStatus": {
+    "archive": 200,
+    "evaluation": 200,
+    "replay": 200,
+    "start": 200
+  },
+  "counts": {
+    "checkpointsExact": 80,
+    "nativeVehicleFrames": 80,
+    "completeMandatoryReceipts": 80,
+    "sourceReceipts": 160,
+    "independentSatPairs": 80,
+    "candidateExchanges": 80,
+    "truthFreeCandidateInputs": 80,
+    "matchingNativeControlReadbacks": 80
+  },
+  "frameSealHashesAllExact": true,
+  "rawObbIndependentSAT": {
+    "method": "15 normalized axes, raw native OBBs; no production SAT helper imported",
+    "minimumSignedGapM": 7.3047481623070665,
+    "maximumGapErrorM": 0.0,
+    "maximumDepthErrorM": 0.0,
+    "maximumAxesError": 2.220446049250313e-16,
+    "maximumPoint05StepErrorSec": 7.450580569168253e-10
+  },
+  "sameRunReplayExact": true,
+  "allOriginalCheckpointsExactNativeReplay": true,
+  "evaluationCheckpointsExactlyEqualSealedFrames": true,
+  "evaluationRevisionSha256": "d13501100fb2061b1e980586746c5e66c27c7e3c2e3b8a894cd4fb680ff46c81",
+  "finalEvaluationVerdict": "passed",
+  "safetyObservation": {
+    "contractVersion": "aw-hil.safety-evaluation/2",
+    "vehicles": [
+      {
+        "vehicleId": "ego",
+        "complete": true,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 0,
+        "observedEventCount": 0,
+        "geometryOverlapCount": 0,
+        "status": "passed",
+        "pathAgreement": true,
+        "reasons": [],
+        "eventDiagnostics": {
+          "late": 0,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 0,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "geometryOverlapRefs": [],
+        "observedEventRefs": []
+      }
+    ],
+    "complete": true,
+    "eventDrainRequired": false
+  },
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  },
+  "worldRestoration": {
+    "confirmed": true,
+    "remainingParticipantIds": [],
+    "settings": {
+      "fixed_delta_seconds": {
+        "matched": true,
+        "observed": null,
+        "requested": null
+      },
+      "max_substep_delta_time": {
+        "matched": true,
+        "observed": 0.01,
+        "requested": 0.01
+      },
+      "max_substeps": {
+        "matched": true,
+        "observed": 10,
+        "requested": 10
+      },
+      "no_rendering_mode": {
+        "matched": true,
+        "observed": false,
+        "requested": false
+      },
+      "substepping": {
+        "matched": true,
+        "observed": true,
+        "requested": true
+      },
+      "synchronous_mode": {
+        "matched": true,
+        "observed": false,
+        "requested": false
+      }
+    },
+    "worldId": "14285400470314357154"
+  },
+  "duplicateStarts": {
+    "sameProcess": {
+      "httpStatus": 200,
+      "returnedOriginalExecutionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+      "returnedTerminalState": "completed",
+      "returnedOriginalFrameCount": 80,
+      "released": true,
+      "noNewPermitEvidence": "original execution/result retained, one immutable claim, unchanged claim/release/seal and frame count",
+      "reviewMatchesOriginalFiles": true
+    },
+    "afterRestart": {
+      "httpStatus": 200,
+      "returnedOriginalExecutionId": "f69f88f1-7cde-40d3-be9a-3a6d975f59c2",
+      "returnedTerminalState": "completed",
+      "returnedOriginalFrameCount": 80,
+      "released": true,
+      "noNewPermitEvidence": "original execution/result retained, one immutable claim, unchanged claim/release/seal and frame count",
+      "reviewMatchesOriginalFiles": true
+    }
+  },
+  "controlledRestart": {
+    "beforePids": {
+      "platform": 36116,
+      "gateway": 10276,
+      "archive": 24580
+    },
+    "afterPids": {
+      "platform": [
+        37728
+      ],
+      "gateway": [
+        10284
+      ],
+      "archive": [
+        30212
+      ]
+    },
+    "oldArchiveInstanceId": "e26a78f3-0711-4a87-a8ff-e9bc9cb9b397",
+    "newArchiveInstanceId": "2d1ce1d2-dc9f-4673-a128-20f6b1bd138f",
+    "worldRetained": true,
+    "credentialsUnchanged": true,
+    "durableStatusBeforeDuplicateMatchesOriginal": true
+  },
+  "legacyArchiveEvaluationCompatibility": [
+    {
+      "label": "policy-baseline",
+      "runId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-late-within",
+      "runId": "514f0355-5911-4bb6-9d1c-f90fa0072f78",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-late-beyond",
+      "runId": "da71cb6c-acbd-4e78-9306-d6d1866a6dc2",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-drop",
+      "runId": "ff174d62-13c6-4931-a127-bfb149b0ab9f",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-duplicate-same",
+      "runId": "58b47ca5-9323-4d34-a42a-9b230b360543",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-duplicate-conflict",
+      "runId": "bf513c8d-e40d-41f2-8cbc-33b07535184f",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "policy-zero",
+      "runId": "26897ada-c2cd-4944-93cc-f89f4aeeed1e",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "baseline-108",
+      "runId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "known-drop-108",
+      "runId": "c3a752ff-468a-4271-b4fb-253b65326dd4",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "late-flip-108",
+      "runId": "029bc076-607c-48f3-a68b-8f2096b5bb82",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    },
+    {
+      "label": "static-calibration-01",
+      "runId": "f5641d92-8baa-410f-8463-238bfa297e53",
+      "archiveExactUnderCurrentReader": true,
+      "evaluationPayloadExactUnderCurrentSource": true,
+      "historyWritten": false
+    }
+  ],
+  "auditErrors": [],
+  "scopeLimits": [
+    "This verifies one successful native formal lifecycle and completed-Run duplicate admission before/after controlled restart; not an active-Run gateway kill/recovery acceptance.",
+    "The zero-contact result covers the frozen two-vehicle OBB/event snapshot scope, not swept volume or all static-map collision geometry.",
+    "Only derived review JSON/MD were written; no source/original evidence/service/world/account operation by this reviewer."
+  ],
+  "productionAccepted": false
+}

@@ -21,6 +21,7 @@ GLB 原件走独立有界 `actor-asset-files` 存储，不复用 OpenDRIVE 源�
 | 操作 | 场景网关端点 | 平台权威端点/请求 |
 |---|---|---|
 | 列表 | `GET /api/v1/scene-editor/assets?kind=...` | `GET /api/v1/resources/actor-assets`，返回 `{assets,total}` |
+| 原生只读目录 | `GET /api/v1/scene-editor/assets/native-source` | `GET /api/v1/resources/actor-assets/native-source`；从真实网关读取完整 `aw-hil.official-native-source/1`，无第二资产库，无客户端来源覆盖 |
 | 版本详情 | `GET /api/v1/scene-editor/assets/{assetId}?version=n` | 相同后缀；缺省读最新；重复 version 拒绝 |
 | 上传 | `POST /api/v1/scene-editor/assets/files` | `/api/v1/resources/actor-assets/files`；二进制体与唯一 `X-Asset-Sha256` 必填 |
 | 上传读回 | `GET /api/v1/scene-editor/assets/files/{sha256}` | 相同后缀，仅供已认证的登记前读回 |
@@ -36,5 +37,11 @@ GLB 原件走独立有界 `actor-asset-files` 存储，不复用 OpenDRIVE 源�
 错误信封含相同 contract、HTTP 一致 code、中文 message、`data:null,outcomeUnknown,operation`。400/401/403/409/410/412/413/422/428 是明确输入/权限/条件/原件错误；无条件更新 428，旧条件 412。持久化前失败 503 且不确认写入，copy-on-write 不更改已发布内存或历史。`persist(record,previous)` 回调必须只做持久化，持久化成功后由 Registry 发布内存；部署限定唯一管理写入进程，不能启动第二 worker 对同一文件集合写入。
 
 每次成功写入必须经平台必需审计确认后返回。数据已落盘而审计失败、写入后的读回失败，或网关转发写入后发生断网/超时/5xx/无效回执，返回 `outcomeUnknown:true` 并给出可核对的 operation；已落盘数据保留，禁止虚假回滚、自动重发。明确平台 4xx 且 `outcomeUnknown:false` 才可按确定拒绝处理。客户端先按 assetId+version 或文件摘要核对，再由操作者决定后续动作；重复创建409、重复旧条件更新412、重复退役409，不重复执行已确认写入。
+
+原生目录沿用认证信封，`data.contractVersion=aw-hil.native-asset-catalog/1`，含完整 `source`、其 `official_hash` 的 `sourceSha256`、精确 `assets` 和 `productionAccepted:false`。目录整体信封上限 8 MiB（数据预留 64 KiB 信封预算），原生 source 自身上限 4 MiB；不得截断来源、伪造 GLB 或借自制资产 ID。`assetDigest` 是完整蓝图或地图灯 manifest 摘要；`assetId=carla-native-<同64hex>`，`assetVersion=1`。支持车辆、行人、具体 `static.prop.*`（排除需外部几何参数的 `static.prop.mesh`），及带精确 `nativeBinding` 的现有地图灯。`static.trigger.*` 等世界触发体不作为障碍物提供或接纳。自制登记保留该命名空间；历史自制同名碰撞也拒绝原生资格。
+
+编辑文档显式 `provenance.source=carla-official-editor/1`、`sourceSha256` 绑定完整来源；原生与自制可以在同一完整文档保存/发布。每个自制对象仍过唯一登记、真实原件、坐标及精确版本检查，不继承原生资格。保存/发布与正式预检/冻结/启动分别重新读取实际源（异步边界 30 秒有限时限）；地图/世界/天气/目录或灯时长改变须显式另发版本。历史 GET 仅严格校验文档与引用元数据，不访问 CARLA，不授予 `engineVerified` 或当前世界执行资格。
+
+正式运行重用已发布编辑器的原场景 ID、精确版本 ID、完整快照和文档摘要，不二次发布 UUID、不运行时填补摘要。自制未审核/未原生资格、混合运行未接入、标线语义未接入、主车双控制分别明确拒绝。手动天气设计可保存，现原生运行只保留并回读默认天气；与原生默认不同的手动天气以 `native_weather_edit_not_integrated` 阻断，不静默生效。原生道路摩擦设计值无写入支持，不等同真实回读。
 
 `productionAccepted=false`；本契约及单机多进程测试不代表 CARLA 实机、集群性能或生产验收通过。

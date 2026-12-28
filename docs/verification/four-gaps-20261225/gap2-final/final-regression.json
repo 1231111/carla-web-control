@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-27T11:17:03.346972+00:00",
+  "groups": [
+    {
+      "name": "simulation",
+      "cwd": "modules/simulation/services/simulation-service",
+      "tests": [
+        "tests/test_exam_script_integration.py",
+        "tests/test_cloud_exam_runtime.py",
+        "tests/test_official_native_source.py",
+        "tests/test_exam_sensor_preflight.py",
+        "tests/test_exam_frames.py",
+        "tests/test_native_safety_geometry.py",
+        "tests/test_safety_observation_receipts.py",
+        "tests/test_exam_safety_runtime_integration.py",
+        "tests/test_event_delivery_channel.py",
+        "tests/test_event_delivery_integration.py"
+      ],
+      "exitCode": 0,
+      "summary": "170 passed, 2 warnings in 2.25s"
+    },
+    {
+      "name": "archive",
+      "cwd": "modules/data_storage/services/archive-service",
+      "tests": [
+        "tests/test_safety_receipt_archive.py",
+        "tests/test_exam_archive.py",
+        "tests/test_exam_archive_v2.py",
+        "tests/test_exam_cloud_archive.py",
+        "tests/test_exam_switch_archive.py",
+        "tests/test_safety_verdict_archive.py"
+      ],
+      "exitCode": 0,
+      "summary": "90 passed in 5.12s"
+    },
+    {
+      "name": "platform",
+      "cwd": "modules/platform/services/platform-api",
+      "tests": [
+        "modules/platform/modules/evaluation/tests/test_safety_verdict_trace.py",
+        "modules/platform/modules/evaluation/tests/test_safety_event_delivery.py",
+        "modules/platform/modules/evaluation/tests/test_safety_geometry_v2.py",
+        "modules/platform/modules/evaluation/tests/test_exam_evaluation.py",
+        "modules/platform/modules/evaluation/tests/test_exam_collision_script.py",
+        "modules/platform/modules/evaluation/tests/test_script_evaluation.py",
+        "modules/platform/modules/evaluation/tests/test_cloud_conflict_truth.py",
+        "modules/platform/modules/tasks/tests/test_exam_tasks.py",
+        "modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+        "modules/platform/modules/tasks/tests/test_exam_facade_boundaries.py"
+      ],
+      "exitCode": 0,
+      "summary": "192 passed, 2 warnings, 34 subtests passed in 3.88s"
+    }
+  ],
+  "sourceSnapshot": {
+    "cluster_runtime/safety_observation.py": "b623f8761e1c9a71b1ccafa2edc650707886c4a84336273e404c2db40cf43b57",
+    "modules/simulation/services/simulation-service/application/runtime/exam_runtime.py": "7ca972ff689a9ac9b1d5981208e338302533dbedac130c1873fb567f1fc6ef19",
+    "modules/simulation/services/simulation-service/application/runtime/collision_evidence.py": "cb5dae9e36fefc1beca08783fa81395e19c2bcb7de5515c10bb6df53753a5a66",
+    "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/exam_tasks.py": "c6679db64c15ad0bfe18709cdb47fb68aa48a1d63ac39177c669170da1aa60ba",
+    "modules/platform/services/platform-api/modules/platform/modules/evaluation/domain/exam_evaluation.py": "a7d53e901e36318edc4d35e5a885c6a410e70af37cfc3c35018a9a99e19ea10f",
+    "modules/data_storage/services/archive-service/cold_archive/exam_archive.py": "6ed6ff145b5a5d9dd108c8bc6a3137eddcd43cd45a629db38a65a0b7b5dcf209"
+  },
+  "productionAccepted": false
+}

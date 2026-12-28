@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cloneSceneValue, type SceneActor } from './sceneDocument'
+import { nativeReference } from './nativeAssets'
 import { normalizeSceneScript, scriptMetrics, type SceneScript, type ScriptAction, type ScriptEvent, type ScriptMetric, type ScriptTrigger } from './sceneScript'
 const props = defineProps<{ actor?: SceneActor; actors: readonly SceneActor[]; script?: SceneScript; readonly: boolean; eventId?: string; revision: number }>()
 const emit = defineEmits<{ actor: [value: SceneActor]; script: [value: SceneScript]; advanced: []; dirty: [value: boolean] }>()
@@ -14,6 +15,15 @@ watch(() => props.eventId, value => { if (value) { reset(); tab.value = 'events'
 const events = computed(() => script.value?.events.filter(e => props.eventId ? e.id === props.eventId : props.actor ? e.actorId === props.actor.id : true) || [])
 const rules = computed(() => script.value?.evaluations.filter(r => !props.actor || r.actorId === props.actor.id || r.targetId === props.actor.id) || [])
 const targets = computed(() => props.actors.filter(a => a.role !== 'ego'))
+function addRoutePoint() {
+  if (!actor.value || props.readonly || actor.value.role === 'static') return
+  const { x, y, z } = actor.value.pose
+  actor.value.route.push({ x, y, z }); changed.value = true
+}
+function removeRoutePoint(index: number) {
+  if (!actor.value || props.readonly || actor.value.role === 'static' || index < 0 || index >= actor.value.route.length) return
+  actor.value.route.splice(index, 1); changed.value = true
+}
 function id(prefix: string) { return prefix + '-' + crypto.randomUUID() }
 function addEvent() {
   if (!script.value) return
@@ -40,7 +50,7 @@ function changeMetric(rule: SceneScript['evaluations'][number], metric: ScriptMe
   rule.metric = metric; rule.comparison = metric === 'minimum-gap' ? 'at-least' : 'at-most'; delete rule.targetId; delete rule.stopLineId; delete rule.overtaking
   if (['minimum-gap', 'overtaking-time'].includes(metric)) rule.targetId = props.actors.find(a => a.id !== rule.actorId)?.id
   if (['red-light-violations', 'stop-before-line'].includes(metric)) rule.stopLineId = script.value?.stopLines[0]?.id
-  if (metric === 'overtaking-time') rule.overtaking = { triggerDistanceM: 25, earliestLaneChangeS: 2, targetLane: { roadId: '', laneId: -1 }, maxAccelerationMps2: 3, completionGapM: 8 }
+  if (metric === 'overtaking-time') rule.overtaking = { triggerDistanceM: 25, earliestLaneChangeS: 2, targetLane: { roadId: '', laneId: -1 }, maxAccelerationMps2: 3, completionGapM: 8, returnToOriginLane: true }
   changed.value = true
 }
 function addLine() {
@@ -63,8 +73,8 @@ function apply() {
         <template v-else>
           <label>名称<input v-model="actor.name" maxlength="256"/></label>
           <label>初始速度 (m/s)<input type="number" v-model.number="actor.speedMps" min="0" :max="actor.kind==='pedestrian'?3:60" step="0.1" :disabled="actor.role==='static'"/></label>
-          <div class="grid"><label v-for="k in ['x','y','z','yawDeg'] as const" :key="k">{{ k==='yawDeg'?'航向 (°)':k+' (m)' }}<input type="number" v-model.number="actor.pose[k]" step="0.1"/></label></div>
-          <template v-if="actor.role!=='static'"><h4>路线 · {{ actor.route.length }} 点</h4><p v-if="actor.role==='ego'">路线仅作导航目标，不得给主车设置事件控制。</p><p>画布工具选择“路线”可画点、拖点；下方可精确编辑。</p><div v-for="(p,i) in actor.route" :key="i" class="point"><b>{{ i+1 }}</b><input v-for="k in ['x','y','z'] as const" :key="k" :aria-label="`路线点${i+1}${k}`" type="number" v-model.number="p[k]" step="0.1"/><button @click="actor.route.splice(i,1)">删</button></div><button @click="actor.route.push({...actor.pose})">添加路线点</button></template>
+          <div class="grid"><label v-for="k in ['x','y','z','yawDeg'] as const" :key="k">{{ k==='yawDeg'?'航向 (°)':k+' (m)' }}<input type="number" v-model.number="actor.pose[k]" step="0.1" :disabled="!!actor.nativeBinding"/></label></div>
+          <p v-if="actor.nativeBinding">地图原生灯位姿固定，不支持移动或旋转；不是可重新摆放的自制灯。</p><template v-if="actor.role!=='static'"><h4>路线 · {{ actor.route.length }} 点</h4><p v-if="actor.role==='ego'&&nativeReference(actor)">当前原生正式运行要求主车路线为空；非空路线或行为会在预检被 native_vut_double_control 阻断。请在正式任务的 task.route 配置并冻结被测对象导航目标，主车由被测对象控制。</p><p v-else-if="actor.role==='ego'">路线仅作导航目标，不得给主车设置事件控制。</p><p>画布工具选择“路线”可画点、拖点；下方可精确编辑。</p><div v-for="(p,i) in actor.route" :key="i" class="point"><b>{{ i+1 }}</b><input v-for="k in ['x','y','z'] as const" :key="k" :aria-label="`路线点${i+1}${k}`" type="number" v-model.number="p[k]" step="0.1"/><button @click="removeRoutePoint(i)">删</button></div><button @click="addRoutePoint">添加路线点</button></template>
           <button @click="emit('advanced')">详细对象编辑</button>
           <details><summary>精确资产证据</summary><p>{{ actor.assetId }} @ {{ actor.assetVersion }}</p><code>{{ actor.assetDigest || '旧文档未锁定原件摘要' }}</code><p>登记成功不代表已完成原生加载或测试。</p></details>
         </template>
@@ -98,7 +108,7 @@ function apply() {
           <label v-if="['minimum-gap','overtaking-time'].includes(r.metric)">参照对象<select v-model="r.targetId"><option v-for="a in actors.filter(a=>a.id!==r.actorId)" :key="a.id" :value="a.id">{{ a.name }}</option></select></label>
           <label v-if="['red-light-violations','stop-before-line'].includes(r.metric)">停止线<select v-model="r.stopLineId"><option v-for="l in script?.stopLines" :key="l.id" :value="l.id">{{ l.name }}</option></select></label>
           <label>{{ r.comparison==='at-least'?'至少':'不超过' }} ({{ scriptMetrics[r.metric].unit }})<input type="number" min="0" step="0.1" v-model.number="r.threshold"/></label>
-          <template v-if="r.overtaking"><div class="grid"><label>超车触发距离 (m)<input type="number" v-model.number="r.overtaking.triggerDistanceM"/></label><label>最早变道时机 (s)<input type="number" v-model.number="r.overtaking.earliestLaneChangeS"/></label><label>目标 roadId<input v-model="r.overtaking.targetLane.roadId"/></label><label>目标 laneId<input type="number" v-model.number="r.overtaking.targetLane.laneId"/></label><label>加速度上限 (m/s²)<input type="number" step="0.1" v-model.number="r.overtaking.maxAccelerationMps2"/></label><label>超越净距 (m)<input type="number" v-model.number="r.overtaking.completionGapM"/></label></div></template>
+          <template v-if="r.overtaking"><div class="grid"><label>超车触发距离 (m)<input type="number" v-model.number="r.overtaking.triggerDistanceM"/></label><label>最早变道时机 (s)<input type="number" v-model.number="r.overtaking.earliestLaneChangeS"/></label><label>目标 roadId<input v-model="r.overtaking.targetLane.roadId"/></label><label>目标 laneId<input type="number" v-model.number="r.overtaking.targetLane.laneId"/></label><label>加速度上限 (m/s²)<input type="number" step="0.1" v-model.number="r.overtaking.maxAccelerationMps2"/></label><label>超越净距 (m)<input type="number" v-model.number="r.overtaking.completionGapM"/></label><label><input type="checkbox" v-model="r.overtaking.returnToOriginLane"/>完成超越后回原车道</label></div></template>
           <label class="check"><input type="checkbox" v-model="r.required"/>此规则必须通过</label><button @click="script!.evaluations=script!.evaluations.filter(row=>row.id!==r.id)">删除规则</button>
         </article>
       </template>

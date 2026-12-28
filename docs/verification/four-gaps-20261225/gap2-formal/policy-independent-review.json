@@ -1,0 +1,1647 @@
+{
+  "kind": "independent-read-only-formal-event-delivery-policy-review",
+  "runs": [
+    {
+      "label": "policy-baseline",
+      "runId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "taskId": "58bb1081-fff8-439a-bcaa-b7a221e70e14",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1287434356,
+        1287434535
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": null,
+      "faultEvidence": null,
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 176,
+      "envelopeDispositions": {
+        "delivered": 174,
+        "late": 2
+      },
+      "acceptedFormalEventCount": 174,
+      "acceptedFormalPerSource": {
+        "collision:ego": 87,
+        "collision:lead": 87
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [],
+      "diagnosticNotPromoted": [],
+      "eventDiagnostics": {
+        "late": 2,
+        "duplicate": 0,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 0,
+        "withinGrace": 2,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 174,
+        "observedEventCount": 174,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 2,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 2,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 2,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 2,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "bb80055f005f028087dc6603d76ac6a95e136941cc719b16669af5a899f742df",
+        "sealedRawSha256": "f017a7a14420ba088d283b9fcc9bf68b4cd4b09902ff6ff1b35a885a9ab4731b",
+        "replayExact": true,
+        "evaluationRevisionSha256": "18b964437d63715812950d5e4f0af7bdc568d7135f20a15b2eef9ac84694e85c"
+      },
+      "fileSha256": {
+        "policy-baseline-archive.json": "b725231ce15cd7baa686977b5a7028d7ea6da546de22b62fe8cf83e467cfbbc9",
+        "policy-baseline-replay.json": "94a78af158b96f3467de69ad038a46794c10623e40f4910172204a354052398c",
+        "policy-baseline-evaluation.json": "3909922ce75a9ddc1f21be3efff1ccc7bd2ba95103519b0028773cde8fa7c590",
+        "policy-baseline-task.json": "a051094163e4a840e00f5cc492cc9d49951ec94f6f6e950baa8e6b531c61362c"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": false,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false
+    },
+    {
+      "label": "policy-drop",
+      "runId": "ff174d62-13c6-4931-a127-bfb149b0ab9f",
+      "taskId": "a6822de4-3713-4400-8f1e-412dc3558a10",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1286879126,
+        1286879305
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": {
+        "kind": "drop",
+        "participantId": "ego"
+      },
+      "faultEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 1,
+        "kind": "drop",
+        "nativeCallbacksOnly": true,
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 176,
+      "envelopeDispositions": {
+        "dropped": 1,
+        "delivered": 173,
+        "late": 2
+      },
+      "acceptedFormalEventCount": 173,
+      "acceptedFormalPerSource": {
+        "collision:lead": 87,
+        "collision:ego": 86
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [
+        {
+          "event": {
+            "actorId": "137",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 0,
+              "disposition": "dropped",
+              "graceFrames": 2,
+              "ingressFrameId": 1286879217,
+              "payloadSha256": "b33379b0bc41785f1e63546b80083c920a361e583d255faa32e87b58fb61b4d3",
+              "rawEvent": {
+                "actorId": "137",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1286879217,
+                "impulse": {
+                  "x": -2978.68603515625,
+                  "y": 8.31533145904541,
+                  "z": 8.259820938110352
+                },
+                "nativeTimestampSec": 179741.39254242182,
+                "otherActorId": "139",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 179741.39254242182,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1286879217,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1286879217,
+            "impulse": {
+              "x": -2978.68603515625,
+              "y": 8.31533145904541,
+              "z": 8.259820938110352
+            },
+            "nativeTimestampSec": 179741.39254242182,
+            "otherActorId": "139",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 179741.39254242182,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1286879217,
+          "kind": "missing",
+          "reason": "frozen-observation-fault:drop-native-callback",
+          "receivedAtFrameId": 1286879217,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "diagnosticNotPromoted": [
+        {
+          "sourceId": "collision:ego",
+          "sequence": 1,
+          "kind": "missing",
+          "disposition": "dropped"
+        }
+      ],
+      "eventDiagnostics": {
+        "late": 2,
+        "duplicate": 0,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 1,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 0,
+        "withinGrace": 2,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": false,
+        "eventDrainRequired": false,
+        "collisionCount": 173,
+        "observedEventCount": 173,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "native event source/diagnostic evidence unavailable or anomalous",
+          "event delivery integrity insufficient",
+          "terminal event anomalies/loss",
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 2,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 1,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 2,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "native event source/diagnostic evidence unavailable or anomalous; event delivery integrity insufficient; terminal event anomalies/loss; geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 2,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 1,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 2,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "24c1d8bb0edf931cf54e3d4924ad2e9e3480fdf2c1cb1954a3561e0f941a687a",
+        "sealedRawSha256": "4baddf5c720165bbb83fb8408688a071b92439cee6037b891a805d0243ea502a",
+        "replayExact": true,
+        "evaluationRevisionSha256": "b3a1d76a44b5818786462a2b7c39ff67516f31f8cfae86150a90e6af0f4bdb3f"
+      },
+      "fileSha256": {
+        "policy-drop-archive.json": "f8eaaf19bb77562145a27deeba06883deccebb54b8d1839067c3863e8bb5b0de",
+        "policy-drop-replay.json": "7a535865e797ac0e4899566d959a8a71ce089a16bfd836c1ec4d87849d0cd229",
+        "policy-drop-evaluation.json": "94fe280ff55d722f5dc43c9494dc6e61b46ea84bc9d0dc925b428c3aeaaae70c",
+        "policy-drop-task.json": "375a2ea7812f8daac8d6461ebc0afa3aab29e1d05f332b1b5e2acb50bad02216"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": true,
+        "dropWithIndependentGeometryPositiveFormal": true,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false,
+      "droppedEventFrameGeometry": {
+        "frameId": 1286879217,
+        "relativeFrameId": 91,
+        "overlap": false,
+        "signedGapM": 0.002953867902811602,
+        "otherSourceDeliveredEventsAtFrame": [
+          "collision:lead"
+        ]
+      }
+    },
+    {
+      "label": "policy-duplicate-conflict",
+      "runId": "bf513c8d-e40d-41f2-8cbc-33b07535184f",
+      "taskId": "9e30d95a-7fe2-412e-bd9a-3d88d712a37d",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1287226266,
+        1287226445
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": {
+        "conflicting": true,
+        "kind": "duplicate",
+        "participantId": "ego"
+      },
+      "faultEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": true,
+        "delayFrames": 1,
+        "kind": "duplicate",
+        "nativeCallbacksOnly": true,
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 177,
+      "envelopeDispositions": {
+        "delivered": 174,
+        "conflicting-duplicate": 1,
+        "late": 2
+      },
+      "acceptedFormalEventCount": 174,
+      "acceptedFormalPerSource": {
+        "collision:ego": 87,
+        "collision:lead": 87
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [
+        {
+          "event": {
+            "actorId": "145",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "conflictingPayload": {
+                "event": {
+                  "actorId": "145",
+                  "completeness": "observed",
+                  "contractVersion": "aw-hil.safety-event/1",
+                  "frameId": 1287226357,
+                  "impulse": {
+                    "x": 2978.68603515625,
+                    "y": 8.31533145904541,
+                    "z": 8.259820938110352
+                  },
+                  "nativeTimestampSec": 179810.465174634,
+                  "otherActorId": "147",
+                  "sequence": 1,
+                  "sequenceKind": "callback-receive-order",
+                  "simTimeSec": 179810.465174634,
+                  "sourceId": "collision:ego"
+                },
+                "source": "channel-conflict"
+              },
+              "delayFrames": 0,
+              "disposition": "conflicting-duplicate",
+              "graceFrames": 2,
+              "ingressFrameId": 1287226357,
+              "payloadSha256": "15d95c7f7e757356f69d6cdc3fc55dc30c1c5f38f616fcc5306eae33b39532cd",
+              "rawEvent": {
+                "actorId": "145",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1287226357,
+                "impulse": {
+                  "x": -2978.68603515625,
+                  "y": 8.31533145904541,
+                  "z": 8.259820938110352
+                },
+                "nativeTimestampSec": 179810.465174634,
+                "otherActorId": "147",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 179810.465174634,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1287226357,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1287226357,
+            "impulse": {
+              "x": -2978.68603515625,
+              "y": 8.31533145904541,
+              "z": 8.259820938110352
+            },
+            "nativeTimestampSec": 179810.465174634,
+            "otherActorId": "147",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 179810.465174634,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1287226357,
+          "kind": "duplicate",
+          "reason": "frozen-observation-fault:conflicting-duplicate",
+          "receivedAtFrameId": 1287226357,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "diagnosticNotPromoted": [
+        {
+          "sourceId": "collision:ego",
+          "sequence": 1,
+          "kind": "duplicate",
+          "disposition": "conflicting-duplicate"
+        }
+      ],
+      "eventDiagnostics": {
+        "late": 2,
+        "duplicate": 1,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 1,
+        "withinGrace": 2,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": false,
+        "eventDrainRequired": false,
+        "collisionCount": 174,
+        "observedEventCount": 174,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "native event source/diagnostic evidence unavailable or anomalous",
+          "event delivery integrity insufficient",
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 2,
+          "duplicate": 1,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 1,
+          "withinGrace": 2,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "native event source/diagnostic evidence unavailable or anomalous; event delivery integrity insufficient; geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 2,
+              "duplicate": 1,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 1,
+              "withinGrace": 2,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "67009993660d6297b0826219fa2c64ac82db3f194e4a19470a6f332edc5fdabc",
+        "sealedRawSha256": "9a17e242d7dd440f9ea1dd68e6b9b5b1e4855a3ad65afd44254eff0bf5954680",
+        "replayExact": true,
+        "evaluationRevisionSha256": "ea7d91f437e3a32816836d47e5939ed606e89b70a3cb4250f2302c08530cfb92"
+      },
+      "fileSha256": {
+        "policy-duplicate-conflict-archive.json": "465b93bce3a69b3dc8ea60951003af0c8743430063551cc72c8fc91cb4e6065a",
+        "policy-duplicate-conflict-replay.json": "2ff82f94bef4bd5576de6c51a5572da9720be30620e98c252d89d247fb3ab6cd",
+        "policy-duplicate-conflict-evaluation.json": "6431aae23337e3d68b6db6708f055991929c4cbab6911fdba80fef5df447000c",
+        "policy-duplicate-conflict-task.json": "9b34a9c0df14faeed53e0534979fd220954d111cb41e4ea1ea618ab3c1054da1"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": true,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false
+    },
+    {
+      "label": "policy-duplicate-same",
+      "runId": "58b47ca5-9323-4d34-a42a-9b230b360543",
+      "taskId": "ba32d51c-1fab-4e25-9f5a-9afd0b464f27",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1287067204,
+        1287067383
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": {
+        "conflicting": false,
+        "kind": "duplicate",
+        "participantId": "ego"
+      },
+      "faultEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 1,
+        "kind": "duplicate",
+        "nativeCallbacksOnly": true,
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 177,
+      "envelopeDispositions": {
+        "delivered": 174,
+        "duplicate": 1,
+        "late": 2
+      },
+      "acceptedFormalEventCount": 174,
+      "acceptedFormalPerSource": {
+        "collision:ego": 87,
+        "collision:lead": 87
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [
+        {
+          "event": {
+            "actorId": "141",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 0,
+              "disposition": "duplicate",
+              "graceFrames": 2,
+              "ingressFrameId": 1287067295,
+              "payloadSha256": "89b7820b63d96532dccc8566987b71a88a0a4ae808ee2ce2cc6690221d99adbf",
+              "rawEvent": {
+                "actorId": "141",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1287067295,
+                "impulse": {
+                  "x": -2978.68603515625,
+                  "y": 8.31533145904541,
+                  "z": 8.259820938110352
+                },
+                "nativeTimestampSec": 179778.5063277781,
+                "otherActorId": "143",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 179778.5063277781,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1287067295,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1287067295,
+            "impulse": {
+              "x": -2978.68603515625,
+              "y": 8.31533145904541,
+              "z": 8.259820938110352
+            },
+            "nativeTimestampSec": 179778.5063277781,
+            "otherActorId": "143",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 179778.5063277781,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1287067295,
+          "kind": "duplicate",
+          "reason": "channel-identical-duplicate-deduplicated",
+          "receivedAtFrameId": 1287067295,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "diagnosticNotPromoted": [
+        {
+          "sourceId": "collision:ego",
+          "sequence": 1,
+          "kind": "duplicate",
+          "disposition": "duplicate"
+        }
+      ],
+      "eventDiagnostics": {
+        "late": 2,
+        "duplicate": 1,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 1,
+        "conflictingDuplicates": 0,
+        "withinGrace": 2,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 174,
+        "observedEventCount": 174,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 2,
+          "duplicate": 1,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 1,
+          "conflictingDuplicates": 0,
+          "withinGrace": 2,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 2,
+              "duplicate": 1,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 1,
+              "conflictingDuplicates": 0,
+              "withinGrace": 2,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "7ceb588c65608c70343bb046a94569dd727594a09461407028a07a71f92ef091",
+        "sealedRawSha256": "31376a367ef3ca5f933c3f030661d2aa24fbdec1132888815bd471b82d0352dd",
+        "replayExact": true,
+        "evaluationRevisionSha256": "35401f6310c718214adb760730caa3cbb24ceeb73ac63be24a4bca33125ca771"
+      },
+      "fileSha256": {
+        "policy-duplicate-same-archive.json": "8cc3628461046b90f87c0f058f35ff828c0398a3a95594c09a6b640626429d6c",
+        "policy-duplicate-same-replay.json": "9a83cdcb97b63663d7823bd9e76af63210e15137702e01fde8aa383e78e6f6d7",
+        "policy-duplicate-same-evaluation.json": "5614948b0331c7dc481b54001eaf252caf62613562ec63090b419620903b20df",
+        "policy-duplicate-same-task.json": "8414a55bae9c6244cdfa2759048d9f946d685ae99d07c6679af4f1bc96c7ebce"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": true,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false
+    },
+    {
+      "label": "policy-late-beyond",
+      "runId": "da71cb6c-acbd-4e78-9306-d6d1866a6dc2",
+      "taskId": "d571a873-2582-48f6-960c-ac9b57e4331d",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1286747045,
+        1286747224
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": {
+        "delayFrames": 4,
+        "kind": "late",
+        "participantId": "ego"
+      },
+      "faultEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 4,
+        "kind": "late",
+        "nativeCallbacksOnly": true,
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 176,
+      "envelopeDispositions": {
+        "delivered": 173,
+        "late": 3
+      },
+      "acceptedFormalEventCount": 174,
+      "acceptedFormalPerSource": {
+        "collision:lead": 87,
+        "collision:ego": 87
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [
+        {
+          "event": {
+            "actorId": "133",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 4,
+              "disposition": "late",
+              "graceFrames": 2,
+              "ingressFrameId": 1286747136,
+              "payloadSha256": "5b9662ed4dbde3e4b6dd8f47b56162381ac20637047f76c735e58cee553a1da1",
+              "rawEvent": {
+                "actorId": "133",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1286747136,
+                "impulse": {
+                  "x": -2978.68603515625,
+                  "y": 8.31533145904541,
+                  "z": 8.259820938110352
+                },
+                "nativeTimestampSec": 179710.81138426438,
+                "otherActorId": "135",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 179710.81138426438,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1286747140,
+              "withinGrace": false
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1286747136,
+            "impulse": {
+              "x": -2978.68603515625,
+              "y": 8.31533145904541,
+              "z": 8.259820938110352
+            },
+            "nativeTimestampSec": 179710.81138426438,
+            "otherActorId": "135",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 179710.81138426438,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1286747136,
+          "kind": "late",
+          "reason": "native-collision-callback-grace-exceeded",
+          "receivedAtFrameId": 1286747140,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "diagnosticNotPromoted": [],
+      "eventDiagnostics": {
+        "late": 3,
+        "duplicate": 0,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 0,
+        "withinGrace": 2,
+        "graceExceeded": 1
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": false,
+        "eventDrainRequired": false,
+        "collisionCount": 174,
+        "observedEventCount": 174,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "native event source/diagnostic evidence unavailable or anomalous",
+          "event delivery integrity insufficient",
+          "event delivery grace exceeded",
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 3,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 2,
+          "graceExceeded": 1
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "native event source/diagnostic evidence unavailable or anomalous; event delivery integrity insufficient; event delivery grace exceeded; geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 3,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 2,
+              "graceExceeded": 1
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "f742f70b36cca7d885a1cd58badd2e70a151eaa81873f0a4a053d1956aab4ca4",
+        "sealedRawSha256": "47cd332849c8650443a5ca9e1233b1a046a00ebe0d1343b934299de14bcc13d8",
+        "replayExact": true,
+        "evaluationRevisionSha256": "62a07d9d07e83351a12c927da4b648abe4c35a030771eec3e355ccac2c3e1953"
+      },
+      "fileSha256": {
+        "policy-late-beyond-archive.json": "fe6a2870d29f50965e0d2feb3298607ed130298d53a91f2c713d78781dc0829d",
+        "policy-late-beyond-replay.json": "35364ebcdcd60b0732af6ec1b79ae856915f739e8b58ce6d422c5d9c9ed4cd8d",
+        "policy-late-beyond-evaluation.json": "89d7469de3740ed79a90937ef7784c302c970503b36710f0b850061729bf616c",
+        "policy-late-beyond-task.json": "562ccbb085027b7a72f839a8978988084ed1735d11e903a4113a2dbab2bb6109"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": true,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false
+    },
+    {
+      "label": "policy-late-within",
+      "runId": "514f0355-5911-4bb6-9d1c-f90fa0072f78",
+      "taskId": "c5a954bc-deb8-4704-9a5b-5ec7fa422657",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 180,
+      "frameRange": [
+        1286669628,
+        1286669807
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": {
+        "delayFrames": 1,
+        "kind": "late",
+        "participantId": "ego"
+      },
+      "faultEvidence": {
+        "applied": true,
+        "channel": "native-callback-to-evaluator",
+        "conflicting": false,
+        "delayFrames": 1,
+        "kind": "late",
+        "nativeCallbacksOnly": true,
+        "policy": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        },
+        "sourceId": "collision:ego"
+      },
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 180,
+        "completeMandatoryFrameReceipts": 180,
+        "completeGeometryFrames": 180,
+        "sourceReceipts": 360,
+        "callbackDrainReceiptsIncomplete": 360,
+        "independentSatPairs": 180,
+        "candidateExchanges": 180,
+        "noGroundTruthExchanges": 180,
+        "nativeControlReadbacksMatch": 180
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 176,
+      "uniqueDeliveryEnvelopeVariantsValidated": 176,
+      "envelopeDispositions": {
+        "delivered": 173,
+        "late": 3
+      },
+      "acceptedFormalEventCount": 174,
+      "acceptedFormalPerSource": {
+        "collision:lead": 87,
+        "collision:ego": 87
+      },
+      "geometryContactFrames": 85,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 1.7763568394002505e-15,
+        "maxDepthErrorM": 4.440892098500626e-16,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [
+        {
+          "event": {
+            "actorId": "129",
+            "channelDelivery": {
+              "channelEventId": "collision:ego:1",
+              "delayFrames": 1,
+              "disposition": "late",
+              "graceFrames": 2,
+              "ingressFrameId": 1286669719,
+              "payloadSha256": "25aae1b667f98033948095a7265db37af5888066b13c1c9ca0382e254924656a",
+              "rawEvent": {
+                "actorId": "129",
+                "completeness": "observed",
+                "contractVersion": "aw-hil.safety-event/1",
+                "frameId": 1286669719,
+                "impulse": {
+                  "x": -2978.68603515625,
+                  "y": 8.31533145904541,
+                  "z": 8.259820938110352
+                },
+                "nativeTimestampSec": 179688.287227612,
+                "otherActorId": "131",
+                "sequence": 1,
+                "sequenceKind": "callback-receive-order",
+                "simTimeSec": 179688.287227612,
+                "sourceId": "collision:ego"
+              },
+              "receivedAtFrameId": 1286669720,
+              "withinGrace": true
+            },
+            "completeness": "observed",
+            "contractVersion": "aw-hil.safety-event/1",
+            "frameId": 1286669719,
+            "impulse": {
+              "x": -2978.68603515625,
+              "y": 8.31533145904541,
+              "z": 8.259820938110352
+            },
+            "nativeTimestampSec": 179688.287227612,
+            "otherActorId": "131",
+            "sequence": 1,
+            "sequenceKind": "callback-receive-order",
+            "simTimeSec": 179688.287227612,
+            "sourceId": "collision:ego"
+          },
+          "eventFrameId": 1286669719,
+          "kind": "late",
+          "reason": "native-collision-callback-within-grace",
+          "receivedAtFrameId": 1286669720,
+          "sequence": 1,
+          "sourceId": "collision:ego"
+        }
+      ],
+      "diagnosticNotPromoted": [],
+      "eventDiagnostics": {
+        "late": 3,
+        "duplicate": 0,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 0,
+        "withinGrace": 3,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": false,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 174,
+        "observedEventCount": 174,
+        "geometryOverlapCount": 85,
+        "status": "failed",
+        "pathAgreement": false,
+        "reasons": [
+          "geometry/event contact occurrence differs"
+        ],
+        "eventDiagnostics": {
+          "late": 3,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 3,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "failed",
+        "verdict": "failed",
+        "algorithmVerdict": "failed",
+        "sceneVerdict": "failed",
+        "gaps": [
+          {
+            "code": "safety-evidence-incomplete",
+            "vehicleId": "ego",
+            "reason": "geometry/event contact occurrence differs",
+            "eventDiagnostics": {
+              "late": 3,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 3,
+              "graceExceeded": 0
+            }
+          }
+        ]
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "e4490fef7cf55166f60287737a35de03ec6cdb8cdc6e7d87caca992ca4a6d50d",
+        "sealedRawSha256": "d2f5a9777823ef606d29deb586d1283aa63e15558cc44d309d86d9744597952d",
+        "replayExact": true,
+        "evaluationRevisionSha256": "73f20bac7875e1449fba3f7e6e26349bef25451612ed957ae9fb36bdffbc654c"
+      },
+      "fileSha256": {
+        "policy-late-within-archive.json": "c44aab5a86c7fafac750d34b71d57f6c25a30e8b96dc9b93764647f4a0186c9e",
+        "policy-late-within-replay.json": "2ce3614fa768c5c36af9d79bdbe667377784adea1b8e1cf335353d3e0cef9d16",
+        "policy-late-within-evaluation.json": "43420a5d80a88ec2f8e642b7aa985e97c173fcd2c279c722c70abf369c1a7236",
+        "policy-late-within-task.json": "cb63bdddfce30b4c8eda378238b8f5e8a1db38871dfec4b6fd61e60d82466fa9"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": true,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "independentFormalAuditPassed": true
+      },
+      "productionAccepted": false
+    },
+    {
+      "label": "policy-zero",
+      "runId": "26897ada-c2cd-4944-93cc-f89f4aeeed1e",
+      "taskId": "1f171b76-e337-44d4-b944-f1820f7dbf88",
+      "sceneVersionId": "6e7fc97c-898a-4d19-8d1d-0de1a2b2aebd",
+      "objectVersions": [
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "frameCount": 80,
+      "frameRange": [
+        1287710852,
+        1287710931
+      ],
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "eventDelivery": {
+        "beyondGrace": "fail-and-insufficient",
+        "conflictingDuplicates": "insufficient",
+        "contractVersion": "aw-hil.safety-event-delivery/1",
+        "droppedEvents": "insufficient",
+        "graceFrames": 2,
+        "identicalDuplicates": "deduplicate"
+      },
+      "observationFault": null,
+      "faultEvidence": null,
+      "mandatoryFrameSources": [
+        "geometry:ego:lead"
+      ],
+      "counts": {
+        "vehicleFrames": 80,
+        "completeMandatoryFrameReceipts": 80,
+        "completeGeometryFrames": 80,
+        "sourceReceipts": 160,
+        "callbackDrainReceiptsIncomplete": 160,
+        "independentSatPairs": 80,
+        "candidateExchanges": 80,
+        "noGroundTruthExchanges": 80,
+        "nativeControlReadbacksMatch": 80
+      },
+      "uniqueNativePayloadsIncludingDiagnosticsAndTerminal": 0,
+      "uniqueDeliveryEnvelopeVariantsValidated": 0,
+      "envelopeDispositions": {},
+      "acceptedFormalEventCount": 0,
+      "acceptedFormalPerSource": {},
+      "geometryContactFrames": 0,
+      "independentSAT": {
+        "method": "raw OBB 15 normalized SAT axes, no production helper imported",
+        "maxSignedGapErrorM": 0.0,
+        "maxDepthErrorM": 0.0,
+        "maxAxesError": 2.220446049250313e-16
+      },
+      "injectedFormalAnomalies": [],
+      "diagnosticNotPromoted": [],
+      "eventDiagnostics": {
+        "late": 0,
+        "duplicate": 0,
+        "invalid": 0,
+        "overflow": 0,
+        "missing": 0,
+        "identicalDuplicates": 0,
+        "conflictingDuplicates": 0,
+        "withinGrace": 0,
+        "graceExceeded": 0
+      },
+      "safetyObservation": {
+        "vehicleId": "ego",
+        "complete": true,
+        "geometryComplete": true,
+        "eventPathClean": true,
+        "eventDrainRequired": false,
+        "collisionCount": 0,
+        "observedEventCount": 0,
+        "geometryOverlapCount": 0,
+        "status": "passed",
+        "pathAgreement": true,
+        "reasons": [],
+        "eventDiagnostics": {
+          "late": 0,
+          "duplicate": 0,
+          "invalid": 0,
+          "overflow": 0,
+          "missing": 0,
+          "identicalDuplicates": 0,
+          "conflictingDuplicates": 0,
+          "withinGrace": 0,
+          "graceExceeded": 0
+        },
+        "eventDelivery": {
+          "beyondGrace": "fail-and-insufficient",
+          "conflictingDuplicates": "insufficient",
+          "contractVersion": "aw-hil.safety-event-delivery/1",
+          "droppedEvents": "insufficient",
+          "graceFrames": 2,
+          "identicalDuplicates": "deduplicate"
+        }
+      },
+      "evaluation": {
+        "status": "complete",
+        "verdict": "passed",
+        "algorithmVerdict": "passed",
+        "sceneVerdict": "passed",
+        "gaps": []
+      },
+      "seal": {
+        "allFramesVerified": true,
+        "frozenSha256": "a2e176e5a656f16ec54ba25d81f616dbb5e788e46cf0e58008477785feada380",
+        "sealedRawSha256": "3c1c564f97865a2a896123959ac4d3965a2335848d29febd35f51d72769ebb04",
+        "replayExact": true,
+        "evaluationRevisionSha256": "db72821221e0536da5392edc1eadea432f7086d13c9501a173bb32f93b49efff"
+      },
+      "fileSha256": {
+        "policy-zero-archive.json": "14b337d07d095560a78b282b1c95a35aafaaf3c2594c26d9a70418fef6fc19de",
+        "policy-zero-replay.json": "a2668061da28fa3d64e1c45b67e60ed5e259b05b3d8c68ddf026e52eafd6d20b",
+        "policy-zero-evaluation.json": "e441e5a5e55921d900c7e5b15a4a1255b2297abf9b859b6b05f2b767c3f0f205",
+        "policy-zero-task.json": "600893c8c9c054b0e586414e7f7161998c5700682f2bf9ce6568ebdf31eee703"
+      },
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "auditErrors": [],
+      "classification": {
+        "formalNativeFaultRun": false,
+        "dropWithIndependentGeometryPositiveFormal": false,
+        "dropWithoutIndependentPositiveEvidenceFormal": false,
+        "continuousZeroFormal": true
+      },
+      "productionAccepted": false
+    }
+  ],
+  "same180BaselineComparison": [
+    {
+      "label": "policy-baseline",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    },
+    {
+      "label": "policy-drop",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    },
+    {
+      "label": "policy-duplicate-conflict",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    },
+    {
+      "label": "policy-duplicate-same",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    },
+    {
+      "label": "policy-late-beyond",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    },
+    {
+      "label": "policy-late-within",
+      "baselineRunId": "2b975da2-7e69-4f82-960e-d92cce4a5703",
+      "sameFrozenExceptTopRunTaskAndObservationFault": true,
+      "baselineConditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "conditionSha256": "8f934b0df8b7f5fbe2908804278bdc855c975ca09f376c7f2dde4615078ef8d8",
+      "rawGeometryEgoControlRelativeFramesExactlyEqual": true,
+      "normalizedGeometryEgoControlSha256": "b843659ba9cef3afa0e0386d40c46321dd0ff249b1aa2e5ff005cf4dfe5e413f",
+      "normalizedRawNativePayloadsIgnoringSpawnIdsAndAbsoluteClockEqual": true,
+      "normalizedRawNativePayloadSha256": "2c064809c1481cedabfd13c0f948bfefade3778d0a48b61f6c2ac9015876c22e",
+      "rawNativePayloadCountIncludingTerminal": 176
+    }
+  ],
+  "limits": [
+    "Native raw payload equality/hash is checked against the archived immutable ingress raw payload; no independent external sensor recorder is claimed.",
+    "Formal drop Runs retain other source events and native geometry contacts; an all-positive-evidence-absent inconclusive branch is software regression evidence only.",
+    "Zero/negative results cover frozen actor OBB samples, not unlisted static geometry or between-frame swept volume.",
+    "Only derived review files written; no source/world/service/history changes."
+  ],
+  "productionAccepted": false,
+  "sameDuplicateComparedWithBaseline": {
+    "sameVerdictAndSafetyFieldsExceptDiagnostics": true,
+    "nativeEventCountBoth": 174,
+    "baselineEventPathClean": true,
+    "sameDuplicateEventPathClean": true,
+    "sameEvidenceGapReasons": true
+  },
+  "classification": {
+    "allSevenFormalArchivesIndependentlyVerified": true,
+    "allFiveFaultRunsAndBaselineSame180GeometryEgoControlExactly": true,
+    "formalDropWithOtherPositiveEvidenceVerified": true,
+    "formalDropWithoutAnyIndependentPositiveEvidenceVerified": false
+  }
+}

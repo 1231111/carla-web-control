@@ -1,0 +1,76 @@
+{
+  "runId": "d00e81cd-4bff-4c78-b02d-5790f9118731",
+  "archiveFrozenSha256": "44cde97560efe606c16d9b7f34c55d83381ab61bf4a7b0c79f244395a3ddacc4",
+  "archiveFrameCount": 240,
+  "executionStatus": "completed",
+  "cleanupConfirmed": true,
+  "eventCounts": {
+    "script-action-confirmed": 240,
+    "change-lane-start": 1,
+    "overtaking-start": 1
+  },
+  "completedLaneReadbacks": 0,
+  "maximumStableLaneFrames": 0,
+  "finalLaneReadback": {
+    "action": {
+      "accelerationMps2": 1.0,
+      "speedMps": 2.0,
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "type": "change-lane"
+    },
+    "actorId": "npc",
+    "applied": true,
+    "centreErrorM": 0.0004752322846190624,
+    "completed": false,
+    "eventId": "native-lane-change",
+    "headingErrorDeg": 0.000885009765625,
+    "nativeActorId": 66,
+    "newlyCompleted": false,
+    "observedLane": {
+      "laneId": 1,
+      "roadId": "5"
+    },
+    "stableFrames": 0,
+    "targetLane": {
+      "laneId": 2,
+      "roadId": "5"
+    }
+  },
+  "actors": [
+    {
+      "actorId": "ego",
+      "nativeActorId": 64,
+      "firstPositionCarlaM": {
+        "x": -110.96490478515625,
+        "y": 59.689117431640625,
+        "z": -0.0056670051999390125
+      },
+      "lastPositionCarlaM": {
+        "x": -110.96490478515625,
+        "y": 59.689117431640625,
+        "z": -0.0056670051999390125
+      },
+      "maximumSpeedMps": 0.0
+    },
+    {
+      "actorId": "npc",
+      "nativeActorId": 66,
+      "firstPositionCarlaM": {
+        "x": -111.04541015625,
+        "y": 71.68811798095703,
+        "z": -0.06994332373142242
+      },
+      "lastPositionCarlaM": {
+        "x": -111.04541015625,
+        "y": 71.68811798095703,
+        "z": -0.06994332373142242
+      },
+      "maximumSpeedMps": 0.0
+    }
+  ],
+  "conclusion": "formal Run transport/clock/cleanup complete; native lane maneuver and tested-ego overtaking were not completed",
+  "productionAccepted": false
+}

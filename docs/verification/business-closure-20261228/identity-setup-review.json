@@ -1,0 +1,103 @@
+{
+  "contractVersion": "aw-hil.identity-setup-review/1",
+  "reviewedAt": "2026-12-27T17:31:11.057426+00:00",
+  "mode": "read-only live protected-file and pure-function inspection; no account/role/service/world/browser operations",
+  "userId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+  "platformRole": "operator",
+  "supplementalPath": "C:\\Users\\abc\\AppData\\Local\\AI-STAR\\credentials\\platform-users.dpapi",
+  "admin": {
+    "sha256": "92a767e24273be170b8a8d619fd4c8d2acde842f977c65e1bff0e5b2cf3a1291",
+    "matchesPreProvisionRecord": true,
+    "unchangedDuringReview": true,
+    "originalSchemaPreserved": true,
+    "restrictedAclVerified": true
+  },
+  "supplemental": {
+    "schemaVersion": "aw-hil.local-users/1",
+    "userCount": 1,
+    "restrictedParentAndFileAclVerified": true,
+    "currentUserDpapiDecryptionVerified": true,
+    "credentialAbsentFromSealedBytes": true,
+    "unchangedDuringReview": true,
+    "lockOrStagingResiduePresent": false
+  },
+  "persistence": {
+    "threeIndependentReadsEqual": true,
+    "identityCount": 2,
+    "identityIds": [
+      "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+      "admin"
+    ],
+    "digestOnlyExactRows": true,
+    "operatorDigestMatchesProtectedSecret": true,
+    "operatorRoleMatchesExistingUser": true,
+    "launcherPolicyMatches": true,
+    "secretAbsentFromLauncherCommandAndEnvironment": true,
+    "explicitPolicyStillTakesPriority": true
+  },
+  "recordCrossChecks": {
+    "accountMatches": true,
+    "reloadConfiguredIdentitiesMatch": true,
+    "reloadPreservesAdminRecorded": true,
+    "normalUiFormObserved": true,
+    "uiMethod": "ordinary platform UI form, Redis session, no token/storage injection"
+  },
+  "plaintextScan": {
+    "scope": "git listed tracked and nonignored source/report/config files; common text suffixes; maximum 8 MiB per file",
+    "filesScanned": 11220,
+    "oversizeSkippedCount": 17,
+    "oversizeSkipped": [
+      "docs/verification/four-gaps-20261225/gap2-browser/browser-run-checks.json",
+      "docs/verification/four-gaps-20261225/gap2-final/native-environment-read.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/collision-01-archive.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/collision-01-replay.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/drop-01-archive.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/drop-01-replay.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/late-01-archive.json",
+      "docs/verification/four-gaps-20261225/gap2-formal/late-01-replay.json",
+      "docs/verification/four-gates-20261225/collision-positive-archive.json",
+      "docs/verification/four-gates-20261225/collision-positive-v2-archive.json",
+      "docs/verification/four-gates-20261225/final-task-list.json",
+      "docs/verification/four-gates-20261225/shared-browser-archive.json",
+      "docs/verification/four-gates-20261225/shared-browser-evaluation-final.json",
+      "docs/verification/four-gates-20261225/shared-browser-evaluation.json",
+      "docs/verification/four-gates-20261225/shared-browser-replay.json",
+      "docs/verification/four-gates-20261225/shared-positive-direct-evaluation-review.json",
+      "docs/verification/four-gates-20261225/shared-positive-proxy-evaluation-review.json"
+    ],
+    "supplementalSecretMatches": [],
+    "plaintextSecretWrittenByReview": false
+  },
+  "softwareVerification": {
+    "tests": "67 passed; 3 subtests passed",
+    "scope": [
+      "deploy/windows/test_local_identity.py",
+      "deploy/windows/test_platform_services.py",
+      "system/test_auth_sessions.py",
+      "system/test_scene_identity.py"
+    ],
+    "testsRerunInThisReadOnlyReview": false,
+    "priorRunAccessCollectionFailure": "Earlier optional test_run_access.py import reached the live algorithm owner lock and was rejected before executing tests; not included in passing count."
+  },
+  "limits": [
+    "DPAPI is bound to the current Windows user; this is not cross-machine credential portability.",
+    "An explicitly configured AW_HIL_RUN_IDENTITIES policy deliberately overrides local files.",
+    "UI login observation is imported from root evidence; this review did not open a browser or repeat login.",
+    "Snapshot scans cannot rule out leaks in unrelated external files or later writes.",
+    "Actual running management process environment was not inspected because no existing psutil installation was available; no dependency was installed and no service was restarted."
+  ],
+  "productionAccepted": false,
+  "reviewPassed": true,
+  "liveManagementEnvironment": {
+    "method": "read-only management process environment snapshot, never serialized",
+    "verified": false,
+    "pids": [
+      8564
+    ],
+    "reason": "psutil not installed; no additional dependency introduced",
+    "status": "unverified",
+    "requiredForCoreReview": false
+  },
+  "coreReviewPassed": true,
+  "reviewScope": "protected-file persistence, digest-only launcher policy, existing root setup/login evidence and bounded plaintext scan"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "hil-gateway",
+  "kind": "service",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "process": {
+    "entry": "main.py",
+    "port": 18107
+  },
+  "ownerModule": "hil_gateway"
+}

@@ -1,0 +1,1661 @@
+{
+  "contractVersion": "aw-hil.visual-playback-dom-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T18:08:55.246078+00:00",
+  "mode": "Read-only captured actual browser DOM compared with immutable local archive bytes; no service, engine, account or browser operations.",
+  "productionAccepted": false,
+  "acceptanceBoundary": "Numeric DOM checks only. Screenshot viewing, actual interaction/stability records and the final visual acceptance are reported separately.",
+  "observations": [
+    {
+      "name": "29-zero-visual-initial",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 0,
+      "frameId": 1601151919,
+      "frameSha256": "3f1970e43d4390e5521215729e8e82a1548fc53352dda1dfaf7309524d245882",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215156.60056934506,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151919,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215156.60056934506,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/29-zero-visual-initial.png",
+          "sha256": "05cf26705d7ca6706c6c4e89e466247fe8bf841d431f64c1c92c1432b97d4e60"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/29-zero-visual-initial-panel.png",
+          "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\29-zero-visual-initial-dom.json",
+      "domSha256": "5dc3ea0ade0732b9ccc533428a4ccf1e5ce26068c02c08248b458e9ffba33154"
+    },
+    {
+      "name": "30-zero-visual-play-pause",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 11,
+      "frameId": 1601151930,
+      "frameSha256": "5971d0a01c52fe129521e20fb594ff188faac60de727da1602aca0a3af57f964",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215157.15056935325,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151930,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215157.15056935325,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/30-zero-visual-play-pause.png",
+          "sha256": "f34152660a44e41ac694dc06f513e60261d82cb45a79827dc2c6192033ce0223"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/30-zero-visual-play-pause-panel.png",
+          "sha256": "06def27cfe40011c38814cb1c91c7f2567f182b94da9ab83b0d1cf040551456f"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\30-zero-visual-play-pause-dom.json",
+      "domSha256": "428cf9d6e7c5d007c10197b6b926812a9027b09d2feb773f6e3bed1b73f0c6a3"
+    },
+    {
+      "name": "31-zero-visual-seek-end",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 79,
+      "frameId": 1601151998,
+      "frameSha256": "fa1f1608e76722e84df51a38063b001543c6f5d275c85046d207e4cebc37f28c",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215160.55056940392,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151998,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215160.55056940392,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/31-zero-visual-seek-end.png",
+          "sha256": "954d1815b6212da82934e52fbd619de04abbb1e1c01014305cac3b42aee246a9"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/31-zero-visual-seek-end-panel.png",
+          "sha256": "169e78283f5ba1c1e169db445927231c17f34ada6b6ee4ee74cdf7f50978e5ae"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\31-zero-visual-seek-end-dom.json",
+      "domSha256": "dd8b7896f908cd915407d188811856bccf484c4b7dc2e1fff686721f3e1503e7"
+    },
+    {
+      "name": "32-zero-visual-step",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 1,
+      "frameId": 1601151920,
+      "frameSha256": "add0b5a77a4aa92295f6758f8e420e6873d7335bedad2854eadde6169d82ef25",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215156.6505693458,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151920,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215156.6505693458,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/32-zero-visual-step.png",
+          "sha256": "b5d955de0f21cd144e83445581b6e61f98492569c9f6b27e53daee3a8541938b"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/32-zero-visual-step-panel.png",
+          "sha256": "ef03684f50058cac844be3e9394b62ef942efa75b3ced3fae5baf49224bc5a8c"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\32-zero-visual-step-dom.json",
+      "domSha256": "38c8b0e99a6eb2d6b65f63a32ce0947534682d5c5ff385b1e9cea3d40f85f573"
+    },
+    {
+      "name": "33-drop-visual-initial",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "index": 0,
+      "frameId": 1602340752,
+      "frameSha256": "a4bdb6b3a370b75eea18e0f108d0286a72950a6ad5a04c8d1718c2569baa0643",
+      "sealSha256": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "simTimeSec": 215353.35264142603,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1602340752,
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "simTimeSec": 215353.35264142603,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/33-drop-visual-initial.png",
+          "sha256": "d253e6ec060938fbef20f61061ae97edd7cc50a420a5101176d1df32430014c5"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/33-drop-visual-initial-panel.png",
+          "sha256": "4190805e2b7cf6faac8d425521f4aaddce1a1ea2351a62428d135f4eb16a82a6"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\33-drop-visual-initial-dom.json",
+      "domSha256": "898a0c5c4ff6112fc5f6ad3977d469f8b8c4e26007958fd1860bb4fc97ed2e03"
+    },
+    {
+      "name": "34-drop-visual-play-pause",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "index": 10,
+      "frameId": 1602340762,
+      "frameSha256": "2b823a62483783ea5f1cbff6e89619e0482b2c4733b65ea924c23a1e1c32d901",
+      "sealSha256": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "simTimeSec": 215353.85264143348,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 1.7763568394002505e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1602340762,
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "simTimeSec": 215353.85264143348,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/34-drop-visual-play-pause.png",
+          "sha256": "1de7c3bc864b65842fabf57a6fb33ac7e98d3d2eb65649f9084689887209a27c"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/34-drop-visual-play-pause-panel.png",
+          "sha256": "912fa0663028ad7cfd8f90acd97655db179e72c511c9b28cbfb1355101b3c816"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\34-drop-visual-play-pause-dom.json",
+      "domSha256": "36fb4bbc456bf450bc8909cde633dcb39d4e569a1de8b32d72b8ee3ac95f88a1"
+    },
+    {
+      "name": "35-drop-visual-diagnostic",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "index": 103,
+      "frameId": 1602340855,
+      "frameSha256": "0cca27f8670f9e06c52eab10b3d185879da0b36457e2ef34a3569201ad2b2a61",
+      "sealSha256": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "simTimeSec": 215358.50264150277,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 1.7763568394002505e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1602340855,
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "simTimeSec": 215358.50264150277,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [
+        {
+          "sourceId": "collision:ego",
+          "eventFrameId": 1602340855,
+          "receivedAtFrameId": 1602340855,
+          "disposition": "dropped"
+        },
+        {
+          "sourceId": "collision:ego",
+          "eventFrameId": 1602340855,
+          "receivedAtFrameId": 1602340855,
+          "disposition": "dropped"
+        }
+      ],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/35-drop-visual-diagnostic.png",
+          "sha256": "e139c3ce7c1f776e0d8266203863b72a8b09f11a95e7d77387a6dc0af64aba58"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/35-drop-visual-diagnostic-panel.png",
+          "sha256": "a8028f81b78d7a13ef9288a2c4774b2cb60136133c28f24f61d31600ead11d86"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\35-drop-visual-diagnostic-dom.json",
+      "domSha256": "6f9dc6bce7942992666e3c07941b120795548d654a2756a7f57d028fa545c74b"
+    },
+    {
+      "name": "36-drop-visual-seek-end",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "index": 107,
+      "frameId": 1602340859,
+      "frameSha256": "13e7b1403946c308bf820abafa29b8a89bbf787dd8802fb2f5134863e031c9b3",
+      "sealSha256": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "simTimeSec": 215358.70264150575,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.972054645195637e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1602340859,
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "simTimeSec": 215358.70264150575,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": null,
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/36-drop-visual-seek-end.png",
+          "sha256": "921ca356d7adbfa941206b6fbcaf214a9b75076b81edb4d399130a9d7f38f548"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/36-drop-visual-seek-end-panel.png",
+          "sha256": "8e219379468fb55add02b39522d4d72a16c798317059d3a9eb947c52ec611cb9"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\36-drop-visual-seek-end-dom.json",
+      "domSha256": "c27e40a3ba2fd6e6c2bdcfdb8e7114453b2914457a04212d6b839125a93bdd68"
+    },
+    {
+      "name": "37-late-visual-initial",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 0,
+      "frameId": 1603136554,
+      "frameSha256": "6f86f85181e5b064f9f2baac3a1f5bea908b49f3a7d5ace98f3c0ba786563d3a",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215493.5160922259,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136554,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215493.5160922259,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:01:24.741Z",
+        "index": 0,
+        "frameLabel": "原始帧 1603136554 · 仿真 215493.516092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 482
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/37-late-visual-initial.png",
+          "sha256": "dd5fc4437779cba5757ee91c989c1e80a64b494efe5da4d89de93989894c5991"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/37-late-visual-initial-panel.png",
+          "sha256": "762e5b4d775fc37e08612760385e929490889c032c97929f7698616c862501f2"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\37-late-visual-initial-dom.json",
+      "domSha256": "98ca50f60406795f12904aa48dc24d45c811abc82d85eb9aed725de233c13ccc"
+    },
+    {
+      "name": "38-late-visual-play-pause",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 11,
+      "frameId": 1603136565,
+      "frameSha256": "a1c35155d350cd8a516f73d04f5d47c4608130432da8349b831d1a48fd19c6ce",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215494.0660922341,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136565,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215494.0660922341,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:01:26.039Z",
+        "index": 11,
+        "frameLabel": "原始帧 1603136565 · 仿真 215494.066092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 515
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/38-late-visual-play-pause.png",
+          "sha256": "8f26c2a8392344c1e25166f15f3ac7a1397451982f1ac712b7b70f759cd44ad4"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/38-late-visual-play-pause-panel.png",
+          "sha256": "624d229f2773d53865bf845d34920f5a4eb69fea94dd6ed9761dd8db40ee1c8c"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\38-late-visual-play-pause-dom.json",
+      "domSha256": "a92b8014c516dcde4363698e2eb0743f98e94841efb5061d3d1214ba86e3580b"
+    },
+    {
+      "name": "39-late-visual-arrival-flip",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 104,
+      "frameId": 1603136658,
+      "frameSha256": "2abdd4278a41908bc33f22ecb2e004a46a44b052f0aeb6a68f853c32fe3bffe0",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215498.7160923034,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136658,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215498.7160923034,
+        "vehicles": [
+          {
+            "collisionVerdict": "failed",
+            "eventRefs": [
+              {
+                "actorId": "185",
+                "eventFrameId": 1603136657,
+                "eventSimTimeSec": 215498.66609230265,
+                "graceThroughFrameId": 1603136659,
+                "graceThroughSimTimeSec": 215498.76609230266,
+                "otherActorId": "0",
+                "receivedAtFrameId": 1603136658,
+                "receivedAtSimTimeSec": 215498.7160923034,
+                "sequence": 1,
+                "sourceId": "collision:ego",
+                "windowStartFrameId": 1603136657,
+                "windowStartSimTimeSec": 215498.66609230265,
+                "withinGrace": true
+              }
+            ],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": {
+              "eventRefs": [
+                {
+                  "actorId": "185",
+                  "eventFrameId": 1603136657,
+                  "eventSimTimeSec": 215498.66609230265,
+                  "graceThroughFrameId": 1603136659,
+                  "graceThroughSimTimeSec": 215498.76609230266,
+                  "otherActorId": "0",
+                  "receivedAtFrameId": 1603136658,
+                  "receivedAtSimTimeSec": 215498.7160923034,
+                  "sequence": 1,
+                  "sourceId": "collision:ego",
+                  "windowStartFrameId": 1603136657,
+                  "windowStartSimTimeSec": 215498.66609230265,
+                  "withinGrace": true
+                }
+              ],
+              "frameId": 1603136658,
+              "from": "no-collision-observed",
+              "geometryRefs": [],
+              "simTimeSec": 215498.7160923034,
+              "to": "failed"
+            },
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [
+        {
+          "sourceId": "collision:ego",
+          "eventFrameId": 1603136657,
+          "receivedAtFrameId": 1603136658,
+          "disposition": "late"
+        },
+        {
+          "sourceId": "collision:ego",
+          "eventFrameId": 1603136657,
+          "receivedAtFrameId": 1603136658,
+          "disposition": "late"
+        }
+      ],
+      "pauseStability": {
+        "at": "2026-12-27T18:01:48.699Z",
+        "index": 104,
+        "frameLabel": "原始帧 1603136658 · 仿真 215498.716092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 989
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/39-late-visual-arrival-flip.png",
+          "sha256": "14ff0d26f8d59ed98636401d25a4afa8a31c18a6727e14e61e323948674cd4a3"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/39-late-visual-arrival-flip-panel.png",
+          "sha256": "647e527eb13c61803c3dbc9996264efac2d5a076b31e5acbb80d43362cb64d6a"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\39-late-visual-arrival-flip-dom.json",
+      "domSha256": "6afc29375747ab62c76878674e53d0c964021f0f2f2b09146aec615c66ba0611"
+    },
+    {
+      "name": "40-late-visual-before-arrival",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 103,
+      "frameId": 1603136657,
+      "frameSha256": "303a7668b5c01e3f512e3a0a638832b427d79b2c358d21e6e55f2d2e3358773a",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215498.66609230265,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 1.7763568394002505e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136657,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215498.66609230265,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:01:49.239Z",
+        "index": 103,
+        "frameLabel": "原始帧 1603136657 · 仿真 215498.666092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 477
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/40-late-visual-before-arrival.png",
+          "sha256": "0f7a6932b42ef7aa4b96f50775f00e5ef8b01accae3ca298e6bd1cb77823ca68"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/40-late-visual-before-arrival-panel.png",
+          "sha256": "633b57148854670159676909806c700b00dea3ab27713fa2df31e234be7c6a79"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\40-late-visual-before-arrival-dom.json",
+      "domSha256": "a062efcc3e5759aadf02e761462390ba0f547d7c2d82af09421c295385ff6925"
+    },
+    {
+      "name": "41-late-visual-seek-end",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 107,
+      "frameId": 1603136661,
+      "frameSha256": "84a25162921a78d3589eb1ffbd5d07ae54b8e2e5ba765149ddc08a837ec74258",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215498.86609230563,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.972054645195637e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136661,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215498.86609230563,
+        "vehicles": [
+          {
+            "collisionVerdict": "failed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:01:49.733Z",
+        "index": 107,
+        "frameLabel": "原始帧 1603136661 · 仿真 215498.866092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 471
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/41-late-visual-seek-end.png",
+          "sha256": "fa2dc5ed0e445bad27dcffc58273c9114aece373c0771ceb1a8691ccb7b79321"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/41-late-visual-seek-end-panel.png",
+          "sha256": "a1f9baf936b6d1dcdefb6fa89204c3a91db161b986128985a8b4ce81805fa6c0"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\41-late-visual-seek-end-dom.json",
+      "domSha256": "ab539852ee4050b11b57c1ee12fd4c7aaf7e94a9ad0fd08163e39673bc17c294"
+    },
+    {
+      "name": "43-switch-zero-restored",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 0,
+      "frameId": 1601151919,
+      "frameSha256": "3f1970e43d4390e5521215729e8e82a1548fc53352dda1dfaf7309524d245882",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215156.60056934506,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151919,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215156.60056934506,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:02:37.350Z",
+        "index": 0,
+        "frameLabel": "原始帧 1601151919 · 仿真 215156.600569 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 492
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/43-switch-zero-restored.png",
+          "sha256": "e4727b77d79049e815a79534ca76efa5052c0662394eeb20c9a035f9d6b8962c"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/43-switch-zero-restored-panel.png",
+          "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\43-switch-zero-restored-dom.json",
+      "domSha256": "9f1d0848a4111bca2aa541b3ed2bdbc06d599331864bd399e284658c1b494335"
+    },
+    {
+      "name": "44-zero-visual-full-playback",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "index": 79,
+      "frameId": 1601151998,
+      "frameSha256": "fa1f1608e76722e84df51a38063b001543c6f5d275c85046d207e4cebc37f28c",
+      "sealSha256": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "simTimeSec": 215160.55056940392,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.552713678800501e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1601151998,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "simTimeSec": 215160.55056940392,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [],
+            "evidenceStatus": "provisional-complete",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:06:03.523Z",
+        "index": 79,
+        "frameLabel": "原始帧 1601151998 · 仿真 215160.550569 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 481
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/44-zero-visual-full-playback.png",
+          "sha256": "9c3599a2166f63cef87fbd4b876a908f9b407b2ecabf573bacc164c4eb8622f9"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/44-zero-visual-full-playback-panel.png",
+          "sha256": "cfdba51caa46e825c4b6acb8a8766e5c5c634afc3849b045264ff1972119c467"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\44-zero-visual-full-playback-dom.json",
+      "domSha256": "956c8dc4e22d0827e9654025245fd501e6e66a5c22976bb9eb1775cdd89a5be7"
+    },
+    {
+      "name": "45-drop-visual-full-playback",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "index": 107,
+      "frameId": 1602340859,
+      "frameSha256": "13e7b1403946c308bf820abafa29b8a89bbf787dd8802fb2f5134863e031c9b3",
+      "sealSha256": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "simTimeSec": 215358.70264150575,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.972054645195637e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1602340859,
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "simTimeSec": 215358.70264150575,
+        "vehicles": [
+          {
+            "collisionVerdict": "no-collision-observed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "event delivery integrity insufficient: missing",
+              "event delivery loss/overflow"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 0,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:06:13.526Z",
+        "index": 107,
+        "frameLabel": "原始帧 1602340859 · 仿真 215358.702642 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 516
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/45-drop-visual-full-playback.png",
+          "sha256": "b59e1e3daeca5d8c5c1f9b18f3f4e7fd1885d1a93c0eaa6df3495eacb641c550"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/45-drop-visual-full-playback-panel.png",
+          "sha256": "ce1c77dbf8eeba73ffd43829d9cf8709fa6cffb9217025114ae0c08f8046439f"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\45-drop-visual-full-playback-dom.json",
+      "domSha256": "058117e1724fb544ac6d642e27692631bfc53a6842763c19707eabe8292d8efd"
+    },
+    {
+      "name": "46-late-visual-full-playback",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "index": 107,
+      "frameId": 1603136661,
+      "frameSha256": "84a25162921a78d3589eb1ffbd5d07ae54b8e2e5ba765149ddc08a837ec74258",
+      "sealSha256": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "simTimeSec": 215498.86609230563,
+      "worldId": "14285400470314357154",
+      "actors": [
+        "ego",
+        "lead"
+      ],
+      "nativePolygonAndHeadingMatched": true,
+      "maxPolygonErrorM": 3.972054645195637e-15,
+      "checkpoint": {
+        "contractVersion": "aw-hil.safety-verdict-checkpoint/1",
+        "final": false,
+        "frameId": 1603136661,
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "simTimeSec": 215498.86609230563,
+        "vehicles": [
+          {
+            "collisionVerdict": "failed",
+            "eventRefs": [],
+            "evidenceReasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "evidenceStatus": "insufficient",
+            "geometryContactCount": 0,
+            "geometryRefs": [],
+            "observedEventCount": 1,
+            "transition": null,
+            "vehicleId": "ego"
+          }
+        ]
+      },
+      "displayedEvents": [],
+      "pauseStability": {
+        "at": "2026-12-27T18:06:23.291Z",
+        "index": 107,
+        "frameLabel": "原始帧 1603136661 · 仿真 215498.866092 s · 世界 14285400470314357154",
+        "playing": false,
+        "elapsedMs": 531
+      },
+      "screenshots": {
+        "path": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/46-late-visual-full-playback.png",
+          "sha256": "143813167195178e2f55b87647108d11b8e277c95d7631c0fc572be876674e4a"
+        },
+        "panelPath": {
+          "path": "D:/AI-STAR v1/carla-web-control/docs/verification/business-closure-20261228/browser/46-late-visual-full-playback-panel.png",
+          "sha256": "0f80eb993722a9876449a9f31b081904701607643258e04ccafb41d11104c012"
+        }
+      },
+      "domPath": "docs\\verification\\business-closure-20261228\\browser\\46-late-visual-full-playback-dom.json",
+      "domSha256": "05bfa0c6da45747a41749c46c9c1f1d1f97b6ff8c4da56905ecc268dd8c7a733"
+    }
+  ],
+  "errors": [],
+  "playingRunSwitch": {
+    "record": {
+      "at": "2026-12-27T18:02:35.886Z",
+      "fromRunId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "toRunId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "before": {
+        "index": 5,
+        "playing": true
+      },
+      "afterClear": {
+        "playerCount": 0,
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa"
+      }
+    },
+    "path": "docs\\verification\\business-closure-20261228\\browser\\visual-run-switch.json",
+    "sha256": "206641d81460180ce1d6b6d9ff1fdd5cd607a95969507e197b1df07225d91865",
+    "oldPlaybackNotRestored": true
+  },
+  "continuousPlayback": [
+    {
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72
+      ],
+      "pageCount": 10,
+      "framesMatchedByteShaAndContent": 80,
+      "startIndex": 0,
+      "endIndex": 79,
+      "automaticallyPaused": true,
+      "elapsedMs": 6789,
+      "nativeSimDurationMs": 3950
+    },
+    {
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72,
+        80,
+        88,
+        96,
+        104
+      ],
+      "pageCount": 14,
+      "framesMatchedByteShaAndContent": 108,
+      "startIndex": 0,
+      "endIndex": 107,
+      "automaticallyPaused": true,
+      "elapsedMs": 9289,
+      "nativeSimDurationMs": 5350
+    },
+    {
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72,
+        80,
+        88,
+        96,
+        104
+      ],
+      "pageCount": 14,
+      "framesMatchedByteShaAndContent": 108,
+      "startIndex": 0,
+      "endIndex": 107,
+      "automaticallyPaused": true,
+      "elapsedMs": 8786,
+      "nativeSimDurationMs": 5350
+    }
+  ],
+  "continuousPlaybackEvidence": {
+    "path": "docs\\verification\\business-closure-20261228\\browser\\continuous-playback-checks.json",
+    "sha256": "e2f593675b1fa4f30687888c0a414261c28cea9d4e5927361a0921a8e120150b",
+    "networkPath": "docs\\verification\\business-closure-20261228\\browser\\ui-network-evidence.json",
+    "networkSha256": "e870f9ee568405ce1bb687ebefa4c2f9457d08616b54d572d4ed9dd9115d854b"
+  },
+  "stageOnePhysicalEvidenceUnchanged": {
+    "fileCount": 318,
+    "allSha256Match": true
+  },
+  "screenshotFiles": [
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\01-login-empty.png",
+      "sha256": "354df75ab729dfe8195f735086d01b9db249c8f661caf7f6de360561518a97c6"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\02-operator-exam.png",
+      "sha256": "077d5d2667a99f8c4e202a12827d170b80b64f490688c511ac6683c0619922a1"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\03-operator-identity.png",
+      "sha256": "b37eecf439cf67821ce3ad803a6d6c20aeb541983bf32c4f5af28c0df7e9f136"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\04-official-file-import.png",
+      "sha256": "98e661137da98c680f7efdc04ec9ec4300759286e2a2ce2b75be55aea5b4730d"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\05-published-preflight.png",
+      "sha256": "866395cd22225f2a1a3943d0a3ecd037f90a8a0286c4e2ec34c55d60b4a46c06"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\06-zero-frozen.png",
+      "sha256": "cd6244323170425e652f1e1c5a2a263105c55f12ec64911e7d105d907a39465e"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\07-zero-started.png",
+      "sha256": "2e1d9e027e8d9fe2014420810d06e5b414c22780c2a657b5ac8328b3537f3780"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\08-zero-completed.png",
+      "sha256": "0d98cf2761d9e4565b3852bdd1e01504e792749b485d6f6fd31e762cee030ea7"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\09-zero-evaluation.png",
+      "sha256": "4a59d8357be478922c62c199082622b9b159a00d7df6300082a048522bfe964f"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\10-zero-archive.png",
+      "sha256": "d0df0d41713bfd6565a0de8beafef3b90e323b388692ba66c3159b156a70d1d9"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\11-zero-replay-first.png",
+      "sha256": "d44684ec06f54a8f5d51e46c4df809f56cd5c2537bb3a66166c3978d9a288f22"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\12-zero-replay-next.png",
+      "sha256": "b2d43b75bd98195207c2f460ebab9832118d11cc049a429625274a07cc76fd1a"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\13-drop-ui-config.png",
+      "sha256": "c39f75cb46c638ad8ba5ba6d06ff12a8165d98179fe03e96e88e991effd5bf22"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\14-drop-frozen.png",
+      "sha256": "2f8ba0dd05a8d90a344d905b9d899b3884e7ae4f97b903b5e93bc57d7ca3b719"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\15-drop-started.png",
+      "sha256": "0f9d118b48ce1b8522b20fb96fd7780ef46f26d953a90a50fc0b1158ad4756ed"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\16-drop-evaluation.png",
+      "sha256": "825e9d409f59e280083ceaf0c74ad0505f13e76bcb91434cdbfcdc7777f6b70c"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\17-drop-archive.png",
+      "sha256": "8330c7f713ba072f126303da9efebf2cf033c9b032e251f53dd26d74db56ab23"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\18-drop-replay-first.png",
+      "sha256": "eb9dcee6b592a75579839e7ccddbfe7bc4c1b352d57bc6e53453b7e3d974eb02"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\19-drop-replay-last.png",
+      "sha256": "d48e89554aa0be861fd5c1696f4c515d036e1aae22505d86f112d5e6d6e5e53b"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\20-late-ui-config.png",
+      "sha256": "d0ccf8f84716aa73b31ca5cf84b9c8e19a960a84dc3fbb53415f20a72a7389ef"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\21-late-frozen.png",
+      "sha256": "444212f5e56b672a39c11f9e167056303b1684b29538309f33d031453993d909"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\22-late-started.png",
+      "sha256": "b37be1216ce6869ed9f798c7ab92b4f5aec3cd856a894a3a6ef225941b74f5d4"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\23-late-evaluation.png",
+      "sha256": "f0cdbaa795b8048c87409dc9d6fe5d2f2ed7ddb53ecfd304036e73c399c31248"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\24-late-archive.png",
+      "sha256": "56fc5b11e361738d957e5449d931211639bcb664e6a75d40b005f2da454cdd9d"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\25-late-replay-first.png",
+      "sha256": "5792f878281cb2fa3feb0a5d5e05cbbf3419817964d966ecda09f9d954382785"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\26-late-replay-event.png",
+      "sha256": "5f0edf66191b66b93f851b1370d2e015554121f56024991a33cba6184758cb6e"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\27-late-replay-last.png",
+      "sha256": "24c8cdd0cc1c9cb00a88aae4a85fe623820baf23689fc6eb5b4eb75e6fd0c458"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\28-operator-private-run-denied.png",
+      "sha256": "ad468a642beeeec37d6c56026af47d689e2511c1449eda642454bb38841d3557"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\29-zero-visual-initial-panel.png",
+      "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\29-zero-visual-initial.png",
+      "sha256": "05cf26705d7ca6706c6c4e89e466247fe8bf841d431f64c1c92c1432b97d4e60"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\30-zero-visual-play-pause-panel.png",
+      "sha256": "06def27cfe40011c38814cb1c91c7f2567f182b94da9ab83b0d1cf040551456f"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\30-zero-visual-play-pause.png",
+      "sha256": "f34152660a44e41ac694dc06f513e60261d82cb45a79827dc2c6192033ce0223"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\31-zero-visual-seek-end-panel.png",
+      "sha256": "169e78283f5ba1c1e169db445927231c17f34ada6b6ee4ee74cdf7f50978e5ae"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\31-zero-visual-seek-end.png",
+      "sha256": "954d1815b6212da82934e52fbd619de04abbb1e1c01014305cac3b42aee246a9"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\32-zero-visual-step-panel.png",
+      "sha256": "ef03684f50058cac844be3e9394b62ef942efa75b3ced3fae5baf49224bc5a8c"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\32-zero-visual-step.png",
+      "sha256": "b5d955de0f21cd144e83445581b6e61f98492569c9f6b27e53daee3a8541938b"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\33-drop-visual-initial-panel.png",
+      "sha256": "4190805e2b7cf6faac8d425521f4aaddce1a1ea2351a62428d135f4eb16a82a6"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\33-drop-visual-initial.png",
+      "sha256": "d253e6ec060938fbef20f61061ae97edd7cc50a420a5101176d1df32430014c5"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\34-drop-visual-play-pause-panel.png",
+      "sha256": "912fa0663028ad7cfd8f90acd97655db179e72c511c9b28cbfb1355101b3c816"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\34-drop-visual-play-pause.png",
+      "sha256": "1de7c3bc864b65842fabf57a6fb33ac7e98d3d2eb65649f9084689887209a27c"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\35-drop-visual-diagnostic-panel.png",
+      "sha256": "a8028f81b78d7a13ef9288a2c4774b2cb60136133c28f24f61d31600ead11d86"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\35-drop-visual-diagnostic.png",
+      "sha256": "e139c3ce7c1f776e0d8266203863b72a8b09f11a95e7d77387a6dc0af64aba58"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\36-drop-visual-seek-end-panel.png",
+      "sha256": "8e219379468fb55add02b39522d4d72a16c798317059d3a9eb947c52ec611cb9"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\36-drop-visual-seek-end.png",
+      "sha256": "921ca356d7adbfa941206b6fbcaf214a9b75076b81edb4d399130a9d7f38f548"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\37-late-visual-initial-panel.png",
+      "sha256": "762e5b4d775fc37e08612760385e929490889c032c97929f7698616c862501f2"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\37-late-visual-initial.png",
+      "sha256": "dd5fc4437779cba5757ee91c989c1e80a64b494efe5da4d89de93989894c5991"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\38-late-visual-play-pause-panel.png",
+      "sha256": "624d229f2773d53865bf845d34920f5a4eb69fea94dd6ed9761dd8db40ee1c8c"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\38-late-visual-play-pause.png",
+      "sha256": "8f26c2a8392344c1e25166f15f3ac7a1397451982f1ac712b7b70f759cd44ad4"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\39-late-visual-arrival-flip-panel.png",
+      "sha256": "647e527eb13c61803c3dbc9996264efac2d5a076b31e5acbb80d43362cb64d6a"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\39-late-visual-arrival-flip.png",
+      "sha256": "14ff0d26f8d59ed98636401d25a4afa8a31c18a6727e14e61e323948674cd4a3"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\40-late-visual-before-arrival-panel.png",
+      "sha256": "633b57148854670159676909806c700b00dea3ab27713fa2df31e234be7c6a79"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\40-late-visual-before-arrival.png",
+      "sha256": "0f7a6932b42ef7aa4b96f50775f00e5ef8b01accae3ca298e6bd1cb77823ca68"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\41-late-visual-seek-end-panel.png",
+      "sha256": "a1f9baf936b6d1dcdefb6fa89204c3a91db161b986128985a8b4ce81805fa6c0"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\41-late-visual-seek-end.png",
+      "sha256": "fa2dc5ed0e445bad27dcffc58273c9114aece373c0771ceb1a8691ccb7b79321"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\42-switch-playing-run-cleared.png",
+      "sha256": "917a39326165cdb6f4fb6fdd5f8d975e192102e705d30e968c26ab262753116b"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\43-switch-zero-restored-panel.png",
+      "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\43-switch-zero-restored.png",
+      "sha256": "e4727b77d79049e815a79534ca76efa5052c0662394eeb20c9a035f9d6b8962c"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\44-zero-visual-full-playback-panel.png",
+      "sha256": "cfdba51caa46e825c4b6acb8a8766e5c5c634afc3849b045264ff1972119c467"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\44-zero-visual-full-playback.png",
+      "sha256": "9c3599a2166f63cef87fbd4b876a908f9b407b2ecabf573bacc164c4eb8622f9"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\45-drop-visual-full-playback-panel.png",
+      "sha256": "ce1c77dbf8eeba73ffd43829d9cf8709fa6cffb9217025114ae0c08f8046439f"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\45-drop-visual-full-playback.png",
+      "sha256": "b59e1e3daeca5d8c5c1f9b18f3f4e7fd1885d1a93c0eaa6df3495eacb641c550"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\46-late-visual-full-playback-panel.png",
+      "sha256": "0f80eb993722a9876449a9f31b081904701607643258e04ccafb41d11104c012"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\46-late-visual-full-playback.png",
+      "sha256": "143813167195178e2f55b87647108d11b8e277c95d7631c0fc572be876674e4a"
+    }
+  ],
+  "immutableEvidenceUnchanged": true,
+  "immutableEvidenceSha256": {
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frozen.json": "ed391d17c48c26b372114f22f1114d67b52353a84b855d6603f9a7397e51e8dd",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\sealed.json": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151919.json": "3f1970e43d4390e5521215729e8e82a1548fc53352dda1dfaf7309524d245882",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151930.json": "5971d0a01c52fe129521e20fb594ff188faac60de727da1602aca0a3af57f964",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151998.json": "fa1f1608e76722e84df51a38063b001543c6f5d275c85046d207e4cebc37f28c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151920.json": "add0b5a77a4aa92295f6758f8e420e6873d7335bedad2854eadde6169d82ef25",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frozen.json": "5a39a7c98c8e6f2f33386f37fdb1806ab6603ff0ae1b158d22a5287046651019",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\sealed.json": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340752.json": "a4bdb6b3a370b75eea18e0f108d0286a72950a6ad5a04c8d1718c2569baa0643",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340762.json": "2b823a62483783ea5f1cbff6e89619e0482b2c4733b65ea924c23a1e1c32d901",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340855.json": "0cca27f8670f9e06c52eab10b3d185879da0b36457e2ef34a3569201ad2b2a61",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340859.json": "13e7b1403946c308bf820abafa29b8a89bbf787dd8802fb2f5134863e031c9b3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frozen.json": "52663a2b8fc82645283d2146586ce0dbb1284b3a725e6115b54997cc839c150a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\sealed.json": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136554.json": "6f86f85181e5b064f9f2baac3a1f5bea908b49f3a7d5ace98f3c0ba786563d3a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136565.json": "a1c35155d350cd8a516f73d04f5d47c4608130432da8349b831d1a48fd19c6ce",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136658.json": "2abdd4278a41908bc33f22ecb2e004a46a44b052f0aeb6a68f853c32fe3bffe0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136657.json": "303a7668b5c01e3f512e3a0a638832b427d79b2c358d21e6e55f2d2e3358773a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136661.json": "84a25162921a78d3589eb1ffbd5d07ae54b8e2e5ba765149ddc08a837ec74258",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151921.json": "e974ce2aef87fbaf0d9bf6035bcf585cb6cc4897b7cdaca5bec081348d45599b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151922.json": "d277c4f47fe5606295e04e69c9f3debc0c2496b9b52a92a5797bf34932a17dc7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151923.json": "a724cea813b691467dc76ac84ddc924513829358aeff0fb180bb5da6bbfdc820",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151924.json": "8a623ee71925702aa6af770ea728c769755e345942749c0cb6df08334712dc75",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151925.json": "238212c3f4bf1e5dcab5bc51161a73650ed12a23428880da82dbfd7ef7ac5405",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151926.json": "c69dd5460fe4e0fef96de50c4d71e90cf7927296f02628d5d02fceeed37862c6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151927.json": "e0de48c47e2d797c37110a684a9820fe23bfbd8364671df10c9d36831b298008",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151928.json": "27d3b265ef2330480e8674acea5bd40356d640c2a7a182e1987e25cd7abb847e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151929.json": "197f4fdd54d12a66878a90011aea1147efdca1b50369c8e2e3b9a0162eb4d27c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151931.json": "bbe0bd613fdf7ba0e77c6d4e99a253b85e5f36a88bcabb38549a2bed7ee3e0a7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151932.json": "f54696376cc0bf9528509cc1d5edf0a9417f092997db24ba82fdf05b5c938b1d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151933.json": "a7f069b583d8980fabb907df6f7bcb1d43473aeaae5a14180d0eeb55f006de43",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151934.json": "6921573826f23dc5a02db30e992cd101526f6d0a5c13eab4d1552c7aaacdc539",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151935.json": "1899f70d230788f20bc5d3927d9e8d0b9b0e1adb20764971681226779ea8a122",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151936.json": "eb3870aeada4a269543a870c3536c288471b5832f791ff3fb5e3ec0c344071e3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151937.json": "ec38cc1f693abcd2b743b633302cc6ed97780f95b36b575fc0a338b7d45c57ef",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151938.json": "4fb5778500c49d8feaa9ecb57c62f764642fa1cded4d1abb0fe1eba65469a09a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151939.json": "41d4b28f95f159f1c8c888c5b1939197fbfa701200fba3406982eee978b6eba0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151940.json": "9d7e21fcd8b359edabf623fe97137c70d20cc362ecf3933299992d3d9f9dbc8b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151941.json": "f54ccd8c3e464e12c20488ab229fa0a24b1096128db19713e6b86f12eb6c49c8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151942.json": "d8d260f843665d7b7f1535982cbf14f2eb1a214c2fe04efc2c3b62057550f586",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151943.json": "680962ae7a457f3abfeec99acc387a66d10717b63ad644535471af9bacb205d7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151944.json": "1cee5f9741e139304f9f230f3da467d9ea59170cd9616fa0e673548eebf93b3a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151945.json": "7f0991b47854e9a815b83467bef7349e0e3a49c0eb89c7be20a567ed790baa5d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151946.json": "8e965cd78f4f295d0ec30e3a005d93947f9059e7ff39e95e8d6c443a42849c5c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151947.json": "2f20295f3c04a124786b0223bab3705e5d53345fd0d6f7514992d690201247f1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151948.json": "2749f25c295d0418c9085d0d76087dfd8f734afa913a36d745a5ec3c821aecd6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151949.json": "e8ed2f1253d6bf5e9d3b926001b9ab5ef3bdb864d62d7c9152183ad3d35fcc09",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151950.json": "b6494120542874749cb2184c857fefd0bf2df3533d1c3f063898d64afd94a3bc",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151951.json": "35b4cb373245de57734bb0ea40ec39d61c421555d81dd5648321ab9673ba9a3c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151952.json": "454e4de1f43b17edb2cc1b8614ff5074f2b3d18fcb79fb36d37e934323ede2d8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151953.json": "894eadb61ce4642676bf607b7f3a66fb0e58d02740b29475e59f26f871024937",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151954.json": "708fe74d3277606745615fffed21846d68914005b07c83b744862f443bf93132",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151955.json": "5e03fc7b30f77dd26c32676221f8c9c8bc4848ccca511e59514837ee874750fb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151956.json": "53889b15904a1abbb2d0125234d935947785da1681e0c938a7d1c0f4bd6e9439",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151957.json": "37ac79b071ced37df742558490d1f56298c51611abef3e1520a51975f2cd2579",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151958.json": "5619ca09f04d4a7b8b9dcde1c68d71145b1bb165486ca14c8effe5a8c6efa493",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151959.json": "a715be729ba6bbfe9c8a86cdd1dd977ca448979f3d5eedfc3b805b810258513f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151960.json": "940ab0a5458223addb76298d088480f6a65d407d9232a4d0307b7e355e2bba34",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151961.json": "47b20de4c91b45e25834b8b4bc78527690d3fbe23ab860b5136445f297c46219",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151962.json": "1fc35923418c504e3bcbded52f4e19625176bbde5c865d953f82ccf70a364133",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151963.json": "698148370437c943312c5f333277bde63c33c7dc3c35df662d8bcd36c8d32c68",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151964.json": "1dc5d000c79eb7a2f24facd3a9871630bd5e0626d3786f92e3cadedb2171af08",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151965.json": "9f7afc78c8b35c18614143e60d89ed4b2d52778ac1d82ec1a5083fa253d924fa",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151966.json": "dbf5bd4c011108c8345ffa402b834c297e03073ca49e57ee5bf5a88b34c8ba78",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151967.json": "d058ab8efb29908378eed788846ed4a238c28a3d0c58a40f0b43ce9e3a7262d8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151968.json": "1c76bbb0733e6bafd70ccd5fd7bf116b78a5a95de86e29def1d98bfc435786cc",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151969.json": "509c2bb8b9a0a9e9cc60daabc4680abfcee28f53f0bfd8fc74449e6a7ca80b86",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151970.json": "4920196b83381a21a1435d79e95e9ba60801f9bfd723cd302ee67db1ce921744",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151971.json": "0dd6bd6dea55f15fdb9d9f56165798c5a40641ea85989f0a51efe26571cd6788",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151972.json": "51c74eab078e6c7ef5b0efabd8ba017d70617853ed1e9509d2fd811ea16e121e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151973.json": "b05bbe395c750b0b68b4e7a389534b1b4395e80dcb461d5c878d06a32edc7d93",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151974.json": "5062e81953b9bbaabf5dfe6bb4133f9831642b0dc3f24eb509f5d30511a39d20",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151975.json": "06eee1c934ba934aaf0b1bfdd1f06b6fcdb7aad130ff46206af8693ee6d0e903",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151976.json": "2b6518fc728c7e070efd86a74c3a9a85e6faadd88862a1d8dc3fa4a46e2d1622",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151977.json": "f55db744182dff2de879fe1c9aa94d79925d24a36da76a957815a6c1447fc90b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151978.json": "a755864aa0745e73fa6cff34881e7b8181ad36d39026cbbafc872fe0eb9fdc4b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151979.json": "cea851fc0446a1892f2d567ae9a11f40694ca1d80d971e0498a07214acbf9aaf",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151980.json": "591912b350268fde6f69e5c4d24fb850f9ab806364c1bbda1e115bed5c853508",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151981.json": "9733297659a0d867e8e13f6017e51598b9bda99b275c540354db03e99e2de5b1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151982.json": "7626774e65aec966fdd2f32e18c4fb28e3f9fd492f9fb65cc2f078b79e6ea59e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151983.json": "34765b91e377f4b9ff76a1633eff86852a0326900e9f20f6e56f7f2e26bca7d8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151984.json": "25066e45f1f5af494d3c1cace32db4b6bd1e65a05f77dc249e8f0e8f8ad49ba5",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151985.json": "7c5093ba19aa40288d6eeb5aad564546c4b2c2818b5ec4c93b5da47e536cb5d2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151986.json": "0bd5df9a60f22dd2dd1732e8847a39740efe8a7c8e0fc7b87052aa3d74cbb2a1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151987.json": "f7ef365672efe1e5d50dcdc842d38d3e65aa38e3abd69f7286c302c86fb3f0a5",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151988.json": "6dda90ef104af6cae7fcfb6c82bc185d2cb3bf9adc4757c6cc388b2b03d554a3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151989.json": "581aa8a13788bf8aeafdd0c398c50b1d018e874223727bc0b61f5511952cfdab",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151990.json": "391e041087e5585bc517ac35301bd6916e98275b6ccc50c9b416d90a962da7e0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151991.json": "d59490c16a1c04672e05a10bae3641df626661cc7b5a53272d2f5f630074a9c9",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151992.json": "ca019c4d2b492ecc0c50ebf68dbcf2604b7b097059a4356ffae738fccd568d4a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151993.json": "16b9b00aec48514429fb0f72dec72b8d3357af63c039e74d26ac7652eb3a2766",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151994.json": "85e2bd62faac99f45d71e554bf5f62cf3d1e902a6261336f224ad103e8492826",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151995.json": "7e90197f3f798d1ac2f1b22b057e0ed1aee42a777d2499e404812ad6eb090339",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151996.json": "27cf3fae8d72d175b8d8aeed5912cf6d541f0c72227bd2b0940b18a874950b02",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa\\frames\\0000001601151997.json": "5635cca0485610bdedc1f0ef07f35220b60c934a797394035ea315613e5be318",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340753.json": "34a4ca920fce7e61f92b8ed3ec04b1a4a0e8a6ae133b56c3bce156cf871e1b38",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340754.json": "a52f7b69896d64f251038dbf8c9be30cacd01519a4110674e328ecd1fa27b50b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340755.json": "bd9eff27b9516432a217e0ce00a4fe42e8aab572c4db65c398ec040d169fa140",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340756.json": "043c70d40e2e9c2d52c265a95e4d2a79fbb9ff84899b414b17a05af227515801",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340757.json": "8e1a4373ad4faedf2a0757c937b1654153d5e8c0c798cc286d7deb185dca07e9",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340758.json": "de442274a268dc4f345d3d0f34cc8134d56f6963b1a02d0402c467fc6bc5de7d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340759.json": "f721d00404c04edb18948530dea9b562f114c63e5aaba5a8d52b35ca2e75a9d4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340760.json": "cbc3182f8c94de68b7f922842040325629ce28eab3d79210735e7e8716356f38",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340761.json": "b3556554a45d5792c2e7c049621f09adfaae2e0189f99bf1e55483cb5b31d119",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340763.json": "962ee9e0ac0442ebb355c2fd10fe5ea0e3e6691343521102a3b898ef7e30ca1f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340764.json": "015881f7952067fa2bb9690dff69c524062a1ce8bd0249139c867ee5ddc0d81d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340765.json": "7a442cfa0e819b0c1513abcc26643918d6d0802fffc447882c7afe70d951968d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340766.json": "09320f10b084d6ee75707776df70b53124e7d5f52a6d67ef7498ffb7ad6d966f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340767.json": "e4f3145ad901181bbe8d1b13345aa68d943b051951a2dad11a0009d6a351a231",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340768.json": "a4838483b32811a449df572ab1f3da60dea1228a7d7b0c8e67c042567d172e56",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340769.json": "1a7f42c5bcc43de5a7607d1d977d1c42c0d358f81dacda86dc29feb5c1e6d0a6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340770.json": "9de267e392f8a94d2d6d2a48c160a6269fb1d6c388fbaa10670cf6568f84ba82",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340771.json": "2417dd564510a8708086bc6582e683eba3802312c1423710194ad480f73f82d6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340772.json": "e322d82429f60d1e4285eb694d00501787688ea4260b799de3049e554eefd832",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340773.json": "3899cbb23d879b483183cbde218c530fce7b36ff3835a3e9d397302e2baeb6d0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340774.json": "5c2c36b6320681039191238feff23d12dcb63d78634a7e051a3e3d3ef28fa760",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340775.json": "1ba28af9238ba1fedfefebff9e2ca866a257af677941cb9e45b3a2afb7f296cf",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340776.json": "6e3e5d74c3cc4502bbf5f1473bc8002977243f66399c41839bbb2ce902bb9e1d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340777.json": "51749b936f519fbf3a3f20601b880744096cdbf92c038d3c3efb8544005698d2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340778.json": "540119c2d045129f778d0aff53045dedf83e4e21c2656c6e305d7ccfbfde74dd",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340779.json": "cf26424e1c1be6a1e67333b627a5cab3c37a3fcf05c19108f432acb097654555",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340780.json": "a043c0817a07ecf33a10d3353f34152a1b5d61c6cbe705ff34b5694d8d314fad",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340781.json": "ad8934073c13e293c1a67423b99f8d52a534c9337d0f49dc15bc9556ea520ceb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340782.json": "7035124218c4f85a76b8bc348f130783ce9ba5376463282181aedadc6e0e3f9b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340783.json": "d74a629c209d685fe9c524bc9322db284bf6a27e5f8f4b73c11864236de026a0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340784.json": "5d97c5e02c6410338c07755c9b1b76d44386f6282570b5954609a10660a559fc",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340785.json": "83f00790d8a63ad5698e8a946493295ace4693799caf58bcee7c800ea3377a47",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340786.json": "bcded53c73779e60b8ca03d03d271f9c1008d47da7142ae8e5a0a826384da55a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340787.json": "87be521e25598fb014f018725a971c01af428294eb1b12538a072d11d1212d47",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340788.json": "b135c057ecc8706f77ce022fa34531e7317e4d2958d57f37b7bc7694c0f1ee51",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340789.json": "2ef0920e6aa8d8680b21a6b93b0efc1c734cc42b1ec658a56720ee8ded348358",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340790.json": "28a34ad78e50d0fa0a5cc258caf15e92ee0cf3dd58462349eddbbf70753862d4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340791.json": "2cc8eef2ba96f027d5481faaee1a16f9339316a5e0f17a96ae05f526051e28af",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340792.json": "764d4b23a13e046f3c5db71f56a309f5dfdc379914aad387b914d0d4a57a5bd2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340793.json": "c9ea2376978b023f5b8d7ab4a3b96bea7f57447588eb1380dae628e3d903e218",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340794.json": "030f9726954a566bbc8e2ee357aacc55ce5a37bca8c5482b86f835f7095d4605",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340795.json": "2c099c4b19932ef37417b945f0226b403acfa946a111bb0a0fb61f6291768080",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340796.json": "68c71a8f4eee56ee082d44c6de8b403af91c4474f2262c27bed38f2d0e0b444a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340797.json": "02c7b9791da291a9e01f8dd1bc9603b851b6854d4b5d835ecbd9e17be5dc3b26",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340798.json": "95a147d0c2bca95138f1e6390cbfa10da3b78e27d1ba0b8bc87b83944891778a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340799.json": "ed781fd2b465e37419e14d37f916a509c4e5df3851dabf1715656eb6b07ac14a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340800.json": "0143c1ecf165c8e286e17afde7a6d642e3072fd68d2839e9953a7a3af1f16bb8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340801.json": "d7420f29171b5c4ae2892dbd7dfd4471a15596a8f22a6faed2abe9f1f98b6679",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340802.json": "36654011246a56748b587eb0d0fd6afae40c83f82a126d5a6eac7042fa67d5a0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340803.json": "795cb525d3ea9118987ed3739f2b2ed1f0993445b3d62abae045bbbae444da61",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340804.json": "6f37ab0fd302d9a627129c2a29cc911c869b9e0d217a179f6d250e76afdf1e3d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340805.json": "7abf6a7ec2b3542042b6c77b95bbc5ecd43ee6ab5f12d5fa156cdeef9a990098",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340806.json": "28aaa0198ec7508cfe884e3867e8bbd991e9d9da47aefe9f654d95f975d49732",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340807.json": "4c55423804ae7a1a93a2fe734ca35d4995d0f66bd577c531e26a1b3ee5c579da",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340808.json": "b030998ba1d9da01b5aa0f0c08283d690a1fd0666cbed95c2425fd8dd99ae9ea",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340809.json": "a1b22273fc71e13c74464d2d57c232a860345b63c09ece5d186f23e95b2c3c72",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340810.json": "835632f03a3df1c8d873fc5352888562705c6ea4fe83d7401f08f18f44332487",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340811.json": "b2e7a1431a27762ec8b46cf5ac1ad72567fdb1f6352c5dec62adce7ce3fcd2bd",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340812.json": "6e3169a5e32dd3c957680b4bb4c55b8c0239f09de66dba73dab2649b35f66a47",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340813.json": "1845d80867c360303568b19fdc450b1d0d2409243144696fa74d39a281389404",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340814.json": "26fa4cde99e83b1bc0a24345c5fa40d4b1ab3915b0aa09a3ab2b86909608187f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340815.json": "70fd4bb158e4be9d5d7f4cc829e220ec493ca4a0e9e34d33df872123b9a4b8e4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340816.json": "7be01af53668a28d8a1dd936e1c6f59b402d9d687743b10a4eba7ae9b568c025",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340817.json": "526140f7e49e3a6a82a8a3b17b74c520c8f25e712a892367dd683a5ec6b5b6f0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340818.json": "9dd4f7330c3d88312635e6d830ea640e4a05fb4527b39b64ab988444d9bf5614",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340819.json": "09213daa899de1e3728a088f9687776058fa362ad914f43f55f2f60422d1e186",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340820.json": "4b142b816aa32b95b16f84d9bd9b239f153e1e2067d372c37b59a4c962f103fd",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340821.json": "34b77ad1a332699f067bf91e90c9d40f8799a4fba9d0293a4c660468ad2d000c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340822.json": "1cda1db6ffe49feb90aca7e1da2422fcd734feb5dc33071b4b883c08497352a6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340823.json": "4df9e3cccab6e55e5c0fb2c61adcc9f434d909c924a501592478a3c06714e6d0",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340824.json": "c671c81d8024aabd3a1976d6ba28cc406c8f8f84c055db7bcadd1553a473fe2a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340825.json": "61b5bc6ec199ade497aef35bd6592c7d0f62841a3b349631bf097f9715d0a587",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340826.json": "15973c2262bd59108d6d93dc47449af5054ba034e000af6df860aa4830d38267",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340827.json": "c32b257ce5494632a1a1bef989cf1e7eef7805167fe8537abe3d5acae253a9cb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340828.json": "1bba07be6db382bcce6e993038b1104c4fbab17635a50cdae0eaa64b799ea925",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340829.json": "30a1716b988cea30660b530b8d2662fae6596e252a69fd42836f7f3542bbade1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340830.json": "fe9d2fbfcb16ec0aeb09f32b3872b9f52d61bee31b2c015ebef295bb98b493e8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340831.json": "e6fffc64cca8c0f3977ac6bcf873096dcae43ed7622e53029b419ba8ac142818",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340832.json": "f148571257ffda368ddff821692d1acc7b3e75a606a47a79e65007639f6e0858",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340833.json": "36201f0b497434f1df31d9ca73fdfa6987ad9ebd427d212674f691dc9ac801ec",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340834.json": "a71ff17c7f8a58541428a7bb8bbe82564ae3eb009df90139a782e1afda10ef3d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340835.json": "8f6dd763942579d112f602b91387c15be6bf5707f3a20dc07e7c46ac686703c6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340836.json": "7447cfcda1824a14d7039bbead40199481e8a924fec9df53af5c6327780109ad",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340837.json": "954060018cdd965ba9d3f72d3034d9bfa3a0d21908fd8840f7cc4d5ace49b8a6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340838.json": "26533537136b01f82b61cdbd90ca53a807bd742df90fd045c7335e9c8cf0b282",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340839.json": "872b3e36f827bb19e8d0d6aef95e0ffa67e5ff3c602663893c4022de23add1a2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340840.json": "b4eb02b2cf8cd1927a032d4ebfab004baf3e8b4ba846559b5b0c0ce3512ba00f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340841.json": "b9f129fe2e00bfef79881ffead907e268218b3a806cac5ffa601c9d2949ecdf4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340842.json": "0ba6b49b78e721629898c9e82ca47dd959a39c56c2bbc9c0c7be9f3d25620385",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340843.json": "f8e5be7c07d5fd5427bb79644d2d8b0562f04e0a91b33304d1c38e802064ebb3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340844.json": "27465c2aa9c51cf34c61dec039a4a4ec866a4839f0935ef7534d61e564237a3d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340845.json": "30179a0cbbfcfa52fd36c62d760c8eec7fac5b6a32eb35fc17ec03d13ce6e7a8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340846.json": "580539b8b536d752e7737b07cc99decd1c20bb2527e22bb1ab0d42bcf37e9d73",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340847.json": "fce7eeb61467d0034773adbbf5d855081529e0d2fb7aeca7811f9a54e7f85f2f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340848.json": "78ba02957741a64511dd0ec78b630f2f5c58405094f9ac6e1ae6b4a1739af023",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340849.json": "7d83fd56367ff2cb237d821873434a44e86ec5414dfed196650ccd3095484927",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340850.json": "b0b5bee5f447f167fb269c80be1679e691695820243f79058979c558a09e2ecb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340851.json": "50a6099a04b783676a45a430c1199c54e2684869a14cc2183a9478cef317fc67",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340852.json": "f96ba015e75af3b9012f549611cacef6d7ab7c4dbdddd72d31181da4e3553fe5",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340853.json": "63db69e0389feed0d396e8029ad216383a23a842970d61bad66129879c6a87b8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340854.json": "9790b4ee646ca423ba34505e0d6103ff737a8844215d5c1fa3782279ba91683c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340856.json": "800473af446f6f54ae4832b42197e9bc87ae9c60c457edccb9ded2d49d7577b8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340857.json": "3796544708bd701d95e364be7a5677f769f72453d5524b3da50cca8a5377e187",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3\\frames\\0000001602340858.json": "15da901dcd7f4efec331f784c1a91182f81247af228c80e14402f406b3135d9e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136555.json": "10e4266bb82a5c3efad0172abd2dab13f1ea1d3e920f785408ca4f2ecd46f35c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136556.json": "a81a2975e09f24bb9f29086337ab9c78d0d8b1fdf68803d448b7538bc3207d39",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136557.json": "5ce9e36db95135db302bb32d4a4821b74ac5d5de22daf48408dfe458a4168562",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136558.json": "373cdf127a5a9b22cd4ec6a23238326c4644028eb73b24c5adeb210686efca06",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136559.json": "d82716075a3c3ecf7b554d17dad79d831e2992202693ec65220f42c35391dd7d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136560.json": "621d5d1d8419fa1009d8a529d5b2af9e38d8db5304a1c6a50c53b1713f1a8682",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136561.json": "8852d0312fedbe9a5eace38af32fbbb5f71eae8a9e7050ae89343bdf6a3ba098",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136562.json": "04c7c3efd9a22a38b863cd284c58a803063e2bee77e88dfd091b073f62c4413f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136563.json": "79680d0346bd7826a5c90f91fb8f382fc43b22eb1461f459adfd3bd9e5bcf97a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136564.json": "04c77cc289e3f414b02195de3fb8a2f64a715931999a53b099444604b6cb9a98",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136566.json": "ce349f2ce670118eff2d839367e184e0b35e5c585108d3359ebe3b99b9a5461f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136567.json": "4a818ddedda6347ea1302dbc2b62f4ccd252323f49e5cbe1a52dcd9f5aaff634",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136568.json": "8a46c37a993f3111ede4ab4330d8d2711f6d1788bb81d684e36dbffb79ec3f6b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136569.json": "10a0f9a7dd14c03fa3662ca134c9ac9a1342d0219d6279a47ca75681fb9f3ebb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136570.json": "2467f607b4fa227a7a6817854c2dff59d190a1268ea5e512d9c12d6ab0fb474a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136571.json": "bf90a650e579288f1b8ed6014e570f98c2afd3425e7e84fba33994133144c758",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136572.json": "86383965d9b3c97efdb459a3a5babf4cc8e92249c387d63b2e514a59ad113191",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136573.json": "cb7b7b86b7e50b955433e1431f84a9ddb49ff467fee09ef0851a610d805850c4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136574.json": "cbe3595aa74c99b8710f0e01f5f75d2a79c3a7bfbc5cf2351d351c0cfcfa7722",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136575.json": "46c48f783a02df4b8d68025488ae6f30bb722b4250846403ef54b8a3cb67c5c6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136576.json": "c410c02ecbc7448410cf36a0d9ab9b6479b16febff0145bcaa50f7ab0dd6118c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136577.json": "3d73bf47a81d16f56a38aec574bd97f613831a80c09ec26c1112c6f67514ea6c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136578.json": "9c1dc170caa743d49b78f8ab14a69d5f067e220cdeaa356c03317988b9056030",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136579.json": "64c2753fdca6b0877b99fb3944df9dc1a835c908f9996ceb73dee4239e5cbadc",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136580.json": "4fffc99f61dc8dbe104c50b85fe9eac0c26ea65d98986026b7f8fd606e9a6862",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136581.json": "f796463c27883b2dc808977acd7df5d5db06203e8348e2c4d3e8cf576b084335",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136582.json": "38f91cf2595c0d1d2c5ec8f28abf56f234006385d9daaa18f37e465f456ab061",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136583.json": "ab82fb799e4a34237752f2678e75daa2524117c857c19abf81d40cbb2843f8d4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136584.json": "deb2b469a098b5ec3c513ff90f6e4332af701f03a3afb5b31eb418b0308a9199",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136585.json": "d6e8ecd202417f111cbee8e63eb58b8472e4e4a3fb52a60e0f0b576e115e2892",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136586.json": "91ae4b26a548e13fc07ca6548a6bec27eb2a671f48a3233d2a40bdf10e7750ab",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136587.json": "511812c2e3cdd1dbce711c5e39c027ad60c8a96d8bc822a723663eb4c2f5e2cf",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136588.json": "9a63fb44c9cf29ea645918f860088b9d66d27cbb8a59c126a54eb9b5020d371f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136589.json": "10066711e0127531426a6f5d1588c5a0bea0945c2d4c7272a1b8f5fbd78f9413",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136590.json": "0f8bb649f53182962c7b643993cd7ea02e6a0841badf9f758d51211aa6f58080",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136591.json": "64e28099d5467f29aed67ce869effb8f5ea03426154d9788576ed0766c5e5c2f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136592.json": "303960a32cbda2e5f4fdaf6981d1ebe07428a2e1f1346f2be455a87a76616958",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136593.json": "f7d5695ae932a388db9f962a67b172ef05522659be71690a6da6d16de9580525",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136594.json": "dbc3040db67b8ff2eadd9552fd626ef4571d589945ae0f300ede8dffb4bd04b3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136595.json": "d378398e66d3b2d4617bdab9c9cddc160084087e07ef7848da22c95d56a37242",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136596.json": "cb398da22b6ed471cbaf6b2810844158e8392265856f64dde0a78a2871e6463c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136597.json": "3a22a8077c89976170115a76abe7011c97d2bbbcaa72bcf73dc6e42c157195a1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136598.json": "0d54f4874897b4a36e4ebf6bb77b8d64823e108c86e32c218e102e8d338ddd9a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136599.json": "975b64a1d0d41c6f2b9389726299a99e1f05d4668a651fc00cdcfa11bd867752",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136600.json": "078fb3125b26a0ed07ed59f0feb3261a305f45d2cc1899baee30aa3ab8f5963c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136601.json": "63012aee0c7227cf2ad1d0e04cb6764967eb25cb08c1a7af5a8954cf902dda52",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136602.json": "0931ec1f81d4e4324238e95274fbb4f7e0e1145206f4d35b1f0c1243b085fca2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136603.json": "90f958582489858d962a4e0f12314807fe92b090d2072227b55d4709610e5ee4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136604.json": "f1067175fa0d90aa36cf16391cc94d53206e867653c2b5de7d8a1990f47e6452",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136605.json": "1c9232a4d25fd89c86733c234cdf1e37394f1328cacb7b21cfd1cc69a4af98ce",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136606.json": "aa40193d890048dd3511c1f238c65ad9148e0f4632060d28c89cba2f09bb8dd1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136607.json": "9a1f412bd6081403619919d9198ac993d029be99f19bb00dbfc3ccfa1d4ba9e6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136608.json": "6ae44d823cfe6563e396fa32a805b3cd3fad389fdde415290337f003b5381eda",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136609.json": "a0aa2bcd647df76bcdf13654a5e931d3eae3dcd2492e9ee0e10f8149082347be",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136610.json": "893fa5152c59bc3f46250ac91063994151394c420def0239a7aa18b114d0ec1f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136611.json": "32fcce7754bdf3b9543da3bf2ff5ac036454529b847f9d139f3129bccf93e4ae",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136612.json": "1dd20109a324b966cbc2305adc0b53b04a4bfb914694030a21b66c5cb4e8278e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136613.json": "955e999b57a8de2d646ce21b38b5cbd9ca62b6d750dd37204000c65c5aa47da2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136614.json": "401c2b3c1db9025b9276b639aa27a883c11913cbf04c8da9eab24d1dd2264923",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136615.json": "b70609ce06297df970accacaab1daac90146e9f421f8c825d5cca5a54a406b85",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136616.json": "a4061bb7774764008bbeb2e9012df5b022596b3b7874c0b82aef3fa5b4f39574",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136617.json": "5a4f2cb88715b6f58f75958584d208ccba97defbbcf83d9876cb07da5660ed20",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136618.json": "68911a74c4785396cfb865fbb007b6e94f414edf689b75f42ac1f347f751e2d4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136619.json": "9e3851b3bd3ffeaada3eec3594411e170b43cd559ca8fb31d1a4892c9bc28ecd",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136620.json": "53fb43b690fa7eb6f3795a7d09c6579a40104cabebf8046ec31036a686e677e3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136621.json": "415e8c5ca037c9604cb9c59de41faaff4cb4dcf3051d710342138dd88254905d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136622.json": "0770fe78e68e0f2f5650fc2ba3cb851283e78403865813fd56a55e33c7a139c4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136623.json": "3cb6accc416b3d023823ae477f4f257f0dddf440322437b796f81297c5b4ca28",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136624.json": "b130337e8ca85ba91374a555b0077128085e2c57c3076317f0af05c85b2ab2b6",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136625.json": "d2393383bc7278383af46b08b98a3bb4473772baeb6999f08a0b555918a73ba4",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136626.json": "55cc5837b381e5e280cf86df6e882d5d4745d5501b79df9f2d222cb65a1abc9e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136627.json": "069f6665283b9bc9e816881229c2f8f47ebd1f0c72f2be5d6ace9c04759a2c76",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136628.json": "ffc4e633439f2dbf72b7fe29b3179084e488324612c668d64ea60ff360b9c7e5",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136629.json": "25a4d9ce04a10d5a52e2bc1bb0874d246b49074d52c46e7ec428cf9a9d6635ec",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136630.json": "ad7e40157c28f706d8b9965e613e56821d66974d59aa16d8217fa4d65b062c5a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136631.json": "5e6cce601fc1acd57ab9ea3cfc9dc2eebd571dff3bf963699e880966f2fadadb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136632.json": "57a4b7a358f7a41b5c94d2bda806024f1658e72d8f3405f0cf86934b59c89e15",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136633.json": "b6c7724da8d6eac27f420f6e3df627bfa167bf031732acfed51086d6d0b2c217",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136634.json": "1d08b07faaea024359b38a6ac4252475167526102c825a08d5365a2f755e4174",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136635.json": "153a7c300e9bb8438c94b12c46b6d4b77e4d4f7dc91680d07aaf5805fb7070c5",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136636.json": "70c8a9db685702b799e04f4f80ef601ebe0dd8b8e00d9cc24da0a1fe39bb7504",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136637.json": "042d0a355d280c7127f2809512c98465f94f704e1535d2968bafb9c1ee6189f3",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136638.json": "2e699ea218c651d6d32f028f24a757e2ed2f670f0768c7cb45c011708a745c11",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136639.json": "baa258b19a2e66ccdd8ecfa1ff9577fb34697cbbb98fc927d06ab547e0abd237",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136640.json": "314cf028d517230abc2f4139e655de38bdf94b2e00b5d90333363befb07d2740",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136641.json": "ef7f77bf35605e9f267314111013ab23ec9c2a481bce0680f7ebdbdc346ae53d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136642.json": "02b4a9e3ebd8ad04585d8a6eabdae0e87c04f42af2a9317d0cd4012eca58b26d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136643.json": "882192b937236cece32e01ed678faf08c310b82624488f530b50a7881276ccb1",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136644.json": "ff57b696a38ccb8e32ead30661a81d051d55ce161acd44bd56d337e8df57bff8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136645.json": "74116088583304b194136150da9bf015c77694d89d97b4b2a1408e7f49475f3c",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136646.json": "83d72add16a2f9638502255c9560f1e5e3694fa6d8efa3df00e5c68f2521378a",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136647.json": "92c040a34738dc9272271bacb6b420eb311828fbb00b16f27dbcc376fdd06e09",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136648.json": "cb2d40a88d814583b3579e25e600f7fe2b6664737e1ace1fcde3085dabfff6f8",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136649.json": "81a1fafc0804ac573a7469b7cc299e1195df6ae8e002e10eec7da7a7e3720c5f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136650.json": "98e7d1f0c09ce7609607164aaaafc7737484e862ccd3e447b124f2f9ad5f548d",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136651.json": "e0d0e8f559112217670578bbe39acf126cb614cd8b351571343d6dab8f6e9ffb",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136652.json": "f13ae9d9964f8360197b1c878bbedcc249368fccf5fa0d13e9192ea1145d0336",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136653.json": "882934268c4cd7bb6d2b62828b12413423aef48e81260c4be0c1b9c940b6a697",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136654.json": "6c159af30a0b9f2c864da6967ed08203a990c3a0c6176cbf955aa3245dba5c82",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136655.json": "2d72a77724a5cdce6796710cb3432977679c672b2b79a13a27275e60e7dfbc5f",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136656.json": "8333d82644097077fa1b415e88bd250fb8ec60221e861182e3578e3302095c4e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136659.json": "753130cf9d36231086070b88aea43095ea0051373125b328115ec4251e8af64e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114\\frames\\0000001603136660.json": "17b08c038bca60901e08a869efabcd7bb8f01b0ec704cdc5f883bba44d2b8abe"
+  },
+  "observationCount": 17,
+  "runCount": 3,
+  "result": "captured-dom-matches-sealed-native-frames",
+  "observationsFileSha256": "dad45979c87bab145ae24d5eb167e8a0fe91c9c4543a3106f3ff20a1876e03b1"
+}

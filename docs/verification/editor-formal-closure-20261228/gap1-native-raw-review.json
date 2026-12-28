@@ -1,0 +1,102 @@
+{
+  "contractVersion": "aw-hil.native-raw-catalog-review/1",
+  "reviewKind": "pure-file verification of raw response from ordinary-user browser; not a new engine call or formal Run",
+  "rawResponseBytes": 410399,
+  "rawResponseSha256": "344686fd1cd47173108aea39c064e94e0730224a23a0f222420390602b6df33d",
+  "rawHTTPEnvelopeCode": 0,
+  "catalogContractVersion": "aw-hil.native-asset-catalog/1",
+  "wholeSourceSha256": "6bfc1562288b7aedefee29a349655d7421f6f040f9145956598ad066e3942304",
+  "catalogSourceSha256": "6bfc1562288b7aedefee29a349655d7421f6f040f9145956598ad066e3942304",
+  "sourceShaMatches": true,
+  "exactCanonicalCatalogProjectionMatches": true,
+  "assetReferenceCount": 159,
+  "mapLightCount": 15,
+  "allMapLightDigestsMatch": true,
+  "mapLightChecks": [
+    {
+      "nativeActorId": 10,
+      "assetDigest": "779849f3f160779342a503238072685bd17ff664619d34ee277b767552e2f46c",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 11,
+      "assetDigest": "cc62395a6bc20b7a29b38771fa5effde7f5f2225e72307e6d578bb9598544acf",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 12,
+      "assetDigest": "9428c92b2127151d16b022856ed52c06c2f0d5369a02a45bd1d018ad843b29b5",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 13,
+      "assetDigest": "2f782cd25905f7a4242520039228536b3291704349c4a80ee4dfd413f30822fa",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 14,
+      "assetDigest": "037d1cedc8996d27c8abf9b9558d449276cc3730e33180bcf675c20a958aa42c",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 15,
+      "assetDigest": "be06ae3ad804d21096058de36e73808f2249a7c324de8636cfb87d4b7a34f134",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 16,
+      "assetDigest": "251aba6751d764c8a47ea125dfd5b03892c1f6113a81a94cb83b35398e588c06",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 17,
+      "assetDigest": "6ec50ad90739d407309b2b096a0716a4249cb9fb48eded22743520055e52073f",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 18,
+      "assetDigest": "e58c0314942076876d73b75a6ee1bd628d75bac87bae9a375c3b96d065be7ef2",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 19,
+      "assetDigest": "e455604be46541bf02f0615dc67640e52ef6bff870afa29c8cd53c2333a2a043",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 20,
+      "assetDigest": "1ded82dafe1d1b7dbfa0a569bd1e71f5ccdc6919cf18c94486a3417cc66ae522",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 21,
+      "assetDigest": "5ecfc0e8660cdc2e76837d3f9ecb157e66635e6f0ad3b11c9596271fd0613d8b",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 22,
+      "assetDigest": "8bf50c355767e1d7c467cb0206248b6352e929eb29663b9020d29be715ec8e13",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 23,
+      "assetDigest": "980de22973be28bbf496038b1fe1aff15bff4bc8439a0f9bede39483435964c3",
+      "completeNativeManifestMatches": true
+    },
+    {
+      "nativeActorId": 24,
+      "assetDigest": "c2a0e9d3f1ef2c57af24feb51681140a3cf7191df72358249e110c198cbd638b",
+      "completeNativeManifestMatches": true
+    }
+  ],
+  "savedScenarioId": "b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a",
+  "savedVersions": [
+    {
+      "versionId": "4b21f83e-89e3-487d-a0f9-1d2a57365dc3",
+      "version": "v1",
+      "documentSha256": "f7ccfa816a87b2cbd9e7b5943cf026aa2808f344086fcab790a65dcb86cd70bd",
+      "sourcePinMatchesCapturedRawSource": true
+    }
+  ],
+  "productionAccepted": false
+}

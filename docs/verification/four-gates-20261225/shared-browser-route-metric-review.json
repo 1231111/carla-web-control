@@ -1,0 +1,183 @@
+{
+  "kind": "read-only-derived-reevaluation-not-saved-business-revision",
+  "runId": "1dd0430b-2467-4fc3-8040-103acbc5c4ad",
+  "originalEvaluationVerdict": "passed",
+  "newDerivedVerdict": "passed",
+  "elapsedSec": 3.7839349000132643,
+  "frozenCriteriaUnchanged": true,
+  "metrics": [
+    {
+      "vehicleId": "vut-1",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 0.02485698157030746,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-1"
+      }
+    },
+    {
+      "vehicleId": "vut-1",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 0.0010077634667092082,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-1"
+      }
+    },
+    {
+      "vehicleId": "vut-2",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 0.043874138645484055,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-2"
+      }
+    },
+    {
+      "vehicleId": "vut-2",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 0.0004070268423890558,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-2"
+      }
+    },
+    {
+      "vehicleId": "vut-3",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 0.01454069777487115,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-3"
+      }
+    },
+    {
+      "vehicleId": "vut-3",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 0.0004767434358447217,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-3"
+      }
+    },
+    {
+      "vehicleId": "vut-4",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 0.03902812401687444,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-4"
+      }
+    },
+    {
+      "vehicleId": "vut-4",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 0.0012949165065279462,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {
+        "routeSource": "scenario.vehicleRoutes",
+        "vehicleId": "vut-4"
+      }
+    }
+  ],
+  "originalMetrics": [
+    {
+      "vehicleId": "vut-1",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 0.02485698157030746,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-1",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 0.0010077634667092082,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-2",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 28.616958954565423,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-2",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 1.5760141667633203,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-3",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 11.48855168007491,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-3",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 3.141115910144959,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-4",
+      "metricId": "lateral_tracking_rmse_m",
+      "value": 30.247995654871154,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    },
+    {
+      "vehicleId": "vut-4",
+      "metricId": "heading_tracking_mae_rad",
+      "value": 1.5639052059855956,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "details": {}
+    }
+  ],
+  "requiresNewPlatformEvaluationRevision": true,
+  "historicalResultsUnchanged": true,
+  "productionAccepted": false
+}

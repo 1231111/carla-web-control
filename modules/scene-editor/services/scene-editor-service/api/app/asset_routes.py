@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse,Response
 from pydantic import ValidationError
 from .schemas import ActorAsset
 from .asset_frames import validate_frame
+from .official_scene_contract import native_asset_catalog, NATIVE_CATALOG_BYTES
 
 CONTRACT='aw-hil.actor-assets/1'
 BASE='/api/v1/resources/actor-assets'
@@ -99,9 +100,10 @@ async def response_bytes(response,limit):
 def create_asset_router(platform_url:str,timeout:float,transport):
     if not math.isfinite(timeout) or timeout<=0:raise ValueError('资产调用超时须为有限正数')
     router=APIRouter(prefix='/api/v1/scene-editor/assets')
-    async def proxy(request,path='',*,file=False,upload=False,bundle=False,review=False):
+    async def proxy(request,path='',*,file=False,upload=False,bundle=False,review=False,native=False):
         writing=False;operation=None;value=None
         try:
+            if native and request.query_params:raise Failure(400,'原生目录不接受客户端世界或来源覆盖')
             parts=path.lstrip('/').split('/') if path else []
             if any(part in ('.','..') or not ID.fullmatch(part) for part in parts):raise Failure(400,'资产路径编号无效')
             if file and (not parts or not SHA.fullmatch(parts[-1])):raise Failure(400,'资产摘要路径无效')
@@ -140,7 +142,7 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                     writing=request.method in ('POST','PUT','DELETE')
                     async with client.stream(request.method,BASE+path,params=list(request.query_params.multi_items()),content=raw or None,headers=headers)as upstream:
                         status=upstream.status_code
-                        content=await response_bytes(upstream,(MAX_BUNDLE if bundle else MAX_FILE) if file and status==200 else MAX_JSON)
+                        content=await response_bytes(upstream,(MAX_BUNDLE if bundle else MAX_FILE) if file and status==200 else NATIVE_CATALOG_BYTES if native else MAX_JSON)
                         mime=upstream.headers.get('content-type','')
                         if file and status==200:
                             expected_mime='application/zip' if bundle else 'model/gltf-binary'
@@ -160,6 +162,11 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                             return JSONResponse(status_code=status,content=payload)
                         if payload['code']!=0 or not isinstance(payload.get('data'),dict):raise Failure(502,'资产服务成功回执不完整')
                         data=payload['data']
+                        if native:
+                            try:expected=native_asset_catalog(data.get('source'))
+                            except(ValueError,TypeError,KeyError):raise Failure(502,'原生目录来源或精确manifest回执无效')
+                            if data!=expected:raise Failure(502,'原生目录版本、摘要或精确资产引用回执不同')
+                            return JSONResponse(status_code=status,content=payload,headers={'Cache-Control':'no-store'})
                         listing=request.method=='GET'and path==''
                         document=not upload and request.method in ('GET','POST','PUT')and not listing
                         rows=data.get('assets')if listing else[data]if document else[]
@@ -224,6 +231,8 @@ def create_asset_router(platform_url:str,timeout:float,transport):
         return JSONResponse(status_code=status,content={'code':status,'message':message,'contract':CONTRACT,'data':None,'outcomeUnknown':unknown,'operation':operation})
     @router.get('')
     async def listing(request:Request):return await proxy(request)
+    @router.get('/native-source')
+    async def native_source(request:Request):return await proxy(request,'/native-source',native=True)
     @router.post('')
     async def create(request:Request):return await proxy(request)
     @router.post('/files')

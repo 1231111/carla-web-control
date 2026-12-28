@@ -1,0 +1,161 @@
+{
+  "contractVersion": "aw-hil.preparation-failed-round2-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T20:28:19.586672+00:00",
+  "result": "measured-second-failure-correctly-rejected-sealed-and-released",
+  "runId": "ee983772-57ad-485a-a563-917299097c24",
+  "taskId": "e1df7bdf-cdab-416f-a493-c263822c2bf1",
+  "priorFailedRunId": "650a0395-3c30-423c-8ee8-f9212c84c278",
+  "scenarioId": "b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a",
+  "scenarioVersionId": "e6135ba9-d178-4963-81f5-49f6ccae6ade",
+  "seed": 29001,
+  "frozenConditionsEqualToPriorAfterRemovingRunAndTaskIds": true,
+  "formalFrames": 0,
+  "requestedFormalFrames": 100,
+  "runVerdict": "failed",
+  "noZeroCollisionPass": true,
+  "frozenSha256": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b",
+  "sealSha256": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388",
+  "evaluationRevisionSha256": "2aa15d3552bb98493f277801a4626371343a2fadde4e103fad0ba61bd940f815",
+  "preparationSteps": 22,
+  "controlReleaseFrameId": 1677269906,
+  "initialSpeedFrameId": 1677269907,
+  "allVehiclesNativeReleaseConfirmed": true,
+  "nativeControlsStillReleasedAtSpeedReadback": true,
+  "requestedNpcSpeedMps": 2.0,
+  "observedNpcSpeedMps": 1.710071446450532,
+  "observedNpcVelocity": {
+    "vx": -1.7100615501403809,
+    "vy": -0.004179446492344141,
+    "vz": 0.004047088325023651
+  },
+  "speedErrorMps": 0.289928553549468,
+  "unchangedInitialSpeedToleranceMps": 0.05,
+  "initialSpeedReadbackComplete": false,
+  "measuredDiagnosticRetained": {
+    "actors": {
+      "actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a": {
+        "nativeActorId": 194,
+        "nativeControl": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "observed": {
+          "speedMps": 1.710071446450532,
+          "vx": -1.7100615501403809,
+          "vy": -0.004179446492344141,
+          "vz": 0.004047088325023651,
+          "x": 45.29271697998047,
+          "y": 13.413514137268066,
+          "yawDeg": -179.8406524658203,
+          "z": 0.011987634934484959
+        },
+        "requestedSpeedMps": 2.0,
+        "withinInitialSpeedTolerance": false
+      },
+      "actor-e63415dd-2e35-4047-8819-84c5160c3373": {
+        "nativeActorId": 192,
+        "nativeControl": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "observed": {
+          "speedMps": 0.0,
+          "vx": 0.0,
+          "vy": 0.0,
+          "vz": 0.0,
+          "x": 65.23426055908203,
+          "y": 13.413141250610352,
+          "yawDeg": -179.84088134765625,
+          "z": 0.10725609213113785
+        },
+        "requestedSpeedMps": 0.0,
+        "withinInitialSpeedTolerance": true
+      }
+    },
+    "complete": false,
+    "formalExamFrame": false,
+    "frameId": 1677269907,
+    "phase": "initial-speed-readback",
+    "readbackTolerances": {
+      "initialSpeedMps": 0.05
+    },
+    "simTimeSec": 225030.69473595545
+  },
+  "initialReleaseDiagnosticRetained": {
+    "controls": {
+      "actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a": {
+        "matched": true,
+        "nativeActorId": 194,
+        "observed": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "requested": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        }
+      },
+      "actor-e63415dd-2e35-4047-8819-84c5160c3373": {
+        "matched": true,
+        "nativeActorId": 192,
+        "observed": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "requested": {
+          "brake": 0.0,
+          "hand_brake": false,
+          "reverse": false,
+          "steer": 0.0,
+          "throttle": 0.0
+        }
+      }
+    },
+    "formalExamFrame": false,
+    "frameId": 1677269906,
+    "inputFrameId": 1677269905,
+    "nativeControlReadbackConfirmed": true,
+    "phase": "initial-vehicle-controls-released",
+    "simTimeSec": 225030.6447359547
+  },
+  "cleanupAndWorldRestorationConfirmed": true,
+  "durableClaimSealReleaseBindingMatched": true,
+  "uiEvaluationMatchesImmutableRevisionAndRecomputation": true,
+  "screenshot": {
+    "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\32-postfix-round1-preparation-failed-measured.png",
+    "sha256": "c5e6cb31ef6aa4bd9a62b1ca09de80d0362593a4942f086fec32a90b6d7477d2",
+    "manuallyViewed": true,
+    "visible": "same complete Run ID, failed status/overall verdict and native timeline missing; scene/algorithm not obtained"
+  },
+  "immutableOriginalsUnchanged": true,
+  "physicalFileSha256": {
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\frozen.json": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\sealed.json": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\incidents\\30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6.json": "30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\tasks\\e1df7bdf-cdab-416f-a493-c263822c2bf1.json": "ff221710df0a0f266f0589dabaa4f25243ad7658c3a6c05ad20def148dd285cf",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\runs\\ee983772-57ad-485a-a563-917299097c24.json": "954a6a16ade586c56e380481bc312a3e01d1f1ce4785d5ccc0baa989b42ce5d2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\claims\\ee983772-57ad-485a-a563-917299097c24.json": "307fef550b6f4418012cb0cdbdffd1ce7b22f92339615c7dfd79a2feb615bb1e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\releases\\ee983772-57ad-485a-a563-917299097c24.json": "67586e7d96f60d97f4e135a085f15cd90f1847331f0c4b3580f07b10ac2352b8",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\evaluation-revisions\\ee983772-57ad-485a-a563-917299097c24\\2aa15d3552bb98493f277801a4626371343a2fadde4e103fad0ba61bd940f815.json": "268b7343a5006b03ee0e5769f6b1b0ac7a42384cfa1782be785c2e044d9c327f"
+  },
+  "fixOutcome": "Two-phase control release is measured, but it has not solved the actual nonzero initial-speed mismatch. Neither real Run is accepted; no tolerance/scene/algorithm adjustment.",
+  "causalLimit": "These native controls and speed samples do not establish gearbox/internal force causality. Further SDK semantics research is read-only; no constant-velocity or repeated override is authorized by this audit.",
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "errors": []
+}

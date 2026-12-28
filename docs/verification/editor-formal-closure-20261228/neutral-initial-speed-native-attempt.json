@@ -1,0 +1,88 @@
+{
+  "contractVersion": "aw-hil.neutral-initial-speed-native-attempt/1",
+  "evidenceKind": "real formal attempt; native initialization failed; not a passed Run",
+  "runId": "178474f0-f7e7-452c-aeb3-3d098f6dd3a5",
+  "taskId": "2c443321-b45f-4f48-b814-8e4868934042",
+  "executionId": "c71fc4c8-6ef1-42f2-9732-5ed6b94f6804",
+  "status": "failed",
+  "frames": 0,
+  "reason": "ExecutionError: 原生初速度回读与冻结场景不一致：actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a",
+  "activeGatewayPidReportedByRoot": 36628,
+  "sourceEvidence": "browser/positive-round3-status-data.json",
+  "sourceEvidenceSha256": "81448288e6a4ad0ff4b9c1ac42f3a29c73cba7d6fd44b850354fd48155680184",
+  "release": {
+    "frameId": 1692815534,
+    "nativeControlReadbackConfirmed": true,
+    "npc": {
+      "nativeActorId": 197,
+      "requested": {
+        "throttle": 0,
+        "brake": 0,
+        "steer": 0,
+        "hand_brake": false,
+        "reverse": false,
+        "manual_gear_shift": true,
+        "gear": 0
+      },
+      "observed": {
+        "throttle": 0,
+        "brake": 0,
+        "steer": 0,
+        "hand_brake": false,
+        "reverse": false,
+        "manual_gear_shift": true,
+        "gear": 0
+      },
+      "comparisonFields": [
+        "throttle",
+        "brake",
+        "steer",
+        "hand_brake",
+        "reverse",
+        "manual_gear_shift",
+        "gear"
+      ],
+      "matched": true
+    }
+  },
+  "initialSpeedReadback": {
+    "frameId": 1692815535,
+    "complete": false,
+    "readbackTolerances": {
+      "initialSpeedMps": 0.05
+    },
+    "npc": {
+      "nativeActorId": 197,
+      "requestedSpeedMps": 2,
+      "observed": {
+        "x": 45.29271697998047,
+        "y": 13.413514137268066,
+        "z": 0.011987634934484959,
+        "yawDeg": -179.8406524658203,
+        "vx": -1.7100615501403809,
+        "vy": -0.004179446492344141,
+        "vz": 0.004047088325023651,
+        "speedMps": 1.710071446450532
+      },
+      "withinInitialSpeedTolerance": false,
+      "nativeControl": {
+        "throttle": 0,
+        "brake": 0,
+        "steer": 0,
+        "hand_brake": false,
+        "reverse": false,
+        "manual_gear_shift": true,
+        "gear": 0
+      },
+      "nativeNeutralConfirmed": true
+    }
+  },
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  },
+  "candidateNativeValidationPassed": false,
+  "strategyChangesStopped": true,
+  "oldRunOrSceneRewritten": false,
+  "productionAccepted": false
+}

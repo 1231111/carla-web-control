@@ -19,6 +19,7 @@ FILES = {
     "road_material_binding.py": "authoring_road_material_binding.py",
     "authoring_run_contract.py": "authoring_run_contract_v1.py",
     "authoring_run_contract_v2.py": "authoring_run_contract_v2.py",
+    "official_scene_contract.py": "official_scene_contract.py",
 }
 PLATFORM_FILES = {
     "schemas.py": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py",
@@ -27,6 +28,7 @@ PLATFORM_FILES = {
     "road_material_binding.py": "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/authoring_road_material_binding.py",
     "authoring_run_contract.py": "modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v1.py",
     "authoring_run_contract_v2.py": "modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v2.py",
+    "official_scene_contract.py": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py",
 }
 BANNER = "# Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
 V2_BANNER = "# Published aw-hil.authoring-plan/2 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
@@ -40,7 +42,8 @@ def publish(check=False):
         body = raw.replace("from .schemas import ", "from .authoring_schema_v1 import ").replace("from .asset_frames import ", "from .actor_asset_frames import ")
         if source == "authoring_run_contract_v2.py":
             body = body.replace("from .authoring_run_contract import ", "from .authoring_run_contract_v1 import ")
-        banner = V2_BANNER if source == "authoring_run_contract_v2.py" else BANNER
+        banner = ("# Published aw-hil.official-scene-plan/1 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
+                  if source == "official_scene_contract.py" else V2_BANNER if source == "authoring_run_contract_v2.py" else BANNER)
         runtime_payloads[source] = (banner + body).encode("utf-8")
         # Platform modules receive their own versioned snapshot. Runtime
         # snapshots keep their existing local imports and never import S1's
@@ -63,7 +66,7 @@ def publish(check=False):
                         "platformFile": PLATFORM_FILES[source],
                         "publishedSha256": hashlib.sha256(published).hexdigest()}
     runtime_rows = {}
-    for source in ("schemas.py", "asset_frames.py", "road_material_binding.py", "authoring_run_contract.py", "authoring_run_contract_v2.py"):
+    for source in ("schemas.py", "asset_frames.py", "road_material_binding.py", "authoring_run_contract.py", "authoring_run_contract_v2.py", "official_scene_contract.py"):
         target = FILES[source]
         published = runtime_payloads[source]
         destination = ROOT / "modules/simulation/services/simulation-service/application/runtime" / target

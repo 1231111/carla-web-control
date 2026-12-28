@@ -1,0 +1,220 @@
+{
+  "contractVersion": "aw-hil.editor-source-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T19:18:27.762026+00:00",
+  "mode": "Read-only source/contract audit and pure validation of three existing immutable plans; no HTTP, app startup, account, service or world operations.",
+  "result": "source-gates-verified-formal-acceptance-pending",
+  "sourceReviewAccepted": true,
+  "formalRunAccepted": false,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "publishedContractCheck": {
+    "passed": true,
+    "manifest": {
+      "contract": "aw-hil.scene-document/1",
+      "owner": "modules/scene-editor/services/scene-editor-service/api/app",
+      "files": {
+        "schemas.py": {
+          "sourceSha256": "498fe99785c64585b7e19b1d187910e602a23a9dd5c3eea2701452c2bbf67418",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py",
+          "publishedSha256": "d1c5eaf868c7ff4cf0f99f2bfc934c028c0b625729e4aee06ec4ce6fea2f1117"
+        },
+        "documents.py": {
+          "sourceSha256": "9f5fb848c2f24d4f611ac4b77fd730a7dc68e6ec750473dd99cd089df2eaffc8",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/domain/authoring_document_v1.py",
+          "publishedSha256": "9d4008634f1f857464131fe1378519cdfd2c19a2c680cd55ae194504b0eacb5e"
+        },
+        "asset_frames.py": {
+          "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/resource_library/domain/actor_asset_frames.py",
+          "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
+        },
+        "road_material_binding.py": {
+          "sourceSha256": "e085c15afcb7ff5ac879953c315073b713fb795b3eac622e4ed834def478ec80",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/authoring_road_material_binding.py",
+          "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
+        },
+        "authoring_run_contract.py": {
+          "sourceSha256": "e2d52e789178a6bd460fdfac2ce1c1a8ba98fbe991e9ab85528fd4c2078cd915",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v1.py",
+          "publishedSha256": "038ec04c07329728873059bdf8847e538907955f95852637d3772df5005cc350"
+        },
+        "authoring_run_contract_v2.py": {
+          "sourceSha256": "2ea05c897446d24248963cebd389088297e751a41ef8b112263b7eaf738127b7",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v2.py",
+          "publishedSha256": "40fcfb749fccbc9b7dcf65b40ac49f3eb75e0bc4dce6b9ed145178b76aad6bad"
+        },
+        "official_scene_contract.py": {
+          "sourceSha256": "0b80e186f4d46e254fd2d9c6b44fdd5f9b82d9616c5cf5f3fb251787074822a7",
+          "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py",
+          "publishedSha256": "987626f18662edc2f2613b4776230d95f2233ff6a0abe8b7673833da9b91ff6b"
+        }
+      },
+      "runtimeFiles": {
+        "schemas.py": {
+          "runtimeFile": "authoring_schema_v1.py",
+          "publishedSha256": "d1c5eaf868c7ff4cf0f99f2bfc934c028c0b625729e4aee06ec4ce6fea2f1117"
+        },
+        "asset_frames.py": {
+          "runtimeFile": "actor_asset_frames.py",
+          "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
+        },
+        "road_material_binding.py": {
+          "runtimeFile": "authoring_road_material_binding.py",
+          "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
+        },
+        "authoring_run_contract.py": {
+          "runtimeFile": "authoring_run_contract_v1.py",
+          "publishedSha256": "207c364cf1370b710665c318da5a0c91ca980bf61905e8baa6aac28736071cbc"
+        },
+        "authoring_run_contract_v2.py": {
+          "runtimeFile": "authoring_run_contract_v2.py",
+          "publishedSha256": "241d70411f095a5a5ed407c743a890e07d89df914dcdadfc779ea1b2e9358ef2"
+        },
+        "official_scene_contract.py": {
+          "runtimeFile": "official_scene_contract.py",
+          "publishedSha256": "eb43373b80120f32c23b489bd2305fa2483ebe71c3a344279f034308db43ec37"
+        }
+      }
+    }
+  },
+  "backendSourceLock": {
+    "path": "docs\\verification\\business-closure-20261228\\gap1-backend-source-lock.json",
+    "sha256": "df4d52053e36e77b64eaa43532865a81f84224d5573fa8e439cc62b683a0dc88",
+    "rowsVerified": 18,
+    "matched": true
+  },
+  "ownerTestArtifactsIndependentlyRead": [
+    {
+      "path": "docs\\verification\\business-closure-20261228\\gap1-backend-platform-final.xml",
+      "sha256": "37a55d193727e7b4cb3c3cc9250dcbf98adf05640e9c19c512c8069a16810458",
+      "junitCounts": {
+        "tests": 355,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentlyRerun": false
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\gap1-backend-last-review.xml",
+      "sha256": "69ac824b2265e4af1d923f169368f95ffeac1ce0bc9295f6464b2077d7ee1b07",
+      "junitCounts": {
+        "tests": 63,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentlyRerun": false
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\gap1-backend-editor.xml",
+      "sha256": "680e2ef7acab19d4b412f58550bc7e8dfc47fedb9a32b578bcbbb39c7e6843f2",
+      "junitCounts": {
+        "tests": 54,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentlyRerun": false
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\gap1-backend-simulation.xml",
+      "sha256": "a814b38affb3ab56034c830d9f3a502b22a2a2edd952c7a4ec1b415102d648d4",
+      "junitCounts": {
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentlyRerun": false
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\gap1-backend-before-source.xml",
+      "sha256": "fb75123c667400a9cfe43d86a92294f7962f1308f067ef0b020037c437696615",
+      "junitCounts": {
+        "tests": 3,
+        "failures": 3,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentlyRerun": false
+    }
+  ],
+  "legacyPlans": [
+    {
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "frozenFileSha256": "ed391d17c48c26b372114f22f1114d67b52353a84b855d6603f9a7397e51e8dd",
+      "planValidatedWithoutNormalizationOrRewrite": true
+    },
+    {
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "frozenFileSha256": "5a39a7c98c8e6f2f33386f37fdb1806ab6603ff0ae1b158d22a5287046651019",
+      "planValidatedWithoutNormalizationOrRewrite": true
+    },
+    {
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "frozenFileSha256": "52663a2b8fc82645283d2146586ce0dbb1284b3a725e6115b54997cc839c150a",
+      "planValidatedWithoutNormalizationOrRewrite": true
+    }
+  ],
+  "sourceSha256": {
+    "PRODUCT_SPEC.md": "454eca9e7ca14b0097b69ca26a5ea482daeaa2840b16f4242cc61b2ab33e0fdd",
+    "modules/scene-editor/services/scene-editor-service/api/app/official_scene_contract.py": "0b80e186f4d46e254fd2d9c6b44fdd5f9b82d9616c5cf5f3fb251787074822a7",
+    "modules/scene-editor/services/scene-editor-service/api/app/asset_routes.py": "00d5afb404863128b3c5c9baf62961f97e480a04d328a83b2733c14f08bae88f",
+    "modules/scene-editor/services/scene-editor-service/api/app/document_routes.py": "d0c2e59753a6121f5eaabef9a751fca4a247969cebd995917c7e0fec6daa29e2",
+    "modules/scene-editor/services/scene-editor-service/api/app/documents.py": "9f5fb848c2f24d4f611ac4b77fd730a7dc68e6ec750473dd99cd089df2eaffc8",
+    "modules/scene-editor/services/scene-editor-service/tools/publish-contract.py": "8174a5f41ce519c7949aec4427a645637ac00438272e791468d153724b4bc425",
+    "modules/scene-editor/services/scene-editor-service/contracts/platform-v1.manifest.json": "04a9737d22a4ebbac216bff20bf3e08f66fd1d96692e5cef7ac150a64167c7c3",
+    "modules/platform/services/platform-api/app/main.py": "b9d526b5891dec916222cc7a07ac20b37c70b1744b4c0a821fb92f06a5b981b2",
+    "modules/platform/services/platform-api/modules/platform/modules/resource_library/domain/actor_assets.py": "0de1e84bcce10695760b0155817f6096a114360b92a618023d7521d143add069",
+    "modules/platform/services/platform-api/modules/platform/modules/scenarios/api/router.py": "f7a39e63c49ad192abd601043eda2fd2078c1da8b5846c46128683d62c685127",
+    "modules/platform/services/platform-api/modules/platform/modules/scenarios/api/official.py": "cc104ff70eeb48647dfcaed4c544d3e56e0a482772f05a411b335848d37a059b",
+    "modules/platform/services/platform-api/modules/platform/modules/scenarios/application/handlers.py": "b70b294e624e516a518c35994fcf914bbf467169067fb385a154a67e981f4207",
+    "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py": "987626f18662edc2f2613b4776230d95f2233ff6a0abe8b7673833da9b91ff6b",
+    "modules/platform/services/platform-api/modules/platform/modules/scenarios/domain/official_scenes.py": "8350542bbfeef4ab618edfe3c6fedb88983229cdd5c0ee3eea8b7196e4519472",
+    "modules/platform/services/platform-api/modules/platform/modules/tasks/api/exam.py": "15499f8e59cd0efb95edd11040a18387906633f468a6020cb0314246d31b7800",
+    "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/authoring_execution.py": "323d0b0f107bc3374fcbe1a9b0ec10215b242f5996be1e4e7e142af7286aa806",
+    "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_editor_native_execution.py": "47ee7a8d489026158257883a8089ea6955573241cee3be4b80ec32a359bb212a",
+    "modules/simulation/services/simulation-service/application/runtime/official_native_source.py": "92d97194c9e66f6d46850a80624e22f2fbfd674c6f03f7978524a4f256e02b72",
+    "modules/simulation/services/simulation-service/application/runtime/official_scene_contract.py": "eb43373b80120f32c23b489bd2305fa2483ebe71c3a344279f034308db43ec37",
+    "modules/simulation/services/simulation-service/application/runtime/native_signal_hold.py": "6e78de41fca1750c911016dc5d9bc8e28fe7a6e5c560594a79682cee64bfc9ba",
+    "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py": "f16970be988c66f6dcdd091afabc7a55a35c7a9e2e372248314a01660636cc1f",
+    "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.ts": "e29f2f26b001782a82ed533469700e7903e5c696c2951e6b54f6189d067edd57",
+    "modules/scene-editor/services/scene-editor-service/web/src/NativeAssetChoice.vue": "7cd0bd6a96d57f418a7126173e50344ca3b0e8a0091871e1c3e43a830f46e79b",
+    "modules/scene-editor/services/scene-editor-service/web/src/NativeMapChoice.vue": "338dcb6d3b3524b15b916e389a41c9d7416f63015526f9df1cc0c63b957154e6",
+    "modules/scene-editor/services/scene-editor-service/web/src/sceneComposer.ts": "7ae4d0b265bd1e69c35bfc99d5d584359062fdf8e207c07c5cd7a5e2a93160af",
+    "modules/scene-editor/services/scene-editor-service/web/src/SceneComposer.vue": "f4bbba4cf006107d9ae7a63f09219725e92da2abdacf524f7e2d820a6d3fcb3b",
+    "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.ts": "82ea8055e055b6a55458bb3cccab8a15c05c29751d5cd08a6efa6112e4ef81f9",
+    "modules/scene-editor/services/scene-editor-service/web/src/SceneViewport.vue": "888a5b034a70b06c7a81d66a77f7a142fbdb69a1d945ff711cb217d8d7689e30",
+    "modules/scene-editor/services/scene-editor-service/web/src/ActorEditorDialog.vue": "9c14e4e764389b2ca58a91b090be80540899de8bd899cffa01e8859ff2f8cd6c",
+    "modules/scene-editor/services/scene-editor-service/web/src/EditorIdentityGate.vue": "61515df60bb46e8de51d2bf2f6a1ae670a633ed7652b2a1918bae8a022ab7d50",
+    "apps/sim-workstation/src/modules/algorithms/models/exam.ts": "031bfd1c98bcdf87e052653077a2ac791e8319a9de775dfd376403bb303cabe0",
+    "apps/sim-workstation/src/modules/algorithms/api/exam.ts": "fcbe6fc028d7c1cc69fa95d23dffd3e43b79100647dacc15bbbf9161fea0b5ea",
+    "apps/sim-workstation/src/modules/algorithms/views/ExamCenterView.vue": "92850befd162be5ffe860a20bb50db6d291f540b15d950b862e7a2cb2ce032f0"
+  },
+  "sourceFilesUnchangedDuringAudit": true,
+  "resolvedFindings": [
+    {
+      "id": "detached-scene-during-native-await",
+      "severity": "P1",
+      "verifiedFix": "After fresh source await, same live scenario map identity and full original content required; synchronous original registry/file admission and mutation contain no new await."
+    },
+    {
+      "id": "offline-envelope-integrity",
+      "severity": "P2",
+      "verifiedFix": "Pure read_document validates stored envelope SHA, metadata source and compatibility projection; historical GET performs no native read or execution qualification."
+    },
+    {
+      "id": "legacy-custom-alias-new-execution",
+      "severity": "P1",
+      "verifiedFix": "Existing official GET remains byte compatible; new preflight/freeze and task start reject identities already registered as custom assets."
+    },
+    {
+      "id": "native-sdk-version-family",
+      "severity": "P2",
+      "verifiedFix": "Raw native SDK version/source bytes preserved; only weather target family uses same backend startsWith classification."
+    }
+  ],
+  "errors": [],
+  "acceptanceBoundary": "Source gates only. Owner software fixture results are reported separately. A new same-editor-version ordinary-operator formal CARLA Run and complete custom-asset freeze rejection with real UI evidence remain required."
+}

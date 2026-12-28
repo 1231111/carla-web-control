@@ -271,23 +271,27 @@ def _frozen_scene_script(snapshot: dict | None) -> dict | None:
 
 
 def _script_run_evidence(run_id: str, replay: dict | None) -> dict:
-    """Project one immutable replay into the SceneScript evaluator shape.
+    """Project the immutable archive without relabelling identity or intents.
 
-    Replay rows use the public archive names (``frameId``/``simTime`` and
-    event ``time``); this adapter only renames fields and binds every row to the
-    requested Run. It never reads another Run or fabricates a missing row.
+    v2 native receipts are top-level and use the confirmed absolute CARLA
+    clock. Historical nested step receipts remain visible as unverified
+    intents; their relative input clock cannot become native outcome evidence.
     """
     replay = replay if isinstance(replay, dict) else {}
-    frames = [copy.deepcopy(row) for row in (replay.get("frames") or [])
-              if isinstance(row, dict)]
-    by_frame = {}
+    identity = replay.get("runId", run_id)
+    frames = [copy.deepcopy(row) for row in (replay.get("frames") or [])]
     for row in frames:
-        frame = row.get("frame", row.get("frameId"))
-        if isinstance(frame, int):
-            by_frame[frame] = row
-    events = []
-    receipt_events = []
-    for source in (replay.get("events") or []):
+        if not isinstance(row, dict):
+            continue
+        native = row.get("recordedFrame")
+        if isinstance(native, dict):
+            # Public simTime is relative to Run start; v2 evidence uses the
+            # retained native absolute clock. Never compare the two directly.
+            row["frame"] = native.get("frame")
+            row["simulationTime"] = native.get("simulationTime")
+    by_frame = {row.get("frame", row.get("frameId")): row for row in frames if isinstance(row, dict)}
+    events, coverage = [], []
+    for source in replay.get("events") or []:
         if not isinstance(source, dict):
             events.append(source)
             continue
@@ -296,48 +300,63 @@ def _script_run_evidence(run_id: str, replay: dict | None) -> dict:
         if frame is not None:
             event["frame"] = frame
         stamp = event.get("simulationTime", event.get("simTime", event.get("time")))
-        if stamp is None and isinstance(frame, int):
-            stamp = by_frame.get(frame, {}).get("simulationTime", by_frame.get(frame, {}).get("simTime"))
+        if frame in by_frame and "recordedFrame" in by_frame[frame] and "simulationTime" not in event:
+            event["relativeTimeS"] = stamp
+            stamp = by_frame[frame].get("simulationTime")
+        elif stamp is None and frame in by_frame:
+            stamp = by_frame[frame].get("simulationTime", by_frame[frame].get("simTime"))
         if stamp is not None:
             event["simulationTime"] = stamp
-        # Preserve an explicit source identity so a copied event cannot be
-        # relabelled as this Run. Legacy rows without identity inherit the
-        # archive identity supplied by the caller.
-        event.setdefault("runId", run_id)
+        event.setdefault("runId", identity)
         events.append(event)
     for row in frames:
-        frame = row.get("frame", row.get("frameId"))
-        stamp = row.get("simulationTime", row.get("simTime"))
-        for container in (row, row.get("recordedFrame"), row.get("authoringFrame")):
-            if not isinstance(container, dict):
+        if not isinstance(row, dict):
+            continue
+        frame, stamp = row.get("frame", row.get("frameId")), row.get("simulationTime", row.get("simTime"))
+        containers = [container for container in (row, row.get("recordedFrame"), row.get("authoringFrame"))
+                      if isinstance(container, dict) and isinstance(container.get("sceneScript"), dict)]
+        scripts = [container["sceneScript"] for container in containers]
+        if not scripts:
+            continue
+        scene_script = scripts[0]
+        if any(value != scene_script for value in scripts[1:]):
+            events.append({"runId": "conflicting-scene-script-envelope", "eventId": "conflict", "frame": frame,
+                           "simulationTime": stamp, "kind": "invalid-evidence"})
+            continue
+        versioned = scene_script.get("schemaVersion") == "aw-hil.scene-script-frame/2"
+        if versioned:
+            if (scene_script.get("runId") != identity or scene_script.get("frameId") != frame
+                    or scene_script.get("simTimeSec") != stamp):
+                events.append({"runId": "mismatched-scene-script-envelope", "eventId": "identity", "frame": frame,
+                               "simulationTime": stamp, "kind": "invalid-evidence"})
                 continue
-            scene_script = container.get("sceneScript")
-            if not isinstance(scene_script, dict):
-                continue
+            coverage.append({"runId": scene_script["runId"], "frameId": frame, "simTimeSec": stamp,
+                             **copy.deepcopy(scene_script.get("coverage") or {})})
             receipts = scene_script.get("eventReceipts")
-            if not isinstance(receipts, list):
+        else:
+            receipts = (scene_script.get("step") or {}).get("eventReceipts", scene_script.get("eventReceipts"))
+        if not isinstance(receipts, list):
+            continue
+        for receipt in receipts:
+            if not isinstance(receipt, dict):
+                events.append(receipt)
                 continue
-            for receipt in receipts:
-                if not isinstance(receipt, dict):
-                    continue
-                event_id = receipt.get("eventId")
-                receipt_frame = receipt.get("frame", frame)
-                receipt_time = receipt.get("simulationTimeS", stamp)
-                if not isinstance(event_id, str) or not isinstance(receipt_frame, int):
-                    continue
-                state = receipt.get("state", "observed")
-                # The runtime may emit triggered and completed receipts for
-                # one event. Keep each immutable receipt distinct while
-                # retaining the original event id in the payload.
-                unique_id = f"scene-script:{event_id}:{state}:{receipt_frame}"
-                receipt_events.append({
-                    "runId": run_id, "eventId": unique_id,
-                    "sourceEventId": event_id, "kind": "scene-script-receipt",
-                    "actorId": receipt.get("actorId"), "state": state,
-                    "frame": receipt_frame, "simulationTime": receipt_time,
-                })
-    events.extend(receipt_events)
-    return {"runId": run_id, "frames": frames, "events": events}
+            event = copy.deepcopy(receipt)
+            event_id, state = event.get("eventId"), event.get("state", "observed")
+            event["sourceEventId"] = event_id
+            event["eventId"] = f"scene-script:{event_id}:{event.get('kind', 'intent')}:{state}:{frame}"
+            event["runId"] = event.get("runId", identity)
+            event["nativeConfirmed"] = versioned
+            if versioned:
+                event["simulationTime"] = event.pop("simulationTimeS", None)
+            else:
+                event["kind"] = "scene-script-intent"
+                event["inputFrame"] = event.get("frame")
+                event["inputSimulationTimeS"] = event.pop("simulationTimeS", None)
+                event["frame"], event["simulationTime"] = frame, stamp
+            events.append(event)
+    return {"runId": run_id, "archiveRunId": identity, "frames": frames, "events": events,
+            "observationCoverage": coverage}
 
 
 async def _execute_evaluation(run_id: str, actor_id: str | None, request: EvaluateRequest | None = None) -> dict:

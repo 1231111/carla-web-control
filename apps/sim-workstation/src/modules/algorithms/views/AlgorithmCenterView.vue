@@ -223,6 +223,7 @@ onMounted(refresh)
         </button>
       </div>
       <div class="toolbar-actions">
+        <AwButton variant="primary" data-testid="open-ai-exam" @click="router.push('/ai-exam')">六类对象 AI 考试</AwButton>
         <AwInput v-model="keyword" placeholder="搜索算法名称" class="search" />
         <AwButton data-testid="algorithms-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
         <AwButton variant="primary" data-testid="algorithms-new" @click="openCreate">注册算法</AwButton>

@@ -1,0 +1,58 @@
+{
+  "runId": "1af6ec9f-f7b0-4e70-947b-257cdb72c46a",
+  "frozenSha256": "7aa282a3d8605fbd0da7755f0ae4fc6d5e8a36c95a3ece46e5c0a985683e0aaa",
+  "executionStatus": "completed",
+  "archivedFrames": 240,
+  "maximumEgoSpeedMps": 0.7952764210537102,
+  "frozenRedTriggerMps": 0.8,
+  "movingRedEventCount": 0,
+  "stopBeforeLineEventCount": 0,
+  "nativeEffectSignalStates": [
+    "green"
+  ],
+  "finalStopLineObservation": {
+    "actorId": "ego",
+    "continuous": true,
+    "frameId": 20940116,
+    "healthy": true,
+    "nativeActorId": 73,
+    "nativeSignalActorId": 11,
+    "observer": "carla-stop-line-observation",
+    "reason": null,
+    "signalActorId": "signal",
+    "signedDistanceM": -4.200075700621638,
+    "simTimeSec": 2992.200098030269,
+    "source": "18160894264050431306",
+    "state": "green",
+    "stopLineId": "native-stop-line",
+    "violated": false
+  },
+  "borrowedSignalCleanup": {
+    "alive": true,
+    "beforeFrozen": false,
+    "beforeState": "red",
+    "binding": {
+      "nativeActorId": 11,
+      "nativeMapName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+      "schemaVersion": "aw-hil.native-actor-binding/1",
+      "worldId": "18160894264050431306"
+    },
+    "destroyAllowed": false,
+    "destroyed": false,
+    "freezeWritten": false,
+    "frozenRestored": true,
+    "ownership": "borrowed-map-actor",
+    "poseENU": {
+      "x": 115.4498291015625,
+      "y": -35.044944763183594,
+      "yawDeg": -90.0001220703125,
+      "z": 0.222725972533226
+    },
+    "readbackState": "red",
+    "schemaVersion": "aw-hil.native-signal-custody/1",
+    "stateRestored": true
+  },
+  "conclusion": "native Run and cleanup completed; the speed trigger never fired, therefore this Run does not prove moving red-light stop",
+  "productionAccepted": false
+}

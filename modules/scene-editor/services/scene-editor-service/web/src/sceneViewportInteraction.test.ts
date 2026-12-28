@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as T from 'three'
 import { SceneViewportController, type PoseUpdate } from './sceneViewport'
-import { addActor, composerDraft, createComposerState, moveActors, redo, selectActors, setActorRoute, undo } from './sceneComposer'
+import { addActor, addNativeActor, bindNativeRoad, composerDraft, createComposerState, moveActors, redo, selectActors, setActorRoute, undo } from './sceneComposer'
+import { nativeCatalogFixture } from './nativeAssets.fixture'
 import { asset as viewportAsset } from './sceneViewport.fixture'
 
 class Canvas extends EventTarget {
@@ -101,6 +102,39 @@ function pointer(canvas: Canvas, name: string, x: number, y: number, extra = {})
 }
 
 describe('真实控制器手势与单次持久事务', () => {
+  it.each(['move', 'rotate'] as const)('原生位姿标记%s仍经真实手势提交同一文档，一次群组撤销不改精确引用', mode => {
+    const { viewport, state, events, canvas } = setup([]), catalog = nativeCatalogFixture()
+    bindNativeRoad(state, catalog, .8)
+    addNativeActor(state, catalog, catalog.assets[0]!, 'ego', 7).id = 'A'
+    addNativeActor(state, catalog, catalog.assets[0]!, 'traffic', 9).id = 'B'
+    state.undo = []; state.redo = []; selectActors(state, ['A', 'B'])
+    viewport.setActors(state.actors, [], ['A', 'B']); viewport.select(state.selectedIds); viewport.setMode(mode, false)
+    const before = composerDraft(state)
+    pointer(canvas, 'pointerdown', 10, 10); pointer(canvas, 'pointermove', 30, 35)
+    expect(composerDraft(state)).toEqual(before)
+    pointer(canvas, 'pointerup', 30, 35)
+    expect(events.poses).toHaveBeenCalledOnce(); expect(state.undo).toHaveLength(1)
+    expect(state.actors.map(actor => actor.assetDigest)).toEqual(before.actors.map(actor => actor.assetDigest))
+    expect(state.provenance).toEqual(before.provenance)
+    expect(state.actors[0]!.pose).not.toEqual(before.actors[0]!.pose)
+    undo(state); expect(composerDraft(state)).toEqual(before)
+  })
+  it('组中含借用地图原生灯时不启动移动/旋转预览或提交，原文档保持', () => {
+    const { viewport, state, events, canvas } = setup([]), catalog = nativeCatalogFixture()
+    bindNativeRoad(state, catalog, .8)
+    addNativeActor(state, catalog, catalog.assets[0]!, 'ego', 7).id = 'A'
+    addNativeActor(state, catalog, catalog.assets[2]!, 'static', -1).id = 'B'
+    state.undo = []; state.redo = []; selectActors(state, ['A', 'B'])
+    viewport.setActors(state.actors, [], ['A', 'B']); viewport.select(state.selectedIds)
+    const before = composerDraft(state)
+    for (const mode of ['move', 'rotate'] as const) {
+      viewport.setMode(mode, false)
+      pointer(canvas, 'pointerdown', 10, 10); pointer(canvas, 'pointermove', 30, 35); pointer(canvas, 'pointerup', 30, 35)
+    }
+    expect(events.poses).not.toHaveBeenCalled(); expect(state.undo).toHaveLength(0)
+    expect(composerDraft(state)).toEqual(before)
+    expect(events.error).toHaveBeenCalledWith(expect.stringContaining('地图原生灯位姿固定'))
+  })
   it('dropPoint以真实相机射线返回ENU米，不改变文档，拒绝界外/无效/平行与只读视口', () => {
     const { viewport, state, internal, canvas } = setup([])
     vi.mocked(internal.ground).mockRestore()

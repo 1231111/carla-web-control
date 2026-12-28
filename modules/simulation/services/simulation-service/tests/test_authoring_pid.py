@@ -74,6 +74,22 @@ def test_missing_native_route_does_not_fall_back_to_lane_next():
     native.run_step.assert_not_called()
 
 
+def test_verified_native_adjacent_waypoint_is_passed_by_identity_without_coordinate_reprojection():
+    adapter,world,native,_=setup()
+    world.get_map=lambda:(_ for _ in ()).throw(AssertionError("native lane target must not be spatially reprojected"))
+    waypoint=NS(road_id=7,lane_id=-2,is_junction=False,transform=NS(location=NS(x=15.,y=-2.,z=.5)))
+    control=adapter.step_native_waypoint(world.get_snapshot(),1.,waypoint,{"roadId":"7","laneId":-2})
+    assert control.throttle==.2 and native.run_step.call_args.args[1] is waypoint
+
+
+def test_native_waypoint_wrong_lane_is_rejected_without_relaxing_explicit_route_validation():
+    adapter,world,native,_=setup()
+    waypoint=NS(road_id=7,lane_id=-1,is_junction=False,transform=NS(location=NS(x=15.,y=-2.,z=.5)))
+    with pytest.raises(ExecutionError,match="身份"):
+        adapter.step_native_waypoint(world.get_snapshot(),1.,waypoint,{"roadId":"7","laneId":-2})
+    native.run_step.assert_not_called()
+
+
 def test_official_controller_cannot_advance_world_or_return_invalid_control():
     adapter,world,native,_=setup()
     native.run_step.side_effect=lambda *args:(setattr(world,"frame",world.frame+1) or CARLA.VehicleControl(throttle=.2,brake=0.,steer=.1))

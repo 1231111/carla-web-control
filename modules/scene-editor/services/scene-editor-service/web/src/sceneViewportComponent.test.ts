@@ -2,6 +2,7 @@
 import { createRenderer, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SceneViewport from './SceneViewport.vue'
+import { nativeCatalogFixture } from './nativeAssets.fixture'
 
 const controller = vi.hoisted(() => ({ error: undefined as undefined | ((message: string) => void), dropPoint: vi.fn() }))
 vi.mock('./sceneViewport', () => ({ SceneViewportController: class {
@@ -28,6 +29,18 @@ const renderer = createRenderer<Node, Node>({
 afterEach(() => { controller.error = undefined })
 
 describe('视口错误来源状态传播', () => {
+  it('原生地图灯显示固定位置限制并禁移动和航向，标记明确不是GLB模型', () => {
+    const root = node(), catalog = nativeCatalogFixture(), binding = catalog.assets[2]!.nativeBinding
+    const actor = { id: 'fixed-light', assetId: catalog.assets[2]!.assetId, assetVersion: 1, assetDigest: catalog.assets[2]!.assetDigest, blueprintId: catalog.assets[2]!.blueprintId, kind: 'traffic-light' as const, role: 'static' as const, nativeBinding: binding, pose: catalog.source.mapActors[0]!.poseENU, route: [] }
+    const app = renderer.createApp(SceneViewport, { actors: [actor], assets: [], road: null, selectedIds: [actor.id], nativeActorIds: [actor.id] })
+    app.mount(root)
+    try {
+      expect(text(root)).toContain('原生位姿标记，无 GLB 模型预览')
+      expect(text(root)).toContain('地图原生灯位姿固定')
+      const nodes = (value: Node): Node[] => [value, ...value.children.flatMap(nodes)]
+      for (const id of ['viewport-move', 'viewport-rotate']) expect(nodes(root).find(row => row.props['data-testid'] === id)?.props.disabled).toBe(true)
+    } finally { app.unmount() }
+  })
   it('暴露控制器的真实落点结果，只读或控制器不可用时不猜测坐标', async () => {
     controller.dropPoint.mockReturnValue({ x: 7, y: -4, z: 0 })
     const root = node(), app = renderer.createApp(SceneViewport, { actors: [], assets: [], road: null, selectedIds: [] })

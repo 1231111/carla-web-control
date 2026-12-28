@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-27T19:01:48.027353+00:00",
+  "checkedFiles": 326,
+  "allUnchanged": true,
+  "mismatches": [],
+  "phase": "after private source tests, before affected-service reload/new editor writes",
+  "productionAccepted": false
+}

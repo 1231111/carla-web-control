@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-27T15:50:21.144298+00:00",
+  "readOnly": true,
+  "currentWorldId": "14285400470314357154",
+  "oldUnsealed": [],
+  "newGuardReadback": {
+    "contractVersion": "aw-hil.exam-world-execution-status/1",
+    "worldId": "14285400470314357154",
+    "blocked": false,
+    "execution": null,
+    "productionAccepted": false
+  },
+  "historyUnchanged": true,
+  "wouldBlockDeploymentUntilReconciliation": false,
+  "productionAccepted": false
+}

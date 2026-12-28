@@ -1,0 +1,61 @@
+{
+  "scope": "software-fixtures-not-formal-run",
+  "recordedAtUtc": "2026-12-27T11:12:21.246675+00:00",
+  "productionAccepted": false,
+  "formalAcceptancePassed": false,
+  "serviceOrCarlaOperations": false,
+  "environment": {
+    "PYTHONPATH": "D:\\AI-STAR v1\\carla-web-control"
+  },
+  "runs": [
+    {
+      "name": "simulation-original-109-plus-current-event-61",
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\simulation\\services\\simulation-service",
+      "argv": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/test_exam_script_integration.py",
+        "tests/test_cloud_exam_runtime.py",
+        "tests/test_official_native_source.py",
+        "tests/test_exam_sensor_preflight.py",
+        "tests/test_exam_frames.py",
+        "tests/test_native_safety_geometry.py",
+        "tests/test_safety_observation_receipts.py",
+        "tests/test_exam_safety_runtime_integration.py",
+        "tests/test_event_delivery_channel.py",
+        "tests/test_event_delivery_integration.py",
+        "-q"
+      ],
+      "exitCode": 0,
+      "passed": 170,
+      "pytestDurationSeconds": 1.81,
+      "stdoutResult": "170 passed, 2 warnings in 1.81s"
+    },
+    {
+      "name": "tasks-readiness-and-existing-facade",
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\platform\\services\\platform-api",
+      "argv": [
+        "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-module-ownership-venv\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "modules/platform/modules/tasks/tests/test_exam_tasks.py",
+        "modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+        "modules/platform/modules/tasks/tests/test_exam_facade_boundaries.py",
+        "-q"
+      ],
+      "exitCode": 0,
+      "passed": 83,
+      "pytestDurationSeconds": 2.28,
+      "stdoutResult": "83 passed, 2 warnings in 2.28s"
+    }
+  ],
+  "sourceSha256": {
+    "cluster_runtime/safety_observation.py": "fe9bc88ea6ae3a70d96ce13b7f44cc492841dcd48847b9bd68efaf5859579a37",
+    "modules/simulation/services/simulation-service/application/runtime/collision_evidence.py": "cb5dae9e36fefc1beca08783fa81395e19c2bcb7de5515c10bb6df53753a5a66",
+    "modules/simulation/services/simulation-service/application/runtime/exam_runtime.py": "7ca972ff689a9ac9b1d5981208e338302533dbedac130c1873fb567f1fc6ef19",
+    "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/exam_tasks.py": "c6679db64c15ad0bfe18709cdb47fb68aa48a1d63ac39177c669170da1aa60ba",
+    "modules/platform/services/platform-api/modules/platform/modules/evaluation/domain/exam_evaluation.py": "a7d53e901e36318edc4d35e5a885c6a410e70af37cfc3c35018a9a99e19ea10f"
+  },
+  "archiveGroup": "not repeated in this slice; parent holds final archive result"
+}

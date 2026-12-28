@@ -1,0 +1,296 @@
+{
+  "contractVersion": "aw-hil.gap1-frontend-implementation/1",
+  "recordedAtUtc": "2026-12-27T19:18:36.331364+00:00",
+  "scope": "editor native catalog and same published version UI plus existing official helper compatibility",
+  "specification": "PRODUCT_SPEC.md V1.2.96 section 78.48",
+  "sourceLocked": true,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "submitted": false,
+  "pushed": false,
+  "sourceRowsSha256": "697e5ea2c658c72428daf1619a76d9e8ed9c6092a6528270ff0a4e30e766d7fd",
+  "sourceFiles": [
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/ActorEditorDialog.vue",
+      "bytes": 13873,
+      "sha256": "9c14e4e764389b2ca58a91b090be80540899de8bd899cffa01e8859ff2f8cd6c"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/AssetSelectionDialog.vue",
+      "bytes": 17694,
+      "sha256": "81f5737ff8b1497486228bdb0b20ddcc2cf8ce17415eda22133c0890d0a76f93"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeAssetChoice.vue",
+      "bytes": 5178,
+      "sha256": "7cd0bd6a96d57f418a7126173e50344ca3b0e8a0091871e1c3e43a830f46e79b"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeMapChoice.vue",
+      "bytes": 3226,
+      "sha256": "338dcb6d3b3524b15b916e389a41c9d7416f63015526f9df1cc0c63b957154e6"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneComposer.vue",
+      "bytes": 70523,
+      "sha256": "f4bbba4cf006107d9ae7a63f09219725e92da2abdacf524f7e2d820a6d3fcb3b"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneRoadPicker.vue",
+      "bytes": 12472,
+      "sha256": "234c0312de34d9c145f7d910876bcd12590069bb3d8fa72d72cfcd16c959194d"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneViewport.vue",
+      "bytes": 7660,
+      "sha256": "888a5b034a70b06c7a81d66a77f7a142fbdb69a1d945ff711cb217d8d7689e30"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/ScriptProperties.vue",
+      "bytes": 17071,
+      "sha256": "ae49d0a0080222c616eb38563522e7e54bec14ccb162d0ea1c2aac4901119672"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/EditorIdentityGate.vue",
+      "bytes": 10516,
+      "sha256": "61515df60bb46e8de51d2bf2f6a1ae670a633ed7652b2a1918bae8a022ab7d50"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.ts",
+      "bytes": 6923,
+      "sha256": "e29f2f26b001782a82ed533469700e7903e5c696c2951e6b54f6189d067edd57"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneComposer.ts",
+      "bytes": 35005,
+      "sha256": "7ae4d0b265bd1e69c35bfc99d5d584359062fdf8e207c07c5cd7a5e2a93160af"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.ts",
+      "bytes": 37775,
+      "sha256": "82ea8055e055b6a55458bb3cccab8a15c05c29751d5cd08a6efa6112e4ef81f9"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/AssetSelectionDialog.test.ts",
+      "bytes": 12200,
+      "sha256": "b4b65946653b68f0c73fd0b5b7577b2bed18ac160fc0621a8278d2ac4b8df2d3"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/editorIdentityGate.test.ts",
+      "bytes": 9908,
+      "sha256": "4ebf68a91667db601329b2886532d4a0c6b3886b781c56657b57c1282804306e"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.fixture.ts",
+      "bytes": 3514,
+      "sha256": "b112e03d442ee16dfbd8bf1d891d55d4b631d0df9da39f16a15f6d8b9f1e26e7"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssets.test.ts",
+      "bytes": 7748,
+      "sha256": "c84d02259ee4b8141a8d665000a28af91dfa2be426ced0c1df365b858d5a8035"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeChoices.test.ts",
+      "bytes": 10060,
+      "sha256": "934cb17afc0a060533fd45ac01254d443cfee03a10a2251543eeb7330fa54cd3"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeComposer.test.ts",
+      "bytes": 13674,
+      "sha256": "bcf1933d23b69316f6c68be78566b606652aaca0fb4c171c944f3bd65ded53d5"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneComponents.test.ts",
+      "bytes": 57459,
+      "sha256": "24f29b05810c8d63857371874b98db5c1c56570fbc93e11913d3fd0a82b4c5fd"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.test.ts",
+      "bytes": 10207,
+      "sha256": "3f72c923d7548ab262d53719201822ab1fcdff4718033fd62f73a1260feefcce"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewportInteraction.test.ts",
+      "bytes": 18465,
+      "sha256": "768207c8cb8fdd4442cd7fa2fc24b619a05c9508949c4b485c11a9b936d0e14a"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneViewportComponent.test.ts",
+      "bytes": 5084,
+      "sha256": "aff4bc83a248c96f865d0ef852958e732b4bfe8a1aac190e626dec58d398c7f8"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/models/exam.ts",
+      "bytes": 27882,
+      "sha256": "031bfd1c98bcdf87e052653077a2ac791e8319a9de775dfd376403bb303cabe0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/api/exam.ts",
+      "bytes": 5426,
+      "sha256": "fcbe6fc028d7c1cc69fa95d23dffd3e43b79100647dacc15bbbf9161fea0b5ea"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/api/exam.test.ts",
+      "bytes": 5674,
+      "sha256": "932bcc7fb8b3f108d79e3a2081a767bc2856f6466250c7bb5f414e6220dee9bc"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/ExamCenterView.vue",
+      "bytes": 57996,
+      "sha256": "92850befd162be5ffe860a20bb50db6d291f540b15d950b862e7a2cb2ce032f0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/exam-center.test.ts",
+      "bytes": 68351,
+      "sha256": "3983b55291560662858daa444906263106f6261622a2bf6370dbcf208612e375"
+    }
+  ],
+  "checks": [
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm.cmd test -- src/sceneComposer.test.ts src/sceneComponents.test.ts src/SceneRoadPicker.test.ts src/AssetSelectionDialog.test.ts src/sceneDocument.test.ts src/sceneDocumentApi.test.ts src/sceneViewport.test.ts src/sceneViewportInteraction.test.ts src/sceneViewportComponent.test.ts src/sceneAssetCache.test.ts src/nativeAssets.test.ts src/nativeChoices.test.ts src/nativeComposer.test.ts src/editorIdentity.test.ts src/editorIdentityGate.test.ts src/sceneEntry.test.ts",
+      "testFiles": 16,
+      "passed": 367,
+      "exitCode": 0,
+      "outputChunk": "27c279",
+      "note": "completed after SDK alias fix; final route notice has separate affected-component rerun below"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm.cmd test -- src/sceneComponents.test.ts",
+      "testFiles": 1,
+      "passed": 69,
+      "exitCode": 0,
+      "outputChunk": "f63ae3",
+      "note": "after final native ego double-control/task.route notice, overlaps prior 367; do not sum"
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm.cmd test -- src/modules/algorithms/api/exam.test.ts src/modules/algorithms/views/exam-center.test.ts src/modules/simulation/components/examArchiveReplay.test.ts src/modules/simulation/models/examArchiveReplay.test.ts",
+      "testFiles": 4,
+      "passed": 95,
+      "exitCode": 0,
+      "outputChunk": "f3f494"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm.cmd run build -- --outDir 'C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/scene-editor-dist' --emptyOutDir",
+      "typeCheckIncluded": true,
+      "modules": 1785,
+      "exitCode": 0,
+      "outputChunks": [
+        "804330",
+        "a080a3"
+      ],
+      "warnings": [
+        "existing chunk size warning"
+      ]
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm.cmd run build -- --outDir 'C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/workstation-dist' --emptyOutDir",
+      "typeCheckIncluded": true,
+      "modules": 2055,
+      "exitCode": 0,
+      "outputChunk": "048514",
+      "warnings": [
+        "existing chunk size warning",
+        "existing factory-panorama build-time reference"
+      ]
+    }
+  ],
+  "artifacts": {
+    "frontend-editor-dist-copy.json": {
+      "source": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\scene-editor-dist",
+      "target": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\web\\dist",
+      "fileCount": 127,
+      "indexSha256": "443c401cbc3209b32e434302eb2b2b6f37a09ab6c38e08b5549319daacf65162",
+      "removedReviewedHashedFiles": [
+        "assets/AssetLibrary-DxSNOOMm.js",
+        "assets/BlenderAssetDialog-CmHfcjgc.js",
+        "assets/CanvasEditor-Dj4msk3N.js",
+        "assets/LegacyEditor-B2ZHxhLd.js",
+        "assets/ModelingWorkbench-D1o0ewHP.js",
+        "assets/PipelineStatus-BB1gnYK1.js",
+        "assets/RoadStudio-CfoVUtsm.js",
+        "assets/SceneComposer-BGN8KI9c.css",
+        "assets/SceneComposer-CqFp4_P6.js",
+        "assets/SceneComposerStandard-CLRudBeA.js",
+        "assets/ToolStudio-Cj7xoBl3.js",
+        "assets/authoringWriteState-D_hPuooK.js",
+        "assets/index-CZsSWeB-.js",
+        "assets/modelCreation-DgDbdEhn.js",
+        "assets/sceneComposer-DdXufBBL.js",
+        "assets/sceneLeaveGuard-ClvOC9xA.js",
+        "assets/toolRoadTransfer-D8941yZm.js"
+      ],
+      "allFileHashesEqual": true,
+      "builtSelectors": [
+        "道路来源",
+        "参与者资产来源",
+        "选择原生资产",
+        "原生地图出生点",
+        "场景保存发布读回",
+        "native_vut_double_control"
+      ]
+    },
+    "frontend-workstation-package.json": {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\workstation.zip",
+      "sha256": "716a2ab825bf96884f851d823a750e1d9e3b0e8ae0b334ef36c129efea0b2915",
+      "entries": 94,
+      "crcChecked": true,
+      "allInputsMatchFreshDist": true,
+      "examViewChunk": "assets/ExamCenterView-asnQja3Y.js",
+      "builtSelectors": [
+        "native-source",
+        "封存二维轨迹回放"
+      ]
+    },
+    "frontend-scene-runtime-package.json": {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\scene-editor-runtime.zip",
+      "sha256": "38ed2ede2e7fb012ea0042fbc19cdeba1818c9cad52ddd179076d425aef475c3",
+      "manifestSha256": "0ed01c29ba8821407deea7312171090a9c08b0df2689fe34ba3b9eeb98731021",
+      "payloadFiles": 315,
+      "entries": 316,
+      "crcChecked": true,
+      "manifestAndSidecarsMatch": true,
+      "allCurrentInputsMatch": true,
+      "backendSourceLockSha256": "df4d52053e36e77b64eaa43532865a81f84224d5573fa8e439cc62b683a0dc88",
+      "backendSourceRows": 18,
+      "backendSourceLockUnchanged": true
+    }
+  },
+  "artifactVerificationRecords": [
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-editor-dist-copy.json",
+      "sha256": "0c69f361ec5ddd4cebcb6cef5f37009a53c19a6c7cb6f9f9d2f5c221c0799323"
+    },
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-workstation-package.json",
+      "sha256": "4cda2470afb3fdf0375a8ef13a020368514893a15c719b813207cef88352f557"
+    },
+    {
+      "path": "C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/editor-formal-closure-20261228/frontend-scene-runtime-package.json",
+      "sha256": "f6758caa33499432902f1efef80cdd011f08145982454667cf287319b2a4fcd7"
+    }
+  ],
+  "runtimeLimitations": [
+    "No native GLB/map geometry: pose markers and grid only, no visual equivalence claim",
+    "Native map lamps stay fixed at source pose; custom GLB lamps remain unverified",
+    "Native formal ego.route and behaviors must be empty; preflight rejects native_vut_double_control; DUT navigation is independently frozen task.route",
+    "Road mu is design metadata only; native material not read or applied, NATIVE_DEFAULTS",
+    "Custom content qualification and unsupported native road-marking gates remain server enforced",
+    "Fresh browser and formal same-version positive/negative acceptance pending root verification"
+  ],
+  "notPerformedByThisAgent": [
+    "service reload",
+    "browser operation",
+    "account operation",
+    "CARLA operation",
+    "business historical data write",
+    "algorithm changes",
+    "commit",
+    "push"
+  ]
+}

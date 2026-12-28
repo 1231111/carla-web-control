@@ -18,8 +18,11 @@ export function managementProxyFailure(error: NodeJS.ErrnoException, response: u
       : '管理服务连接失败，未能确认请求结果，请检查服务日志。' }))
 }
 
-export function managementProxy(target: string): ProxyOptions {
-  return { target, changeOrigin: true, proxyTimeout: 12000,
+export const EXAM_LONG_READ_PATTERN = '^/api/v1/exam/runs/[A-Za-z0-9_.:@%-]+/(?:evaluation|archive|replay|comparison/[A-Za-z0-9_.:@%-]+)(?:\\?|$)'
+export const EXAM_PAGE_READ_PATTERN = '^/api/v1/exam/runs/[A-Za-z0-9_.:@%-]+/archive/(?:manifest|frames)(?:\\?|$)'
+
+export function managementProxy(target: string, timeoutMs = 12000): ProxyOptions {
+  return { target, changeOrigin: true, proxyTimeout: timeoutMs,
     configure(proxy) {
       proxy.on('error', (error, _request, response) => managementProxyFailure(error, response))
     } }

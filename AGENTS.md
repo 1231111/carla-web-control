@@ -67,6 +67,12 @@ CARLA 负责场景、道路、交通、传感器和仿真运行；Project Chrono
 
 按用户明确纠正，独立服务包也必须实际移入所属功能模块。源码根为 `modules/<功能>/services/<service>/`：platform含platform-api；simulation含simulation-service；algorithm_center含algorithm-service；cloud_control含cloud-control-service；data_storage含采集/回放/复制/归档四服务；scene-editor含scene-editor-service。各模块及内部服务含API、业务、契约、测试和独立部署入口；模块清单不得是空壳或复制第二份实现。独立部署边界保持，登记在 `modules/processes.json`。用户追加要求平台和仿真持久数据也实际迁至模块内服务，默认路径及启动器不得回退根 `services/`；迁移前确认无写进程，逐文件核对摘要。前端保持 `apps/sim-workstation/`，凭据、外部工具、场景模块自身环境不扩移，不切现场；原权限、API、状态机和生产门禁保持。总规格V1.2.83 §78.36补全数据归属，§78.35纠正§78.34目录解释，该最新用户授权无需重复确认。
 
+### 六类 AI 考试系统（用户本轮授权，2026-12-25）
+
+按总规格 V1.2.84 §78.37 与用户原附件 [平台基础能力详细设计](docs/technical-design/ai-exam/平台基础能力详细设计-重构实施版-2026-12-25.md) 在现有模块实施六类对象合同、输入目录/体检/执行槽/编排、同帧传感器与真值、评价归档、四车云控、普通用户流程和独立部署，并新增 `modules/hil_gateway/`。先修证据三缺陷和原生 change-lane，再按附件顺序自验继续；无需重复请求本轮重构许可。源码及独立服务继续归所属 modules，不回迁根 services、不复制实现。实施不提交、不推送，不改既有业务历史数据。
+
+simulation 仍为 CARLA 唯一世界写者；输入/输出严格同 Run/车辆/帧/时限，真值只进入评价和归档。运行中直控只能影子稳定后在精确帧边界替换，连续影子证据、不可变切换事件、实际生效与原生回读均须归档；不改历史冻结版本。缺观测覆盖不得作零/通过，软件 ACK 不代替原生车辆回读。官方资产优先，本轮不做新建模、UE内容包、140动力学扩项或 CARLA 服务端 C++。允许本机 CARLA/隔离服务实测；没有真实域控/台架则 HIL 明确 blocked，夹具、影子和隔离环境不冒充正式 Run。Redis token/既有权限保持，`productionAccepted=false` 直至真实证据与用户验收齐全。
+
 ## 5. 真实性分级（总规格 §1）
 
 真实功能、演示模拟功能、未接入功能、待验证能力。

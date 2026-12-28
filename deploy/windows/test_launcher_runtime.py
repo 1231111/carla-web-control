@@ -108,6 +108,16 @@ class WindowsRuntimeTests(unittest.TestCase):
             sock.listen(1)
             self.assertIn(os.getpid(), rt.port_owners(port))
 
+    def test_cloud_module_entry_is_recognized(self):
+        with TemporaryDirectory(prefix="aw hil cloud ") as directory:
+            root = Path(directory)
+            command = '"python" -m aw_cloud_control.cluster_api'
+            self.assertFalse(rt._is_gateway({"CommandLine": command}, root))
+            (root / "aw_cloud_control").mkdir()
+            (root / "aw_cloud_control" / "cluster_api.py").write_text("", encoding="utf8")
+            self.assertTrue(rt._is_gateway({"CommandLine": command}, root))
+            self.assertFalse(rt._is_gateway({"CommandLine": '"python" -m other.module'}, root))
+
     def test_spawn_with_spaces_owned_identity_rechecked_before_stop(self):
         with TemporaryDirectory(prefix="aw hil launcher ") as directory:
             root = Path(directory)

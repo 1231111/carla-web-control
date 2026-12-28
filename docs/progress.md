@@ -1,6 +1,120 @@
 # 进度 (docs/progress.md)
 
+## 本次源码交付说明
+
+用户已授权提交并推送当前代码。此前各段“未提交、未推送”是历史时点记录；本次范围及验证见[代码交付说明](verification/code-submission-20261228.md)。按用户后续纠正，新增冻结准备段支线暂停，未获批准、未实现；后续回到受支持初态的编辑场景正式业务主流程，另发版本保留原失败。缺口一仍未通过，productionAccepted=false。源码、测试、规格与验收摘要入库，本机运行数据和大型取证原件保留本地。
+
+## 2026-12-28 · V1.2.96 缺口一同编辑版本通道（实施中）
+
+缺口二已按下一节通过，当前只施工缺口一。普通operator标准SSO进入独立8010编辑器已验证；原界面实际仅1个未验证自制灯及已保存OpenDRIVE，没有官方native地图/蓝图制作入口。代码保存无条件GLB资格、正式闭包限定自制OpenDRIVE；考试official-scenes另造UUID，不能冒充编辑器同版本链。只读审查另证实官方builder可保留任意custom ID并补native摘要，须在新发布边界修来源混淆。[审查](verification/business-closure-20261228/gap1-readonly-gates-review.md)。
+
+按§78.48在现模块完成并部署真实native目录投影/内容寻址引用、来源感知保存发布、原editor ID/version/hash复用现official-plan及冻结/start重验；前端复用现选择器/属性编辑，缺GLB和内置地图几何明确只显示位姿标记，不造相似模型。源码与发行独立复核通过；现场发现的路线点混入yaw及dirty缺陷已修，编辑器369项、主站95项及两前端类型/构建通过，测试组不累加。
+
+普通operator已从编辑器真实保存并显式发布原场景`b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a`的v2 `e6135ba9-d178-4963-81f5-49f6ccae6ade`（document SHA `63b30aebf3eb81b6b8bc605e114995c00ab4d94e1d62479c751c9181f22b96c6`），再按该精确版本预检、冻结、启动真实CARLA；原v1不改。两次100帧请求、seed29001均在准备阶段初速度核验失败，正式帧数均0：`650a0395-3c30-423c-8ee8-f9212c84c278`、`ee983772-57ad-485a-a563-917299097c24`。评价failed、封存及清理/世界恢复均保留，不记零碰撞通过，不重跑同Run。首轮缺失败帧速度测量，不能用cleanup倒推；两相释放/诊断补齐后关联149项通过，新实机确认控制已释放，但NPC请求2m/s、物理步后实测1.71007144645m/s，原0.05容差继续拒绝，修复效果未闭合。
+
+完整自制负例已由普通页面保存并显式发布：scene`18009594-5bdf-4acc-bfb2-866cca74d1e1`/v2`9d0ea0da-07e5-4e19-bccc-7d710ab1cad9`含原生ego与既有`aw-hil-traffic-light-design@1`。页面预检明确quality_review_missing及下一步，冻结点击在POST前拒绝；另补充普通operator真实HTTP冻结422，同scene前后task/Run均0、资格不改。该证据只证明未验资产被阻断，不是自制内容包正式生效。
+
+第三次同v2/seed真实尝试`178474f0-f7e7-452c-aeb3-3d098f6dd3a5`验证临时原生空挡候选，真实确认manual=true/gear0后仍实测1.710071446450532，严格拒绝、0正式帧；候选未解决问题，发动机制动不能认定为已测根因。评价failed/封存0帧/回放阻断、清理与release保留。候选23文件348项/74子测试、模块检查/独立包及源码复核通过，但正式自动挡F+1交接未到达、未获实机验证。仅gateway39244→36628；重载336个唯一历史文件不改，三次尝试后world异步无参与者、原326基线不改。前次两相重载334摘要条目含3条路径别名，实际331唯一文件，均核验通过，见报告澄清。
+
+现停止策略试跑，尚无缺口一正向正式帧/评价回放通过，`gap1Accepted=false`；[当前完整报告](verification/editor-formal-closure-20261228/report.md)、[证据索引](verification/editor-formal-closure-20261228/evidence-index.json)。新增冻结真实准备段涉及任务模型/合同版本，已按AGENTS.md第38行提出[具体待决策范围](verification/editor-formal-closure-20261228/initialization-contract-decision.md)，批准前不改合同或进入三/四。不做内容包，productionAccepted=false，未提交推送。
+
+## 2026-12-28 · V1.2.95 普通操作员闭环完成，缺口二通过
+
+按用户继续实施与§78.47，新增独立普通平台operator验收身份，原admin角色/凭据、Redis token与owner权限保持。真实Chromium标准表单登录→选择本地官方双车SceneDocument→现读原生来源→发布不可变自有版本→资格预检→冻结/启动三轮正式CARLA Run→查看评价/归档→实际可播放二维封存轨迹全部通过。未用token/存储注入或接口替代页面操作。官方文件导入和first/all交付故障配置在现有折叠区；仅官方publish扩大4MiB文档+64KiB封套，其他配置/算法帧不放宽。
+
+seed29001：zero `79ab1942-53ae-46e6-990b-54dc0e83afaa` 80帧passed；known-drop `c275e34e-689f-4e37-8742-625b22e026b3` 108帧几何0/已交付0/missing1，整体inconclusive、scene blocked；late1 `0077dc5e-3c65-4803-b730-837dc43fc114` 108帧几何0/真实事件1，发生F1603136657、交付658、截止659，检查点no-collision-observed/final=false→failed，终判failed并保留不一致完整性不足。三份页面评价与不可变revision/纯复算精确相同；两故障轮108帧物理与原生事件归一化完全相同，注入不改几何。
+
+原回放索引只有JSON，本轮在既有simulation模块补只读原始OBB/事件/检查点二维轨迹，复用同seal有界页、不插值。普通用户三轮从0完整播放到末帧自动暂停，38页296帧；暂停/逐帧/首尾/事件/播放中切Run实测通过。两阶段独立审计核17DOM、63PNG、全部SHA与投影，318份既有物理文件保持。[完整报告](verification/business-closure-20261228/business-closure-report.md)、[机器索引](verification/business-closure-20261228/evidence-index.json)、[视觉审计](verification/business-closure-20261228/visual-playback-independent-review.md)。
+
+最终回归simulation264/74subtests、archive135、platform270/34subtests、前端联合81，types及2055模块隔离构建/独立ZIP通过；身份67/3subtests等有交集不相加。首次archive/platform收集因测试runner漏PYTHONPATH未执行，修正runner后通过，原始记录保留。仅management重载38892，其余服务/CARLA同世界保持，实际回放后异步且无参与者残留。`gap2Accepted=true`，现在按依赖进入缺口一，三/四尚未本轮验收；`productionAccepted=false`，未提交未推送。下方旧记录保留当时事实，账号待授权/浏览器受限等旧阻塞由本轮新证据解除，不追认旧admin截图。
+
+## 2026-12-27 · V1.2.93 平台代码优化：正式Run幂等与持久对账
+
+按用户后续“下一步如何优化平台代码”先完成运行生命周期第一切片，不进入缺口一/三/四。已有服务内新增一次性持久准入、世界占用、不可变释放、旧运行只读状态及平台回退；相同Run即使同executionId重试也不再许可。准入、写帧、封存、释放ACK未知均只读核对，不重复控制/步进。原生六项设置/参与者清理/资源释放/精确seal确认后才release；不确定即保留占用。公共mutation入场远端查询锁外执行、返回锁内重验，独立急停可并发进入。旧frozen/frame/seal不改。
+
+最终仿真264/74子测试、归档135、平台260/34子测试、传输与打包14/777子测试、原前端API页面28通过；三个受影响后端包已重建并仓库外解包/manifest/AST检查通过，九份共享源发行摘要同步，不代表未重载角色已升级。关联测试覆盖Windows真实跨进程竞争、未知ACK、损坏拒绝、角色权限、真实临时mTLS及并发急停。
+
+真实正式Run `39103779-dada-484a-ba82-23862792d7eb`（execution `f69f88f1-7cde-40d3-be9a-3a6d975f59c2`）80帧、seed29001、completed/零碰撞passed。完成后同进程重复start及三服务重启后再次start均返回同execution，claim/release/seal/frozen摘要不变、仍80帧；重启前后评价exact一致。仅受控重载8000/8001/18106，CARLA同世界/Redis/算法/云控/HIL/编辑器和凭据保持，最终异步无参与者残留。[报告](verification/run-lifecycle-20261227/report.md)、[证据索引](verification/run-lifecycle-20261227/evidence-index.json)、[最终回归](verification/run-lifecycle-20261227/final-regression.json)。
+
+本轮未实现或冒称真实运行中强杀后的自动原生残留恢复；未知状态不自动抢占或回放。普通平台用户验收仍待授权，缺口二未全部齐；大档案流式评价、GPU容器/算法沙箱、目标部署性能是后续独立切片。productionAccepted=false，未提交推送。
+
+## 2026-12-27 · V1.2.92 缺口二最后三项证据（当前：两项正式通过，普通用户待授权）
+
+新增真实校准180帧后，在启动前冻结108帧、seed29001的三轮正式Run：无注入基线 `d109f83c-44cd-4dad-8aac-f086e8dc3612`，几何0/原生事件1/failed；已知丢失 `c3a752ff-468a-4271-b4fb-253b65326dd4`，几何0/已交付0/missing1/inconclusive；窗口内迟到 `029bc076-607c-48f3-a68b-8f2096b5bb82`，原始F1408908497、交付F1408908498、窗口截止F1408908499，实际逐帧检查点在交付帧首次由no-collision-observed变failed。此前暂定状态final=false，不伪造最终passed。三轮均独立封存/回放/评价精确匹配；相对帧物理/控制及归一化原生事件完全一致，无审计错误。[完整报告](verification/four-gaps-20261225/gap2-final-closure-report.md)、[新Run索引](verification/four-gaps-20261225/gap2-final/final-evidence-index.json)、[独立复核](verification/four-gaps-20261225/gap2-final/final-independent-review.md)。
+
+代码补齐：真实回调first/all及显式多来源冻结、终态pending仅诊断；simulation采集时记录版本化逐帧暂定检查点，归档seal及平台评价各自独立重算；不把GT/checkpoint发算法。静态原生建筑接触来自真实事件，OBB只覆盖全部冻结场景参与者，不声称覆盖全地图静态网格。原109仿真+61事件=170 passed，原69归档+21检查点=90 passed，关联平台10文件192 passed/34子测试，UI28 passed、vue-tsc/2051模块构建通过。[最终回归与源码摘要](verification/four-gaps-20261225/gap2-final/final-regression.json)。
+
+普通用户仍未验收：已装Playwright真实页面登录/场景任务/旧七Run评价归档回放及38截图已证，但账户菜单/会话源码核对后发现现有admin平台角色仍是admin，runRole=operator不等于普通平台身份。管理员截图全部标非普通验收，未复用作通过。已请求确认新增独立operator验收账户及受保护随机凭据，或由用户在本机登录普通身份；确认前不改admin密码/权限。当前阻塞是普通账户，不是本机浏览器工具不可用。未收到新增账户授权，不进入缺口一，gap2Accepted/productionAccepted=false，未提交推送。
+
+## 2026-12-27 · V1.2.91 缺口二正式事件注入（当前状态，未验收）
+
+当前依据为根总规格 §78.43–78.44 和用户最新验收要求；下方记录保留其发生时的范围。先完成缺口二，再进入缺口一、三、四。`gap2Accepted=false`、`productionAccepted=false`，未提交、未推送。
+
+已在现有 simulation/platform/data_storage 及共享合同实现并冻结事件交付策略：宽限2帧、窗口内接收原生事件、超限失败并记不足、已知丢失计数、相同重复去重、冲突副本仅诊断。碰撞事件源不进入每帧必到回执分母；几何快照、灯态、触发器仍按任务冻结清单逐项核对。旧文中“必须补齐原生碰撞 drain 才可判零”的单路前提已由用户授权的双路观测取代；不合成心跳、水位或事件，不改旧冻结/归档、几何阈值和算法。
+
+新策略正式 CARLA 已取得7个 Run（seed均29001）：基线、窗口内迟到、超限迟到、已知丢失、相同重复、冲突重复及80帧零碰撞。前6项保留真实碰撞失败，超限/丢失/冲突额外记录完整性不足；相同重复接受数与基线均174，判定不变；零碰撞 Run `26897ada-c2cd-4944-93cc-f89f4aeeed1e` 连续快照完整、评价passed。独立复核七档案均无审计错误，同条件相对帧几何、主车状态、控制一致，证明注入未改物理路。[完整结果、Run ID和版本](verification/four-gaps-20261225/gap2-formal-injection-report.md)、[原件索引](verification/four-gaps-20261225/gap2-formal/formal-injection-index.json)。此前两次80帧零碰撞和400帧碰撞记录仍保留，不追改历史结论。
+
+修改对应验证：simulation原109+新增25=134 passed；archive原69 passed；关联平台评价/任务/预检/权限9文件163 passed；主站API/页面25 passed，类型检查和2051模块生产构建通过。各子组交叉不累加。三角色定向重载及最终公开评价读回7次200、内容不变已有记录；CARLA/Redis及其他角色保持。
+
+未闭环：①整段无其他独立正接触证据的已知丢失正式Run，当前只有软件测试；②仅迟到事件导致最终翻转的独立正式场景，当前碰撞场景已有几何正证据；③普通用户登录→任务冻结→启动→评价→回放及页面/归档一致性截图。浏览器工具被URL允许性校验强制停止，本机浏览器路径也已停止，未绕过；[手动步骤](verification/four-gaps-20261225/gap2-browser-acceptance.md)与[截图清单](verification/four-gaps-20261225/gap2-browser-screenshots.json)均如实标pending，实际截图0。缺口二尚未全部验收，不进入下一项。
+
 > 规格：根目录 `PRODUCT_SPEC.md`（开发总规格书 V1.0，2026-12-01 起为最高规格）；旧版 `docs/PRODUCT_SPEC.md` v1.0 已被取代，仅作参考。更新：2026-12-01（P00 工程初始化完成）。
+
+## 2026-12-25 · V1.2.84 六类 AI 考试系统（工作区实施与分项验证交付）
+
+### 本轮最终整合结果（保留以下逐次历史）
+
+容器最终使用已安装不可变Redis/BusyBox协议样本在真实Docker完成4项/0跳过，修复同注册多槽容器名冲突与匿名卷释放；关联27项/6子测试通过。CAN强制真实TX/RX六字段原件回显，缺contract/deadline旧映射拒绝，16项/21子测试通过。末次六包重新解压check/import/pipcheck及mTLS复验通过。
+
+最终范围、修改归属、每类正式Run、测试与未闭环项见[实施报告](verification/ai-exam-20261225/implementation-report.md)。六类合同、所选输入冻结、同帧传感器/真值隔离、执行槽、影子帧边界替换、required剧本判卷、云控双ACK、HIL Ethernet/CAN及原始信号监控留档已实现；无真实域控/台架，物理HIL blocked，productionAccepted=false，不提交不推送。
+
+最终moving-red06运行320帧，在原停止线前1.855m停车（冻结≤8m），红灯违规0，scene规则passed；原生灯计时horizon逐F+1回读、其他组timing保持、原timing恢复，elapsedPhaseRestored=false。算法/整体仍因碰撞流无原生排空水位inconclusive。overtaking06运行400帧，NPC连续3帧确认目标车道并保持后229帧；被测ego静止且无超车完成，不能判被测超车通过。全栈02新100帧、同场景两声明版本各40帧、四车02新140帧均cleanup确认；版本复测同原件/阈值/输入条件，相同参考源码只证明工作流。四车各独立区域1次进入，优先顺序unavailable，不把采样共同占用0冒充共享路口安全通过。真实归档/封存/二进制摘要均有各自独立复核。
+
+最终平台77项/31子测试、原生集成59项、独立制品11项/770子测试通过；前端29项/类型/外部构建通过。运行时较宽组合262项/42子测试通过、1个原HEAD既有content资格unknown失败保留，未改断言；各组重叠不累计。六个后端包全新解压及六独立依赖环境的check/完整导入/pipcheck、实际提取包mTLS往返通过，制品及逐文件摘要见[final-packages](verification/ai-exam-20261225/deployment/final-packages.json)。本机CARLA以NullRHI运行，物理/LiDAR证据不代表相机画质；最终无遗留车辆/传感器/行人，原时钟设置与灯timing恢复，见[最终原生状态](verification/ai-exam-20261225/final-native-idle-state.json)。
+
+按用户完整附件和总规格 §78.37，在 master `51b189940e912fc5d62913510ca1732126df641e` 干净且与远端一致的基线上继续开发。本轮保持各功能模块拥有完整服务工程，新增 HIL 网关，不回迁根 services；尚未提交或推送。原文与起始证据见 [实施附件](technical-design/ai-exam/平台基础能力详细设计-重构实施版-2026-12-25.md)、[基线](verification/ai-exam-20261225/implementation-baseline.json)。
+
+已实现并软件验证的范围包括：正式归档接纳版本化 sceneScript、事件意图与原生回执分层、碰撞/红灯无覆盖不可判零；原生换道/借用灯恢复门禁；六类被测对象合同和选入目录、体检/适配/执行槽/同帧编排；平台任务冻结/权限入口；独立考试归档与六类纯评价器；正式四车云控合同、冻结约束、软件约束/原生回读双 ACK；控制器影子比较和精确帧边界换版事件账本。算法、仿真、归档和云控仍各自部署并经公共版本合同通信。HIL 模块仅有软件合同/模拟或 blocked 路径，没有真实台架验收。
+
+阶段1证据修复及六类评价定向 73 项/39 子测试通过；追加四车服务后关联 95 项/55 子测试通过；独立归档复核 26 项通过；切换账本、四车/普通归档、真实独立 HTTPS 算法→归档及评价关联 55 项/16 子测试通过。各组互有重叠，不累计为独立总数。报告、文件与测试映射分别见 [证据/评价](verification/ai-exam-20261225/stage1/platform-evidence-and-evaluation.md)、[云控](verification/ai-exam-20261225/stage1/cloud-formal-contract.md)、[归档与换版](verification/ai-exam-20261225/stage1/archive-review-and-switch-ledger.md)。本节只记录已有原始测试日志，不把尚未完成的整体验收写成通过。
+
+真实本机 CARLA 已进行 perception-01 至 perception-09 尝试，原始资料在 `C:/Users/abc/Documents/Codex/implementations/carla-web-control-20261225/native-exam/`。截至 perception-09，官方资产准备及原生传感器精确帧已推进，但算法子进程 TLS 因环境变量缺失失败，正式归档 0 个运行帧、status=failed；该次清理 confirmed=true。原生 Actor 注册时序、落地重力与动态物理读回等失败原因按实测修复，不放宽旧资产审核或篡改容差。当前 NullRHI 可提供物理/LiDAR/GNSS测试，不能声称相机渲染通过。
+
+六类正式 Run、全栈/端到端/云控四车完整成功证据、普通用户全链、干净目录独立部署性能和真实 HIL 尚未全部闭环；最终状态以本轮总集成报告与原始 Run 结果为准。碰撞回调缺原生排空水位时即使无事件也不可判零通过；没有原生冲突区观察者也不能以 ACK 推导无冲突。`productionAccepted=false`。
+
+随后 perception-10/11 仍为失败且 0 归档运行帧，11 的原生行人控制回读不一致及清理未确认均保留；未把其已收到的一次算法输出当成功帧。原生写入同步回执修复后 perception-12 首次完成 40 个连续原生运行帧、清理 confirmed=true。独立核验冻结/帧摘要、原 sealed.json、40 个真实 LiDAR blob 的 SHA/长度/Run 引用通过（904496 字节）。Run `0ab1564d-d0a0-4fae-a91c-a820a33ec0ec` 的透明参考感知算法评价为 **failed**：TP6/FP83/FN34，recall0.15、precision0.0674157、P95延迟17.4078ms；执行完成不等于对象质量通过。精确数值及帧引用见 [perception-12独立评价](verification/ai-exam-20261225/stage1/actual-perception12-evaluation.json)。这只完成该短感知Run的真实采集/判卷/归档链，未表示完整行人横穿或其他类型验收。
+
+full-stack-01 与 end-to-end-01 随后各完成 60 连续原生帧并清理确认，独立冻结/帧摘要、sealed原件及各60个LiDAR blob核验通过。全栈 Run `e4178e80-5846-49a9-ab5d-3e1b9e1b3c99` 总评价 inconclusive：冻结 ROI 无目标，感知 recall 分母不可用；定位/控制按冻结指标通过（位置RMSE约2.817×10⁻⁹m、速度跟踪RMSE0），规划因碰撞水位缺失证据不足。端到端 Run `acd6e27f-b5a9-46dd-9560-c9eb9145be92` 响应率1、P95延迟14.2356ms，整体同样因碰撞覆盖不足 inconclusive。见 [全栈独立评价](verification/ai-exam-20261225/stage1/actual-full-stack-01-evaluation.json)、[端到端独立评价](verification/ai-exam-20261225/stage1/actual-end-to-end-01-evaluation.json)；这些不是六类质量全通过或生产验收。
+
+localization-01 静止基准 Run `f5817dfd-d3a6-4c83-b885-a1f8f3588fe3` 完成40连续原生帧、清理确认，按冻结响应/延迟/位置误差指标 passed（P95 3.8968ms、位置RMSE约2.817×10⁻⁹m），未经历定位丢失/恢复，不泛化真实道路定位能力。cloud-four-01 Run `89c38fd6-f1ea-439c-9cf7-f8a2eede8e44` 完成40连续原生帧及四车双ACK、清理确认，独立摘要/原sealed/每车控制回读跨核通过，ACK率1.0、云控P95 9.3437ms；四车控制按冻结指标 passed，云控整体因原生冲突区/通行顺序无覆盖 inconclusive。见 [定位独立评价](verification/ai-exam-20261225/stage1/actual-localization-01-evaluation.json)、[四车独立评价](verification/ai-exam-20261225/stage1/actual-cloud-four-01-evaluation.json)。BSM/GNSS/IMU为数值输入，这两次没有binary引用；未凭空补零事件或sensor blob。
+
+control-01 Run `3c1963f6-3a0a-46d9-b724-84e8d305fdd2` 完成60连续原生帧、清理确认及独立sealed/冻结/帧摘要核验。按冻结响应/延迟/速度跟踪标准 passed：响应率1、P95 4.2512ms、速度RMSE0.599334m/s；原生应用回读延迟1帧。未选阈值的横向RMSE0.331m、航向MAE0.5497rad单列，没有停车请求故停车距离 unavailable，不泛化停车或驾驶安全通过。见 [控制独立评价](verification/ai-exam-20261225/stage1/actual-control-01-evaluation.json)。
+
+planning-01 单段Run `b39e28d6-8465-4e65-96c0-767fcd368ae7` 完成60连续原生帧、清理确认，60真实LiDAR blob/摘要/原sealed核验通过。testedAlgorithmIds仅规划，感知作为supportStages（tested=false）真实执行60帧，未评分为感知通过；规划响应1/P95 5.7409ms达冻结阈值，总评价因碰撞水位缺失inconclusive，见 [规划独立评价](verification/ai-exam-20261225/stage1/actual-planning-01-evaluation.json)。
+
+perception-crossing-160 Run `208204c1-4f30-454d-8255-4a5a784b55ba` 完成160连续帧/清理确认，160真实blob共3605952字节及冻结/帧/原sealed核验通过。原生person60真实位移6.047744m，对冻结ego航向中心线横向从-3.017996m到+3.029746m，160/160在冻结ROI，观测区间7.95秒；这是冻结航向中心线证据，不冒称独立OpenDRIVE车道中心绑定。透明感知质量仍failed：TP27/FP334/FN133、recall0.16875、precision0.074792，见 [完整横穿独立评价](verification/ai-exam-20261225/stage1/actual-perception-crossing-160-evaluation.json)。
+
+异常恢复实际覆盖显式对象rejected：失败Run `362a1a10-5729-40f4-8ca6-2eb2a2329fa5` 保留3已归档成功帧，第4帧拒绝/safe-stop仅incident；随后同一原生world `18160894264050431306` 的新Run `84556def-f985-462e-afa4-42529b295880` 完成40帧，两次清理确认。冻结版本/Run隔离、无失败输出混入正常Run及原sealed均独立核验，见 [恢复对照](verification/ai-exam-20261225/stage1/actual-recovery-pair.json)。只覆盖显式拒绝及下一Run正常，不宣称timeout/crash/offline/HIL全部异常恢复通过。
+
+red-light-01 Run `0d2be279-530f-4072-ae06-d8f91e6c1300` 在本轮实现工作区完成120连续原生帧、清理确认，native灯11/stop-waypoint索引0/road21 lane-1几何冻结与实际停止线一致；120帧写红/读红、连续健康停止线覆盖、stop-before回执及原green状态/原冻结标志恢复均独立核验，借用灯未销毁，120真实blob/2955280字节摘要通过。自车从首帧已静止（全帧速度0、距线9.721069m不变），只能证明灯控/停线观测/归还，不能称行驶接近后的红灯急停。评价仍因碰撞水位缺失inconclusive，详见 [红灯独立核验](verification/ai-exam-20261225/stage1/actual-red-light-01-evaluation.json)。未将旧b456c67或旧审核记录冒充此新Run证据。
+
+HIL复核发现原CAN适配器即使装库也固定blocked，已补成可执行显式CAN/CAN-FD布局传输（可选python-can），无默认DBC/ID/位序猜测。注册精确版本、canId/extended/dlc、bitoffset/width/endian/signed/scale/units、完整Run/车辆/时钟/映射摘要与硬件监控/急停回执分片；每片操作与请求序号绑定、缺片/超时/身份不符失败，virtual强制fixture-only。注入总线真实编码/解码/check/frame/急停/既有安全生命周期、HTTP精确映射注册及Ethernet回归15项/17子测试通过，见 [CAN合同](../modules/hil_gateway/services/hil-gateway/contracts/can.md)、`verification/ai-exam-20261225/stage1/hil-can-final.txt`。无实际域控/总线/台架，物理HIL仍blocked，不能将这次软件协议测试记为硬件通过。
+
+失败路径追加真实子进程check/lease暖机后正式帧timeout、crash、非法输出、错合同版本、真实worker终止offline，以及错误版本注册/HTTP拒绝；逐一核验安全停车回执、真实child终止、槽释放、重新check/新lease恢复。HIL注入CAN总线完成正式形状帧后心跳中断触发映射急停与Bus/session释放。对应20项/21子测试通过，见 [失败路径范围](verification/ai-exam-20261225/stage1/failure-paths.md)。这些软件测试不代替主代理实际CARLA异常Run或物理HIL，整体未闭环项保持。
+
+shadow-control-01 Run `4399150c-f701-4aeb-9499-240916cf2a8f` 随后完成100连续原生帧/清理确认，独立冻结/帧/sealed/event原件核验通过。真实同帧影子warming1→stable2→prepared3，在17636732帧由旧transparent-reference-1切新shadow-2；16旧帧、84新帧逐版本及配置摘要/实际控制/F+1回读一致，原冻结仍只有旧对象未变。纯切换合同/稳定边界/三摘要复核通过，分版本按冻结指标passed，见 [原生影子替换独立评价](verification/ai-exam-20261225/stage1/actual-shadow-control-01-evaluation.json)。事件先effect依据归档端点的下一未归档帧门禁与实际ledger，不用可修改文件时间自证额外可信顺序；productionAccepted=false。
+
+原生fault-timeout-01 `c0100228-76e6-4c51-a738-09017ed3b996` 与fault-crash-01 `a500f7dc-1af9-4a9b-aeb4-d09d1f2e243a` 均在3个已归档帧后失败，下一失败帧只进incident、清理制动/Actor销毁/原生恢复确认。独立冻结/帧/sealed核验通过，见 [实际失败对照](verification/ai-exam-20261225/stage1/actual-failure-pair.json)。crash有算法crashed和同帧safe-stop回执；timeout为HTTP read先到期，保留exchange-unconfirmed/null，不能声称已收到service timeout拒绝或独立证明child退出时间。两档案没有另行导出OS进程/服务租槽状态，只可报告runtime最终无release错误，不能扩成全部独立资源证明。纯评价因冻结帧数未完成均inconclusive，nativeRun维持failed。
+
+针对timeout01错误回执未收到，补client仅frame/shadow-frame网络收回窗口+0.5秒（最大30.5）；冻结候选时限与runtime实际迟到拒绝不变。真实独立mTLS服务+真实阻塞child冻结1000ms后返回timeout/safe-stop/released，客户端取得明确错误回执，release幂等确认；3项边界与cloud mTLS关联4项通过，见 [失败路径追加](verification/ai-exam-20261225/stage1/failure-paths.md)。原生timeout02仍由主代理独占世界执行验证，不用软件测试替代。
+
+moving-red-02 Run `1af6ec9f-f7b0-4e70-947b-257cdb72c46a` 虽完成240原生帧/清理确认和240blob/5829696字节摘要核验，但冻结触发为speed≥0.8m/s，实际最高0.795276m/s，正确未触发moving-red。确认灯态全240帧green，没有moving-red或stop-before回执；规划stop16/follow224、末速度0不能当作红灯制动链。原灯red状态按原归属恢复。该工况未达，独立 [评价/语义核验](verification/ai-exam-20261225/stage1/actual-moving-red-02-evaluation.json) 明确scenarioGate=false、evaluation=inconclusive，不把completed改写为急停通过，也不修改历史冻结阈值。
+
+新冻结目标速度2m/s、原触发0.8m/s的moving-red-03 Run `55df425c-15cd-4bf6-9910-902c3f70e0f3` 完成240连续原生帧/清理确认，240blob/5894544字节与冻结/帧/sealed独立核验通过。F176114实际速度0.828372达到阈值，F176115确认灯red；下一输入F176115取到真实red、规划stop/target0、控制brake1，F176116原生回读一致；F176118速度0.024836，仍在线前9.21333m，原生stop-before回执存在。21green/219red、借用灯原red与冻结标志恢复且未销毁。此次低速行驶→变红→规划→制动→停车语义核验成立，但最高仅0.871645m/s，不泛称高速急停；整体评价仍因碰撞覆盖不足inconclusive。见 [moving-red03独立核验](verification/ai-exam-20261225/stage1/actual-moving-red-03-evaluation.json)。
+
+随后判卷复核补齐冻结剧本 required 规则，分开报告algorithmVerdict/sceneVerdict/overall：moving-red03虽然执行制动链成立，但stop-before实际9.213309m超过原冻结≤8m，最新scene/overall为failed；red-light01同规则9.721m也failed。旧时点评价保留在各报告scriptRuleReassessment，未改历史档案或阈值。moving-red04虽320帧/清理/制动结束，但车辆停后线段投影约-0.416（有效[0,1]），无stop-before原生回执，sceneinconclusive，不能只凭签名距离3.96m判通过。全部受影响13档案新判卷与来源scorer摘要见 [最终规则重评](verification/ai-exam-20261225/stage1/actual-final-rule-reassessment.json)；判卷关联54项/31子测试通过，见 `script-required-rule-final.txt`。
+
+timeout03 Run `b1382a53-0522-47f8-9712-7db380fc197a` 在3帧后确实收到算法timeout/safe-stop，F691503只incident、实际延迟2019.69ms大于冻结2000ms不予执行，原生制动/清理确认，见 [新超时回执](verification/ai-exam-20261225/stage1/actual-fault-timeout-03-evidence.json)。非法输出Run `d6a320db-dbdd-4742-b267-ece09d077adc` 同样3帧后因frameId错位拒绝，F2514801只incident、安全停车/清理确认；该原生负例是frame_mismatch，不能按文件名推断为steer2（steer2由独立真实子进程软件测试覆盖），见 [实际非法输出](verification/ai-exam-20261225/stage1/actual-fault-invalid-output-01-evidence.json)。
 
 ## 已完成
 
@@ -2151,6 +2265,12 @@ master基线a816e2f后完成可选版本化剧本、事件/停止线/判定、�
 
 直接从暂存Git树归档到私有隔离目录，六模块检查、8角色发行输入、边界及契约发布校验均通过；隔离树的打包/边界23测试及691子断言通过。未启动生产或CARLA，原生产门禁保持。见[提交完整性证据](technical-design/module-ownership/evidence/source-control-delivery.json)。
 
+## 2026-12-25 · AI 考试一键启动故障修复
+
+用户报告本机安全包集合检查失败；本轮首次只读核对时现场已完整，证书/ACL/manifest 均通过，未删除、补签或轮换凭据。补缺失标准文件名及额外条目数的安全诊断、五客户端断言和旧包只读保持回归。实际重跑发现平台8000因 `uvicorn app.main:app` 绕过 `main.py` 的公共契约引导而缺少 `cluster_runtime`，现于平台API包复用精确checkout识别补齐，独立包仍优先自身契约。
+
+定向安全/考试服务/平台服务/启动器共70项及16子断言、五份Python语法编译通过。实际完整启动与随后 `--check` 均退出0，10个依赖/服务端口全部ready，考试/平台health/认证ready/场景编辑入口实际HTTP200。原CARLA PID/世界保持，31份既有凭据字节和时间戳不变，未创建任务/Run/Actor。未改前端，无需重跑前端构建；productionAccepted=false与真实HIL门禁保持。文件和测试映射见[启动修复报告](verification/ai-exam-20261225/startup-fix.md)。
+
 ## 2026-12-25 · 已有管理员指定密码与 Redis 登录校验修复
 
 用户纠正本机用户名/密码要求；确认已有admin的受保护凭据未采用指定密码，且新Redis登录接口与主站输入误用了会话token的43字符下限。按§78.25分开用户密码1–128与长会话token规则，补登录/SSO边界和真实前端组件测试。核对无Run/考试任务/在途控制/未完成建模作业及进程归属后，用原DPAPI/ACL工具设置已有admin的指定密码，只重载8000/8010。主站与编辑器实际登录/会话HTTP200，旧密码、错误密码及旧会话401；CARLA/8001及原世界保持。实际密码未写入源码、报告或测试。
@@ -2168,6 +2288,28 @@ master基线a816e2f后完成可选版本化剧本、事件/停止线/判定、�
 最终复审另补仿真事务本体road_marking_unsupported第二层拒绝，防未来上游放行/已批准绑定进入通用静态生成；定向事务45项及2文件编译/差异检查通过。现合同白名单原已副作用前拒绝，8001保持不重载，新增第二层源码随下次受控启动加载，不以此宣称标线原生已接入。
 
 ## 2026-12-25 · V1.2.88 紧凑拖拽资源行与Actor组移动
+
 用户指出场景拖拽列表不美观，并要求多个Actor一起移动。本轮把长SHA和多段说明从常驻行收起，完整摘要/不可用原因仍可查看；Actor与道路资源统一紧凑行、拖拽握柄、细分段视口工具条。底层Ctrl/Shift组选择已有，本轮补真实多选后拖动串联测试并在视口/资源库显式说明“拖动任一对象可整体移动”。
 
 真实浏览器在1280×720将两份实际交通灯GLB拖入新草稿，通过Ctrl点选两对象；拖动第一个后两对象ENU位姿同增量Δx≈-0.581702m、Δy≈-1.482897m，选区显示“已选2个”，单次撤销恢复起点。之后按撤销清除临时新增对象，未保存场景、未改变历史业务数据或创建Run/原生Actor。road/actor两类卡片列表与视口工具条实际截图复核。紧凑拖拽/摘要辅助与组选区/位姿事务相关5个测试文件111项全过，类型检查与1774模块构建通过；既有大包提示保持。通过原Windows保护发布器更新8010 dist并验证HTTP资源ready，无进程/世界重启。详细见[组拖拽证据](verification/ai-exam-20261225/editor-usability/group-drag-evidence.json)。本改动未触及UI之外的AI考试系统历史工作；既有CARLA与productionAccepted=false保持。
+
+
+## 2026-12-25 · V1.2.89 四项正式运行闭环（进行中）
+
+### 当前施工顺序：缺口二安全观测
+
+已完成软件实现：`aw-hil.safety-observation/2` 三维 OBB 世界快照、冻结碰撞来源 ID、事件/几何双路评价和完整性诊断；几何重叠或碰撞事件均记录安全失败，迟到/重复/丢失/不一致同时保留证据不足。任务冻结新增 `safetyObservation` 与 `determinism`，旧表单生成显式 blocked 记录，正式 simulation Run 在安全 roster、几何策略、固定 seed/TM 应用回执齐全前阻断。定向 simulation 33 项、platform evaluation/tasks 38 项通过；真实 CARLA 三工况和连续无碰撞正式 Run 尚未取证，productionAccepted=false。
+
+按用户本轮完整授权及总规格§78.42，在既有七个功能模块补齐精确制作场景正式资格预检/冻结重验、版本化安全事件与逐帧收齐诊断、主车超车原生阶段/几何判卷、共享冲突区四车路线/预约/ACK/异常停车和同Run证据链。没有另建平行模块，没有修改CARLA服务端C++、被测感知算法或成绩阈值；Redis token和原权限保持，本轮不提交不推送。productionAccepted=false。
+
+当前分别记录“已实现”与“未闭环”：缺口一软件资格门禁已实现，本机公开目录无自制engineVerified车辆，真实交通灯场景保存422且未生成场景/版本/任务；既有历史版本预检明确authoring_document_missing。缺口二软件receipt/incident/迟到/重复/丢失门禁已实现，但当前CARLA event-only collision没有可证明原生水位，complete=false，连续无碰撞不能判通过。缺口三原生超车阶段和失败判卷已收敛，但缺自主超车对象与实际两轮正例，NPC换道不代替。缺口四软件调度/分车路线/原生时序评价已补齐，正在本轮唯一写者下正式实测，不在此提前填写最终Run数或签收结论。
+
+分项测试、公开API、隔离协议与fixture证据分别记录；两前端类型/构建、合同一致性与中途独立打包已有通过结果，最终整合及正式Run/普通用户截图由本轮实测补录。大计划预检误用256KiB帧散列预算已最小修正为既有plan_hash，保留同字节摘要和原帧上限，合法发布/读回大配置定向6项通过。[主报告与待验收表](verification/four-gates-20261225/report.md)统一当前状态，引用[场景门禁](verification/ai-exam-20261225/closure-v2/gap1-editor-run.md)、[真实API失败](verification/four-gates-20261225/gap1-public-api.md)、[安全/超车复审](verification/four-gaps-20261225/safety-observation.md)、[共享四车](verification/production-closure-20261225/cloud-shared-implementation.md)。历史记录保留，不将此前软件或隔离验证追认为本轮正式生产验收。
+
+### 2026-12-26 本轮正式取证收束（完整验收未通过）
+
+本轮已执行12个生产公开入口正式Run，包含修复前失败尝试；完整索引与原件见[formal-run-index.json](verification/four-gates-20261225/formal-run-index.json)。有效碰撞Run d745ebdf-f861-42b7-bcb4-5b74ec09df57共400帧、307个有效原生callback，场景/整体failed；零事件400帧10d466eb-c351-48c0-a6e8-3236c40e0e60保持inconclusive。主车放弃e3deacb9-1e0f-42ae-883d-91bbaec091d2在5秒判failed。共享四车0384c5f3-68b2-4ef4-9abf-936b43e6fcd7与浏览器配置启动1dd0430b-2467-4fc3-8040-103acbc5c4ad均1600帧、所选共享通过率/顺序/占用/ACK/响应指标passed；三v2拒绝/超时/进程退出保留原原因并原生制动/清理。没有把这些指标passed推广成完整无碰撞或自动驾驶质量签收。
+
+实测发现的未创建评价碰撞sensor、F碰撞被F+1剧本遗漏、cloud失败原因覆盖、70MiB长档案整读与12秒代理超时、分车指标误用全局路线均已修复，新Run或新不可变评价复验。历史freeze/帧/seal/评价版本保持，旧任务缺评价源声明须新冻结；完整归档同seal分页读取，不放大算法帧上限。浏览器四车选择/配置/资格预检/冻结/启动/评价/分页已走通并截图，阻断和失败流程分别留证。
+
+最终主站/编辑器类型与构建、合同发布检查通过；独立打包最终12 passed及777子断言；simulation关联87、platform安全链46/16子断言、工具30、分车指标34/34、UI/API24与代理关联34等组通过，集合交叉不累计。最终现场同CARLA1.0世界、gateway idle、异步恢复、无vehicle/walker/sensor残留。详见[最终报告](verification/four-gates-20261225/report.md)与[成员SHA/现场状态](verification/four-gates-20261225/final-source-and-native-state.json)。缺自制合格主车、自主超车对象和原生收齐来源，正式迟到/丢失/超车中止仍未齐；四项完整验收不通过，productionAccepted=false，未提交未推送。

@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
-import { managementProxy } from './dev-proxy'
+import { managementProxy, EXAM_LONG_READ_PATTERN, EXAM_PAGE_READ_PATTERN } from './dev-proxy'
 
 // Preserve Host and Origin. The bridge verifies them against the configured
 // workstation origins, including requests without Origin from a local browser.
@@ -23,9 +23,9 @@ export function platformTransport(env: Record<string, string>) {
     throw new Error('VITE_BACKEND_URL must be the platform-api HTTP(S) origin, without credentials, path or gateway port')
   }
   const target = endpoint.origin
-  function route(path: '/api' | '/engine-api' | '/engine-ws'): ProxyOptions {
+  function route(path: '/api' | '/engine-api' | '/engine-ws', timeoutMs = 12000): ProxyOptions {
     const ws = path === '/engine-ws'
-    const upstream = managementProxy(ws ? target.replace(/^http/, 'ws') : target)
+    const upstream = managementProxy(ws ? target.replace(/^http/, 'ws') : target, timeoutMs)
     return {
       ...upstream, ws, xfwd: false, changeOrigin: false, rewriteWsOrigin: false,
       prependPath: false, followRedirects: false,
@@ -52,7 +52,10 @@ export function platformTransport(env: Record<string, string>) {
       },
     }
   }
-  return { '/api': route('/api'), '/engine-api': route('/engine-api'), '/engine-ws': route('/engine-ws') }
+  // Vite selects the first matching route. Separate proxy instances/options
+  // avoid node-http-proxy replacing a request-specific socket timeout.
+  return { [EXAM_PAGE_READ_PATTERN]: route('/api', 30000), [EXAM_LONG_READ_PATTERN]: route('/api', 180000),
+    '/api': route('/api'), '/engine-api': route('/engine-api'), '/engine-ws': route('/engine-ws') }
 }
 
 export default defineConfig(({ mode }) => {

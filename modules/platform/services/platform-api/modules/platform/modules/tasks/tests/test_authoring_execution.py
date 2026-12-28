@@ -229,6 +229,16 @@ class AuthoringFreezeTests(unittest.TestCase):
         with self.assertRaises(Exception):
             fixture.freeze()
 
+    def test_marking_is_rejected_with_explicit_runtime_gap_before_asset_resolution(self):
+        fixture=self.fixture
+        marking={"id":"crosswalk","name":"仅合同测试标线","role":"static","kind":"road-marking",
+            "assetId":"not-substituted-marking","assetVersion":1,"blueprintId":None,
+            "pose":{"x":4,"y":2,"z":0,"yawDeg":0},"speedMps":0,"route":[],"behaviors":[]}
+        fixture.document["actors"].append(marking)
+        fixture.freeze_scene()
+        with self.assertRaisesRegex(ValueError,"road_marking_runtime_not_integrated"):
+            fixture.freeze()
+
     def test_wrong_server_source_or_blueprint_is_rejected(self):
         for field, bad in (("sourceSha256", "0" * 64), ("blueprintId", "vehicle.nissan.patrol"), ("reviewState", "pending")):
             with self.subTest(field=field):

@@ -1,0 +1,55 @@
+{
+  "contractVersion": "aw-hil.routepoint-hotfix-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T20:07:07.592793+00:00",
+  "result": "verified",
+  "sourceReviewAccepted": true,
+  "formalRunAccepted": false,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "scope": "Read-only route point producer/tests and locked source/artifacts; no service/browser/world/account/business operations and no product edits.",
+  "frontendLockSha256": "e77b9a47d6f34d46390e23b4c33a92502f2ce03ae14477847de785189951e1ca",
+  "frontendRowsSha256": "797b3a55db63a363b19a16369ea1daf857095cf008c5b662e07eb4121819ee4b",
+  "frontendFilesVerified": 27,
+  "changedSourcesComparedWithPreviousLock": [
+    "modules/scene-editor/services/scene-editor-service/web/src/ScriptProperties.vue",
+    "modules/scene-editor/services/scene-editor-service/web/src/sceneComponents.test.ts"
+  ],
+  "workstationSourceFilesUnchanged": 5,
+  "backendSourceLockUnchanged": true,
+  "backendRowsVerified": 18,
+  "editorIndexSha256": "cfb6d9a328299da616150ad29a43d83dffe38c28b01c704bc48888ef32b27aaa",
+  "packages": [
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\scene-editor-runtime-routepoint-fix.zip",
+      "sha256": "2f22c5f4eff0123cebcfa1daf7e267ff7b4b7ade91b2b8b27d159070145ad7da",
+      "entries": 316,
+      "crcPassed": true,
+      "uniqueMembers": true
+    },
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\workstation.zip",
+      "sha256": "716a2ab825bf96884f851d823a750e1d9e3b0e8ae0b334ef36c129efea0b2915",
+      "entries": 94,
+      "crcPassed": true,
+      "uniqueMembers": true
+    }
+  ],
+  "sourceFindings": {
+    "pointUsesOnlyXYZ": true,
+    "addAndRemoveMarkPendingChanges": true,
+    "readonlyAndStaticGuardsPreserved": true,
+    "actorPoseYawRemainsSeparate": true,
+    "detailedActorDialogAlreadyUsesXYZ": true,
+    "normalizerAndBackendUnchanged": true
+  },
+  "testsRead": {
+    "componentInteractionCasesAdded": 2,
+    "coverage": "empty native NPC route -> add/input/apply, remove/apply/undo dirty, custom/time set-speed0 event -> existing real API normalization/POST/precise version GET; transport and native catalog are software fixtures.",
+    "ownerReportedFinalAffectedTests": 369,
+    "ownerReportedFinalComponentTests": 71,
+    "ownerReportedTypeBuildModules": 1785,
+    "independentlyRerun": false
+  },
+  "acceptanceBoundary": "This source/packaging review does not replace the ordinary-user browser retest or same-version formal CARLA acceptance.",
+  "errors": []
+}

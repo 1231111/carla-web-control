@@ -6,7 +6,8 @@ import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
-import { editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+import { acknowledgeComposerSave, snapshot, editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+import { nativeCatalogFixture } from './nativeAssets.fixture'
 import { ROAD_DRAG_MIME } from './roadDragTransfer'
 import { ACTOR_DRAG_MIME } from './actorDragTransfer'
 import { asset as renderAsset } from './sceneViewport.fixture'
@@ -15,14 +16,14 @@ vi.mock('vue-router', async original => ({ ...await original<typeof import('vue-
   useRouter: () => ({ push: routeHooks.push }),
   onBeforeRouteLeave: (callback: typeof routeHooks.leave[number]) => routeHooks.leave.push(callback),
   onBeforeRouteUpdate: (callback: typeof routeHooks.update[number]) => routeHooks.update.push(callback) }))
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), bytes: vi.fn(), dropPoint: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
-vi.mock('./SceneViewport.vue', () => ({ default: { props: ['actors', 'assets', 'road', 'selectedIds', 'readonly'],
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), bytes: vi.fn(), dropPoint: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), publishDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
+vi.mock('./SceneViewport.vue', () => ({ default: { props: ['actors', 'assets', 'road', 'selectedIds', 'readonly', 'nativeActorIds'],
   emits: ['error', 'select', 'poses', 'route'],
-  render(this: any) { calls.viewportProps({ actors: this.actors, road: this.road, selectedIds: this.selectedIds, readonly: this.readonly, error: (message: string) => this.$emit('error', message) }); return null },
+  render(this: any) { calls.viewportProps({ actors: this.actors, road: this.road, selectedIds: this.selectedIds, readonly: this.readonly, nativeActorIds: this.nativeActorIds, error: (message: string) => this.$emit('error', message) }); return null },
   methods: { fit() {}, focus() {}, cancel() {}, dropPoint: calls.dropPoint } } }))
 vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road, deriveRoadFriction: calls.derive }))
 vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
-  loadComposerDocument: calls.loadDocument, saveComposerDocument: calls.saveDocument, saveComposerAsNew: vi.fn() }))
+  loadComposerDocument: calls.loadDocument, saveComposerDocument: calls.saveDocument, publishComposerDocument: calls.publishDocument, saveComposerAsNew: vi.fn() }))
 vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset, loadAssetBytes: calls.bytes,
   useActorAssets: () => ({ assets: { value: [] }, loading: { value: false }, error: { value: '' }, load: calls.loadCatalog }) }))
 vi.mock('./sceneRoadTransfer', () => ({ prepareComposerRoadTransfer: calls.prepareTransfer, applyComposerRoadTransfer: calls.applyTransfer }))
@@ -31,6 +32,7 @@ vi.mock('./sceneRoadTransfer', () => ({ prepareComposerRoadTransfer: calls.prepa
 type Node = { type: string; text: string; props: Record<string, any>; children: Node[]; parent?: Node; tagName: string; options: Node[]; value?: unknown; selected?: boolean; multiple?: boolean; focus(): void; addEventListener(): void; removeEventListener(): void; getAttribute(key: string): unknown }
 const node = (type: string): Node => ({ type, tagName: type.toUpperCase(), text: '', props: {}, children: [], get options() { return this.children.filter(row => row.type === 'option') }, focus() {}, addEventListener() {}, removeEventListener() {}, getAttribute(key) { return this.props[key] } })
 const renderer = createRenderer<Node, Node>({
+  insertStaticContent(html, parent, anchor) { const value = node('#static'); value.text = html; value.parent = parent; const at = anchor ? parent.children.indexOf(anchor) : -1; parent.children.splice(at < 0 ? parent.children.length : at, 0, value); return [value, value] },
   createElement: type => node(type), createText: text => ({ ...node('#text'), text }), createComment: text => ({ ...node('#comment'), text }),
   setText: (n, text) => { n.text = text }, setElementText: (n, text) => { n.text = text; n.children = [] },
   parentNode: n => n.parent ?? null, nextSibling: n => n.parent?.children[n.parent.children.indexOf(n) + 1] ?? null,
@@ -51,12 +53,150 @@ beforeEach(() => {
   routeHooks.push.mockReset()
   calls.prepareTransfer.mockReset().mockResolvedValue(null); calls.applyTransfer.mockReset()
   calls.saveDocument.mockReset()
+  calls.publishDocument.mockReset()
   calls.viewportProps.mockReset()
   calls.derive.mockReset()
   calls.bytes.mockReset().mockResolvedValue(new Uint8Array([1,2,3]))
   calls.dropPoint.mockReset().mockReturnValue({x:12.5,y:-7.25,z:0})
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
+
+it('实际道路/资产选择流程建立同一原生制作文档，保存发布仍走原API且不加载GLB或考试重发布', async () => {
+  const catalog = nativeCatalogFixture()
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ code: 0, data: catalog }), { headers: { 'Content-Type': 'application/json' } }))
+  vi.stubGlobal('fetch', fetcher)
+  calls.roads.mockReset().mockResolvedValue([]); calls.asset.mockReset(); calls.bytes.mockReset()
+  let state!: ComposerState
+  calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+  const root = mount(SceneComposer, {}); await settle()
+  await click(root, '选择真实道路')
+  all(root, 'select').find(row => row.props['aria-label'] === '道路来源')!.props.onChange({ target: { value: 'native' } })
+  await vi.waitFor(() => expect(all(root, 'input').some(row => row.props['aria-label'] === '原生地图路面设计μ')).toBe(true))
+  all(root, 'input').find(row => row.props['aria-label'] === '原生地图路面设计μ')!.props['onUpdate:modelValue'](.8)
+  await click(root, '绑定此原生地图'); await settle()
+  expect(state.road).toMatchObject({ source: 'carla-map', mapName: catalog.source.mapName, roadMu: .8 })
+  expect(state.provenance.sourceSha256).toBe(catalog.sourceSha256)
+  await click(root, '添加真实资产')
+  all(root, 'select').find(row => row.props['aria-label'] === '参与者资产来源')!.props['onUpdate:modelValue']('native')
+  await vi.waitFor(() => expect(all(root, 'select').some(row => row.props['aria-label'] === '选择原生资产')).toBe(true))
+  all(root, 'select').find(row => row.props['aria-label'] === '选择原生资产')!.props['onUpdate:modelValue'](catalog.assets[0]!.assetId); await settle()
+  all(root, 'select').find(row => row.props['aria-label'] === '原生对象角色')!.props['onUpdate:modelValue']('ego')
+  all(root, 'select').find(row => row.props['aria-label'] === '原生地图出生点')!.props['onUpdate:modelValue'](7); await settle()
+  await click(root, '使用原生精确引用'); await settle()
+  expect(state.actors).toHaveLength(1)
+  expect(state.actors[0]).toMatchObject({ assetId: catalog.assets[0]!.assetId, assetVersion: 1, assetDigest: catalog.assets[0]!.assetDigest, pose: catalog.source.spawnPoints[0]!.poseENU })
+  expect(calls.viewportProps.mock.lastCall?.[0].nativeActorIds).toEqual([state.actors[0]!.id])
+  expect(calls.viewportProps.mock.lastCall?.[0].road).toBeNull()
+  expect(calls.asset).not.toHaveBeenCalled(); expect(calls.bytes).not.toHaveBeenCalled()
+  all(root, 'select').find(row => row.props['aria-label'] === '选择剧本模板')!.props.onChange({ target: { value: 'custom' } }); await settle()
+  expect(state.script?.events).toEqual([])
+  expect(state.script?.evaluations[0]).toMatchObject({ id: 'collision-zero', threshold: 0, required: true })
+  expect(text(root)).toContain('native_vut_double_control')
+  expect(text(root)).toContain('task.route')
+  const expected = snapshot(state), digest = 'f'.repeat(64)
+  calls.saveDocument.mockImplementationOnce(async (draft: ComposerState) => { acknowledgeComposerSave(draft, expected, 'native-editor-scene', digest); return { sha256: digest } })
+  await click(root, '保存并读回'); await settle()
+  calls.publishDocument.mockImplementationOnce(async (draft: ComposerState) => ({ scenarioId: draft.session.scenarioId, versionId: 'native-editor-v2', version: 'v2', document: snapshot(draft), sha256: digest }))
+  await click(root, '发布不可变版本'); await click(root, '发布并读回版本'); await settle()
+  expect(calls.saveDocument).toHaveBeenCalledOnce(); expect(calls.publishDocument).toHaveBeenCalledOnce()
+  expect(calls.publishDocument.mock.calls[0]![0].session.scenarioId).toBe('native-editor-scene')
+  expect(snapshot(state)).toEqual(expected)
+  expect(text(root)).toContain('native-editor-v2')
+  expect(all(root).find(row => row.props['aria-label'] === '场景保存发布读回')).toBeTruthy()
+  expect(text(root)).toContain('已保存草稿摘要：' + digest)
+  expect(text(root)).toContain('NATIVE_DEFAULTS')
+  expect(fetcher.mock.calls.every(call => !String(call[0]).includes('/exam/'))).toBe(true)
+  await click(root, '文件'); await click(root, '新建'); await settle()
+  expect(text(root)).not.toContain('native-editor-v2')
+  expect(all(root).some(row => row.props['aria-label'] === '场景保存发布读回')).toBe(false)
+})
+
+it.each(['属性面板', '详细对象编辑'])('%s从空路线创建两点、应用并由真实文档API标准化保存读回，不把航向混入Point', async mode => {
+  const catalog = nativeCatalogFixture(), base = '/api/v1/scene-editor/documents', digest = 'd'.repeat(64)
+  const api = await vi.importActual<typeof import('./sceneDocumentApi')>('./sceneDocumentApi')
+  let state!: ComposerState, saved: ReturnType<typeof snapshot> | undefined
+  const requests: Array<{ path: string; method: string }> = []
+  const reply = (data: unknown) => new Response(JSON.stringify({ code: 0, data }), { headers: { 'Content-Type': 'application/json' } })
+  const receipt = () => ({ contract: 'aw-hil.scene-document/1', document: saved, sha256: digest, scenarioId: 'route-ui-scene', versionId: 'route-ui-v1', version: 'v1', readOnly: true, engineVerified: false, warnings: [], storageVerified: true })
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const path = String(input), method = init.method || 'GET'; requests.push({ path, method })
+    if (path === '/api/v1/scene-editor/assets/native-source') return reply(catalog)
+    if (path === base + '/validate') return reply({ contract: 'aw-hil.scene-document/1', document: JSON.parse(String(init.body)), sha256: digest })
+    if (path === base && method === 'POST') { saved = JSON.parse(String(init.body)).document; return reply(receipt()) }
+    if (path === base + '/route-ui-scene/versions/route-ui-v1' && method === 'GET') return reply(receipt())
+    throw new Error('Unexpected software transport request ' + method + ' ' + path)
+  }))
+  calls.roads.mockReset().mockResolvedValue([]); calls.asset.mockReset(); calls.bytes.mockReset()
+  calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+  const root = mount(SceneComposer, {}); await settle()
+  await click(root, '选择真实道路')
+  all(root, 'select').find(row => row.props['aria-label'] === '道路来源')!.props.onChange({ target: { value: 'native' } })
+  await vi.waitFor(() => expect(all(root, 'input').some(row => row.props['aria-label'] === '原生地图路面设计μ')).toBe(true))
+  all(root, 'input').find(row => row.props['aria-label'] === '原生地图路面设计μ')!.props['onUpdate:modelValue'](.8)
+  await click(root, '绑定此原生地图'); await settle()
+  for (const [role, spawn] of [['ego', 7], ['traffic', 9]] as const) {
+    await click(root, '添加真实资产')
+    all(root, 'select').find(row => row.props['aria-label'] === '参与者资产来源')!.props['onUpdate:modelValue']('native')
+    await vi.waitFor(() => expect(all(root, 'select').some(row => row.props['aria-label'] === '选择原生资产')).toBe(true))
+    all(root, 'select').find(row => row.props['aria-label'] === '选择原生资产')!.props['onUpdate:modelValue'](catalog.assets[0]!.assetId); await settle()
+    all(root, 'select').find(row => row.props['aria-label'] === '原生对象角色')!.props['onUpdate:modelValue'](role)
+    all(root, 'select').find(row => row.props['aria-label'] === '原生地图出生点')!.props['onUpdate:modelValue'](spawn); await settle()
+    await click(root, '使用原生精确引用'); await settle()
+  }
+  const npcId = state.actors.find(row => row.role === 'traffic')!.id
+  expect(state.actors.find(row => row.id === npcId)!.route).toEqual([])
+  const inspector = () => all(root, 'aside').find(row => row.props['aria-label'] === '剧本属性')!
+  const points = [{ x: 30, y: 40, z: .5 }, { x: 50, y: 42, z: .5 }]
+  if (mode === '属性面板') {
+    await click(inspector(), '添加路线点'); await click(inspector(), '添加路线点')
+    expect(button(inspector(), '应用参与者修改').props.disabled).toBe(false)
+    for (const [i, point] of points.entries()) for (const key of ['x', 'y', 'z'] as const)
+      all(inspector(), 'input').find(row => row.props['aria-label'] === `路线点${i + 1}${key}`)!.props['onUpdate:modelValue'](point[key])
+    all(all(inspector(), 'label').find(row => text(row).startsWith('初始速度'))!, 'input')[0]!.props['onUpdate:modelValue'](2)
+    all(inspector(), 'div').find(row => row.props.onInput)!.props.onInput({}); await settle()
+    await click(inspector(), '应用参与者修改')
+  } else {
+    await click(inspector(), '详细对象编辑')
+    const dialog = () => all(root, 'section').find(row => row.props['aria-labelledby'] === 'actor-title')!
+    all(all(dialog(), 'label').find(row => text(row).startsWith('初始速度'))!, 'input')[0]!.props['onUpdate:modelValue'](2)
+    all(dialog(), 'button').find(row => text(row).startsWith('路线点'))!.props.onClick(); await settle()
+    await click(dialog(), '添加当前位置'); await click(dialog(), '添加当前位置')
+    const rows = all(dialog(), 'div').filter(row => row.props.class === 'point-row')
+    for (const [i, point] of points.entries()) for (const [j, key] of (['x', 'y', 'z'] as const).entries())
+      all(rows[i]!, 'input')[j]!.props['onUpdate:modelValue'](point[key])
+    await click(dialog(), '应用修改')
+  }
+  await settle()
+  expect(state.actors.find(row => row.id === npcId)!.route).toEqual(points)
+  expect(state.actors.find(row => row.id === npcId)!.pose.yawDeg).toBe(-20)
+  if (mode === '属性面板') {
+    expect(button(inspector(), '应用参与者修改').props.disabled).toBe(true)
+    await click(inspector(), '删'); await click(inspector(), '删')
+    expect(button(inspector(), '应用参与者修改').props.disabled).toBe(false)
+    await click(inspector(), '应用参与者修改'); await settle()
+    expect(state.actors.find(row => row.id === npcId)!.route).toEqual([])
+    await click(root, '撤销'); await settle()
+    expect(state.actors.find(row => row.id === npcId)!.route).toEqual(points)
+  }
+  all(root, 'select').find(row => row.props['aria-label'] === '选择剧本模板')!.props.onChange({ target: { value: 'custom' } }); await settle()
+  await click(inspector(), '事件'); await click(inspector(), '添加事件')
+  all(all(inspector(), 'label').find(row => text(row).startsWith('动作'))!, 'select')[0]!.props.onChange({ target: { value: 'set-speed' } }); await settle()
+  await click(inspector(), '应用剧本修改'); await settle()
+  const expected = snapshot(state)
+  expect(expected.actors.find(row => row.id === npcId)!.route).toEqual(points)
+  expect(expected.script?.events[0]).toMatchObject({ actorId: npcId, trigger: { type: 'time', value: 0 }, action: { type: 'set-speed', speedMps: 0 } })
+  calls.saveDocument.mockImplementationOnce(api.saveComposerDocument)
+  await click(root, '保存并读回'); await settle()
+  await vi.waitFor(() => expect(state.session.status).toBe('saved'))
+  expect(saved).toEqual(expected)
+  expect(requests.filter(row => row.path.startsWith(base))).toEqual([
+    { path: base + '/validate', method: 'POST' }, { path: base, method: 'POST' },
+    { path: base + '/route-ui-scene/versions/route-ui-v1', method: 'GET' },
+  ])
+  expect(state.session.savedDocument).toEqual(expected)
+  expect(state.actors.find(row => row.id === npcId)!.route.every(point => Object.keys(point).sort().join(',') === 'x,y,z')).toBe(true)
+  expect(calls.asset).not.toHaveBeenCalled(); expect(calls.bytes).not.toHaveBeenCalled()
 })
 
 describe('Actor资源真实原件拖入编排', () => {

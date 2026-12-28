@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 import type { HttpProxy, ProxyOptions } from 'vite'
+import { createServer as createViteServer } from 'vite'
+import { createServer as createHttpServer, get } from 'node:http'
+import { EXAM_LONG_READ_PATTERN, EXAM_PAGE_READ_PATTERN } from '../dev-proxy'
 import platformConfig, { platformTransport } from '../vite.platform.config'
 
 function incoming(url: string, ...extra: string[]) {
@@ -16,6 +19,44 @@ function hooks(route: ProxyOptions) {
 }
 
 describe('工作站经平台统一访问引擎', () => {
+  it('only exact exam evidence routes have separate finite upstream proxy options', () => {
+    const routes=platformTransport({})
+    expect(Object.keys(routes).slice(0,2)).toEqual([EXAM_PAGE_READ_PATTERN,EXAM_LONG_READ_PATTERN])
+    expect(routes[EXAM_LONG_READ_PATTERN].proxyTimeout).toBe(180000)
+    expect(routes[EXAM_PAGE_READ_PATTERN].proxyTimeout).toBe(30000)
+    expect(routes['/api'].proxyTimeout).toBe(12000)
+    expect(routes['/engine-api'].proxyTimeout).toBe(32000)
+    const long=new RegExp(EXAM_LONG_READ_PATTERN),pages=new RegExp(EXAM_PAGE_READ_PATTERN)
+    for(const path of ['evaluation','archive','replay','comparison/run-2'])expect(long.test('/api/v1/exam/runs/run-1/'+path+'?x=1')).toBe(true)
+    for(const path of ['archive-extra','archive/frames','status'])expect(long.test('/api/v1/exam/runs/run-1/'+path)).toBe(false)
+    expect(pages.test('/api/v1/exam/runs/run-1/archive/frames?offset=1')).toBe(true)
+    const req=incoming('/api/v1/exam/runs/run-1/evaluation','X-Forwarded-For','fake')
+    expect(routes[EXAM_LONG_READ_PATTERN].bypass!(req,{}as ServerResponse,routes[EXAM_LONG_READ_PATTERN])).toBe(false)
+  })
+
+  it('real Vite proxy preserves a13second sealed-evaluation response beyond normal12second budget', async () => {
+    const upstream=createHttpServer((req,res)=>{
+      setTimeout(()=>{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({code:0,data:{path:req.url,source:'delayed-http-fixture'}}))},13000)
+    })
+    await new Promise<void>(resolve=>upstream.listen(0,'127.0.0.1',resolve))
+    const address=upstream.address();if(!address||typeof address==='string')throw new Error('No upstream port')
+    const vite=await createViteServer({configFile:false,root:process.cwd(),logLevel:'silent',server:{host:'127.0.0.1',port:0,proxy:platformTransport({VITE_BACKEND_URL:'http://127.0.0.1:'+address.port})}})
+    try{
+      await vite.listen();const target=vite.httpServer?.address();if(!target||typeof target==='string')throw new Error('No Vite port')
+      const started=Date.now()
+      const reply=await new Promise<{status:number|undefined;body:string}>((resolve,reject)=>{
+        const req=get({host:'127.0.0.1',port:target.port,path:'/api/v1/exam/runs/long-fixture/evaluation',headers:{Origin:'http://127.0.0.1:'+target.port}},res=>{
+          let body='';res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,body}))
+        });req.on('error',reject);req.setTimeout(20000,()=>req.destroy(new Error('bounded fixture timeout')))
+      })
+      expect(reply.status).toBe(200)
+      expect(JSON.parse(reply.body).data.source).toBe('delayed-http-fixture')
+      expect(Date.now()-started).toBeGreaterThanOrEqual(12500)
+    }finally{
+      await vite.close();upstream.closeAllConnections();await new Promise<void>(resolve=>upstream.close(()=>resolve()))
+    }
+  },25000)
+
   it('默认启动和预览均保留原始路径、Host 和 Origin，不读取独立引擎变量', async () => {
     if (typeof platformConfig !== 'function') throw new Error('未配置统一入口')
     const cfg = await platformConfig({ mode: 'test', command: 'serve' })

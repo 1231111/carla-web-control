@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-27T20:58:07.029145+00:00",
+  "mode": "read-only no spawn/tick/control/settings writes",
+  "gatewayPid": [
+    36628
+  ],
+  "native": {
+    "worldId": "14285400470314357154",
+    "synchronousMode": false,
+    "fixedDeltaSeconds": null,
+    "remainingParticipants": []
+  },
+  "gatewayIdle": true,
+  "readiness": {
+    "ready": true,
+    "worldId": "14285400470314357154",
+    "worldIdle": true,
+    "existingActorCount": 0
+  },
+  "preGapHistoryUniqueFiles": 326,
+  "preGapHistoryChanged": [],
+  "productionAccepted": false
+}

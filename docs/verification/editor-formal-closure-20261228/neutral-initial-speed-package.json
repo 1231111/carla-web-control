@@ -1,0 +1,27 @@
+{
+  "contractVersion": "aw-hil.neutral-initial-speed-package/1",
+  "package": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\neutral-initial-speed-gateway-20261228.zip",
+  "sha256": "47afe05528b156dfd700da1cdb45137f420d05c7da2a3791015c28b1b5e095af",
+  "bytes": 566874,
+  "fileCount": 172,
+  "comparedTo": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\gateway-initial-speed-release-20261228.zip",
+  "comparedToSha256": "cd55d8bdd1f84f89a9cd68065f9233b3485fd6d65200a980945b678f1571a1f5",
+  "changedFiles": [
+    {
+      "path": "application/runtime/authoring_transaction.py",
+      "beforeSha256": "7974e9789b3f07a5efb1dd56e7ab466bb913cf9355b1397b55512e8b93fa3189",
+      "afterSha256": "28224f179fdbaa3eecdfcaf784ce1c99e3d1de0dd125d0a87f2eb9566a22502f"
+    },
+    {
+      "path": "application/runtime/exam_runtime.py",
+      "beforeSha256": "bb335a081bd858bdac4c2ceced13dbff83ba8e8cfa9df5b7a774c3933f7cb859",
+      "afterSha256": "1590a434922ef0937135a826076ffc56ec4e4c08223ce7e43d0b57dc20fffad6"
+    }
+  ],
+  "verifiedWorkspaceInputs": 172,
+  "workspaceMismatches": [],
+  "includesTestsOrLiveData": false,
+  "serviceStarted": false,
+  "candidateOnly": true,
+  "productionAccepted": false
+}

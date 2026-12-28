@@ -1,0 +1,98 @@
+{
+  "contractVersion": "aw-hil.gap1-backend-source-lock/1",
+  "scope": "editor native source and same published scene formal execution gate",
+  "sourceLocked": true,
+  "productionAccepted": false,
+  "rows": [
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/api/app/official_scene_contract.py",
+      "bytes": 24931,
+      "sha256": "0b80e186f4d46e254fd2d9c6b44fdd5f9b82d9616c5cf5f3fb251787074822a7"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/api/app/asset_routes.py",
+      "bytes": 21481,
+      "sha256": "00d5afb404863128b3c5c9baf62961f97e480a04d328a83b2733c14f08bae88f"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/api/test_asset_routes.py",
+      "bytes": 18162,
+      "sha256": "f2b2802d3cd44c9b3767fb2d35f938a581c0769f3692e7a9783fc3361795d7f8"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/contracts/actor-asset-v1.md",
+      "bytes": 10279,
+      "sha256": "c3bfa503690e96bbe8da5355af6af21c0884370e759576563ba2a1be6d754a16"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/contracts/platform-v1.manifest.json",
+      "bytes": 3721,
+      "sha256": "04a9737d22a4ebbac216bff20bf3e08f66fd1d96692e5cef7ac150a64167c7c3"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py",
+      "bytes": 25082,
+      "sha256": "987626f18662edc2f2613b4776230d95f2233ff6a0abe8b7673833da9b91ff6b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/api/official.py",
+      "bytes": 885,
+      "sha256": "cc104ff70eeb48647dfcaed4c544d3e56e0a482772f05a411b335848d37a059b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/api/router.py",
+      "bytes": 29098,
+      "sha256": "f7a39e63c49ad192abd601043eda2fd2078c1da8b5846c46128683d62c685127"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/application/handlers.py",
+      "bytes": 7977,
+      "sha256": "b70b294e624e516a518c35994fcf914bbf467169067fb385a154a67e981f4207"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/domain/actor_assets.py",
+      "bytes": 49921,
+      "sha256": "0de1e84bcce10695760b0155817f6096a114360b92a618023d7521d143add069"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/api/exam.py",
+      "bytes": 21567,
+      "sha256": "15499f8e59cd0efb95edd11040a18387906633f468a6020cb0314246d31b7800"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/authoring_execution.py",
+      "bytes": 87809,
+      "sha256": "323d0b0f107bc3374fcbe1a9b0ec10215b242f5996be1e4e7e142af7286aa806"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_editor_native_execution.py",
+      "bytes": 30215,
+      "sha256": "47ee7a8d489026158257883a8089ea6955573241cee3be4b80ec32a359bb212a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_official_publish_budget.py",
+      "bytes": 7805,
+      "sha256": "51eefc5a8c7df11a11491ba299b6219647595299b3538e83606338215542c73d"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+      "bytes": 8390,
+      "sha256": "63fef84d45203d0e79ed8b0fb4b498a3ef6d2e4cf0d15539d4e3fc7d35c12938"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/application/runtime/official_scene_contract.py",
+      "bytes": 25038,
+      "sha256": "eb43373b80120f32c23b489bd2305fa2483ebe71c3a344279f034308db43ec37"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/application/runtime/official_native_source.py",
+      "bytes": 4093,
+      "sha256": "92d97194c9e66f6d46850a80624e22f2fbfd674c6f03f7978524a4f256e02b72"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_official_native_source.py",
+      "bytes": 13118,
+      "sha256": "9c4c2354728061df0b1120b3b9b7cbda859a615984704d2e9bc6a2a9b4670227"
+    }
+  ]
+}

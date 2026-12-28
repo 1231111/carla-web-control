@@ -173,6 +173,23 @@
         "--output",
         "<zip>"
       ]
+    },
+    {
+      "id": "hil-gateway",
+      "kind": "http-service",
+      "project": "modules/hil_gateway/services/hil-gateway",
+      "entry": "main.py",
+      "moduleManifest": "module.json",
+      "host": "I1",
+      "packageRole": "hil-gateway",
+      "port": 18107,
+      "packageCommand": [
+        "python",
+        "deploy/package.py",
+        "--output",
+        "<zip>"
+      ],
+      "feature": "hil_gateway"
     }
   ]
 }

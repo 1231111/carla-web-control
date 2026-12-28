@@ -1,0 +1,131 @@
+{
+  "contractVersion": "aw-hil.editor-formal-closure-evidence/1",
+  "updatedAt": "2026-12-27T20:59:45.896802+00:00",
+  "gap2Accepted": true,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "currentGate": "awaiting-initialization-contract-decision",
+  "scenarioId": "b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a",
+  "scenarioVersionId": "e6135ba9-d178-4963-81f5-49f6ccae6ade",
+  "documentSha256": "63b30aebf3eb81b6b8bc605e114995c00ab4d94e1d62479c751c9181f22b96c6",
+  "seed": 29001,
+  "failedRuns": [
+    {
+      "runId": "650a0395-3c30-423c-8ee8-f9212c84c278",
+      "taskId": "d4eb8a61-0023-4474-92b1-9f97daa8e5cd",
+      "formalFrames": 0,
+      "status": "failed",
+      "accepted": false,
+      "reason": "authoring_initial_speed_mismatch",
+      "archivePath": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278",
+      "sealSha256": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+      "independentAudit": "preparation-failed-run-independent-review.json",
+      "files": [
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/frozen.json",
+          "sha256": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/sealed.json",
+          "sha256": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/incidents/d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json",
+          "sha256": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11"
+        }
+      ]
+    },
+    {
+      "runId": "ee983772-57ad-485a-a563-917299097c24",
+      "taskId": "e1df7bdf-cdab-416f-a493-c263822c2bf1",
+      "formalFrames": 0,
+      "status": "failed",
+      "accepted": false,
+      "reason": "authoring_initial_speed_mismatch",
+      "archivePath": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24",
+      "sealSha256": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388",
+      "independentAudit": "preparation-failed-round2-independent-review.json",
+      "files": [
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/frozen.json",
+          "sha256": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/sealed.json",
+          "sha256": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/incidents/30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6.json",
+          "sha256": "30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6"
+        }
+      ]
+    },
+    {
+      "runId": "178474f0-f7e7-452c-aeb3-3d098f6dd3a5",
+      "taskId": "2c443321-b45f-4f48-b814-8e4868934042",
+      "executionId": "c71fc4c8-6ef1-42f2-9732-5ed6b94f6804",
+      "formalFrames": 0,
+      "requestedFormalFrames": 100,
+      "status": "failed",
+      "accepted": false,
+      "reason": "authoring_initial_speed_mismatch",
+      "requestedSpeedMps": 2,
+      "observedSpeedMps": 1.710071446450532,
+      "speedToleranceMps": 0.05,
+      "nativeNeutralConfirmed": true,
+      "automaticHandoffNativeVerified": false,
+      "archivePath": "modules/data_storage/services/archive-service/data/exam/178474f0-f7e7-452c-aeb3-3d098f6dd3a5",
+      "sealSha256": "367e5eed577b89f90ecd0da8ea99a7cea08494a819d659c0cfb6d1a64126adca",
+      "independentAudit": "preparation-failed-round3-independent-review.json",
+      "files": [
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/178474f0-f7e7-452c-aeb3-3d098f6dd3a5/frozen.json",
+          "sha256": "34b0aea96b690257d6abea25c1946bfe54bef18dc9d4552a288a8cd23c01d2ae"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/178474f0-f7e7-452c-aeb3-3d098f6dd3a5/sealed.json",
+          "sha256": "367e5eed577b89f90ecd0da8ea99a7cea08494a819d659c0cfb6d1a64126adca"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/178474f0-f7e7-452c-aeb3-3d098f6dd3a5/incidents/1abedc7c7cc5fb1058603645461ed0c44dd55790e8757ca92d046adcb946d0f4.json",
+          "sha256": "1abedc7c7cc5fb1058603645461ed0c44dd55790e8757ca92d046adcb946d0f4"
+        }
+      ]
+    }
+  ],
+  "acceptedRuns": [],
+  "unverifiedAssetBlock": {
+    "scenarioId": "18009594-5bdf-4acc-bfb2-866cca74d1e1",
+    "versionId": "9d0ea0da-07e5-4e19-bccc-7d710ab1cad9",
+    "documentSha256": "97fc46a0011a2fdfa233857beb1f568e104331950da597cb35b4575c030edefe",
+    "uiFreeze": "blocked-before-POST",
+    "supplementalHTTP": 422,
+    "code": "quality_review_missing",
+    "newTasks": 0,
+    "newRuns": 0,
+    "qualificationUnchanged": true,
+    "evidence": "supplemental-negative-freeze-http.json",
+    "independentAudit": "custom-asset-negative-independent-review.json",
+    "negativeGateAccepted": true
+  },
+  "screenshots": "browser/screenshot-index.json",
+  "report": "report.md",
+  "submitted": false,
+  "pushed": false,
+  "decisionRequired": {
+    "path": "initialization-contract-decision.md",
+    "reason": "new task/frozen initialization data and versioned contract require AGENTS.md line38 approval",
+    "approved": false
+  },
+  "candidate": {
+    "sourceLock": "neutral-initial-speed-source-lock.json",
+    "sourceReview": "neutral-initial-speed-independent-source-review.json",
+    "sourceReviewAccepted": true,
+    "nativeValidationAccepted": false,
+    "regressionPassed": 348,
+    "regressionPassedSubtests": 74,
+    "packageSha256": "47afe05528b156dfd700da1cdb45137f420d05c7da2a3791015c28b1b5e095af"
+  },
+  "activeGatewayPid": 36628,
+  "finalIdleProbe": "after-three-attempts-native-idle.json"
+}

@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "aw-hil.independent-safety-review/1",
+  "runId": "1dd0430b-2467-4fc3-8040-103acbc5c4ad",
+  "scope": "read-only sealed 1600-frame browser-created Run safety bindings and receipts; no world/service writes",
+  "status": "completed",
+  "cleanupConfirmed": true,
+  "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+  "frozenSha256": "8c8047963eef4b622e700c1c0ed81609c6d18c471d10689875b45e37bba874f4",
+  "sealFileSha256": "f03cd807860118c730db1ed5487f8b3bfffb89c7e4f378ef7de5d66ec5757d2d",
+  "frameCount": 1600,
+  "frameRange": [
+    818666359,
+    818667958
+  ],
+  "timeRange": [
+    104957.74300477281,
+    105037.69300596416
+  ],
+  "frozenAnd1600FrameDigestsVerified": true,
+  "evaluationSensorBindings": [
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 101,
+      "sensorId": 105,
+      "sourceId": "carla-collision:105",
+      "vehicleId": "vut-1"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 102,
+      "sensorId": 106,
+      "sourceId": "carla-collision:106",
+      "vehicleId": "vut-2"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 103,
+      "sensorId": 107,
+      "sourceId": "carla-collision:107",
+      "vehicleId": "vut-3"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 104,
+      "sensorId": 108,
+      "sourceId": "carla-collision:108",
+      "vehicleId": "vut-4"
+    }
+  ],
+  "allFourSourcesRemainExactAndContinuous": true,
+  "algorithmCollisionInputLeak": false,
+  "totals": {
+    "receipts": 6400,
+    "receivedCount": 0,
+    "droppedCount": 0,
+    "diagnosticOverflowCount": 0,
+    "completeTrue": 0
+  },
+  "perVehicle": {
+    "vut-1": {
+      "receipts": 1600,
+      "receivedCount": 0,
+      "droppedCount": 0,
+      "diagnosticOverflowCount": 0,
+      "completeTrue": 0
+    },
+    "vut-2": {
+      "receipts": 1600,
+      "receivedCount": 0,
+      "droppedCount": 0,
+      "diagnosticOverflowCount": 0,
+      "completeTrue": 0
+    },
+    "vut-3": {
+      "receipts": 1600,
+      "receivedCount": 0,
+      "droppedCount": 0,
+      "diagnosticOverflowCount": 0,
+      "completeTrue": 0
+    },
+    "vut-4": {
+      "receipts": 1600,
+      "receivedCount": 0,
+      "droppedCount": 0,
+      "diagnosticOverflowCount": 0,
+      "completeTrue": 0
+    }
+  },
+  "zeroCollisionCompleteness": "not proven; native event-only receipts all incomplete",
+  "productionAccepted": false
+}

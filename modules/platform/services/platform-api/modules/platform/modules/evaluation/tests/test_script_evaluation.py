@@ -45,6 +45,28 @@ def rule(metric, threshold, comparison="at-most", **extra):
 
 
 class ScriptEvaluationTests(unittest.TestCase):
+    def test_self_asserted_collision_zero_or_fixture_watermark_never_qualifies_native_scene(self):
+        frames = [frame(10, 0.), frame(11, .05)]
+        coverage = []
+        for sample in frames:
+            number, stamp = sample["frame"], sample["simulationTime"]
+            observed = {"status": "observed", "runId": "run-1", "frameId": number, "simTimeSec": stamp,
+                "observer": "carla-collision-sensor", "actorId": "ego", "nativeActorId": 31, "sensorId": 47,
+                "source": "17", "continuous": True, "droppedCount": 0, "reason": None}
+            coverage.append({"runId": "run-1", "frameId": number, "simTimeSec": stamp, "collision": observed})
+        data = {"runId": "run-1", "frames": frames, "events": [event("tick", "scenario-tick", 10, 0.)], "observationCoverage": coverage}
+        self.assertEqual(evaluate_scene_script(script(rule("collision-count", 0)), data)["verdict"], "inconclusive")
+        for item in coverage:
+            item["collision"]["receipt"] = {"contractVersion": "aw-hil.safety-observation-receipt/1", "runId": "run-1",
+                "vehicleId": "ego", "frameId": item["frameId"], "simTimeSec": item["simTimeSec"],
+                "expectedSources": ["fixture:47"], "sources": [{"sourceId": "fixture:47", "kind": "collision", "sensorId": 47,
+                    "sourceClass": "fixture", "receivedCount": 0, "sequenceThrough": 0, "drainedThroughFrameId": item["frameId"],
+                    "complete": True, "reason": None, "completionProof": {"kind": "fixture-watermark", "frameId": item["frameId"], "receivedCount": 0}}],
+                "receivedCount": 0, "missingSources": [], "complete": True, "anomalies": [], "droppedCount": 0, "diagnosticOverflowCount": 0}
+        result = evaluate_scene_script(script(rule("collision-count", 0)), data)
+        self.assertEqual(result["verdict"], "inconclusive")
+        self.assertIsNone(result["metrics"][0]["actual"])
+
     def test_collision_and_red_light_return_event_refs_and_actual_values(self):
         result = evaluate_scene_script(
             script(rule("collision-count", 0), rule("red-light-violations", 0)),

@@ -1,0 +1,850 @@
+{
+  "schemaVersion": "aw-hil.independent-negative-review/1",
+  "date": "2026-12-26",
+  "scope": "Read-only independent review of three new v2 formal Runs; excludes older invalid_fields attempts",
+  "sourceCodeBrakePath": {
+    "file": "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py",
+    "_brakeLine": 323,
+    "_verifyStopLine": 340,
+    "closeLine": 1024,
+    "semantics": "dispatch STOP to every non-static vehicle; advance sole native clock; get_control verifies each actor; record aggregate readback only after all match; stop when all speed <0.1"
+  },
+  "runs": [
+    {
+      "kind": "reject",
+      "runId": "884fe904-f96b-4dd3-8fdc-fe24366390f8",
+      "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+      "objects": [
+        {
+          "id": "b260a540-52ed-465a-9598-7d25ed3f935a",
+          "type": "cloud_control",
+          "version": "shared-reservation-20261226-v1-reject",
+          "configurationHash": "5ea262609ab406aa28cfb36877860ee69ef997c7c0f0448ae8b74555cdae3fa6"
+        },
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "sourceArchivePath": "docs/verification/four-gates-20261225/shared-reject-v2-archive.json",
+      "sourceArchiveFileSha256": "65f83e7736aadafe2267ee395afeb4b620c8d8a4f93dca3630182f1743d4e717",
+      "frozenSha256": "67b9af738489c0524070b37f025083753afb4a59fb5c2c753e1865aab101d528",
+      "sealFileSha256": "a7a71b8930688e2cd43f9c30232c170965afd3b58fd6f25daf9df0bc8a5a100f",
+      "sealPath": "modules/data_storage/services/archive-service/data/exam/884fe904-f96b-4dd3-8fdc-fe24366390f8/sealed.json",
+      "sealMatchesArchiveMetadata": true,
+      "frozenAndAllFrameDigestsVerified": true,
+      "incidentFilesExactlyMatchSeal": true,
+      "replayExactlyMatchesTimeline": true,
+      "archivedFrames": 20,
+      "frameRange": [
+        815946578,
+        815946597
+      ],
+      "frozenExpectedFrames": 100,
+      "failureFrameId": 815946598,
+      "failureSimTimeSec": 104435.49037054554,
+      "failureCode": "algorithm_rejected",
+      "failureDetail": "explicit-negative-test: reject",
+      "runReason": "FrameUnavailable: cloud candidate algorithm_rejected: explicit-negative-test: reject",
+      "failureReceiptSha256": "be70b24572c46e03aebbcfdfc8bcaed138a88275cb31e68c265bc86f6d36251b",
+      "failureReceiptRetained": {
+        "contractVersion": "aw-hil.exam/1",
+        "detail": "explicit-negative-test: reject",
+        "frozenConfigHash": "1e29e797e1f7568205ce102f339bcb7345cf60637b0bf70294025d1743e7c75c",
+        "leaseId": "73499a96-2868-4806-be0d-93578d762370",
+        "output": null,
+        "reason": "algorithm_rejected",
+        "receipts": [
+          {
+            "algorithmId": "b260a540-52ed-465a-9598-7d25ed3f935a",
+            "candidate_output": {
+              "contractVersion": "cloud_control/1",
+              "deadlineMs": 1000,
+              "frameId": 815946598,
+              "reason": "explicit-negative-test: reject",
+              "runId": "884fe904-f96b-4dd3-8fdc-fe24366390f8",
+              "simTimeSec": 104435.49037054554,
+              "status": "rejected",
+              "type": "cloud_control",
+              "vehicleId": "vut-1"
+            },
+            "frameId": 815946598,
+            "implementationVersion": "shared-reservation-20261226-v1-reject",
+            "inputHash": "2bf87073cdc9c3ef404bd450dcadf6bd46f05c5bb0260c1a0dda49139573c7bd",
+            "outputHash": "c2b768f53acf442b6e6a79d2e62da2063b794b74cdbc351ee3056c55b189205a",
+            "rawOutputHash": "c2b768f53acf442b6e6a79d2e62da2063b794b74cdbc351ee3056c55b189205a",
+            "reasonRedacted": false,
+            "selectedInputs": [
+              {
+                "frequencyHz": 20,
+                "inputId": "cloud_bsm",
+                "required": true
+              }
+            ],
+            "status": "rejected",
+            "type": "cloud_control",
+            "vehicleId": "vut-1"
+          }
+        ],
+        "released": true,
+        "safety": {
+          "contractVersion": "aw-hil.exam/1",
+          "control": {
+            "brake": 1.0,
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "frameId": 815946598,
+          "reason": "algorithm_rejected",
+          "runId": "884fe904-f96b-4dd3-8fdc-fe24366390f8",
+          "simTimeSec": 104435.49037054554,
+          "status": "safe-stop",
+          "vehicleId": "vut-1"
+        },
+        "status": "rejected"
+      },
+      "failedInputSha256": "2bf87073cdc9c3ef404bd450dcadf6bd46f05c5bb0260c1a0dda49139573c7bd",
+      "failureLatencyMs": 13.628499989863485,
+      "deadlineMs": 1000,
+      "all80PriorVehicleControlReadbacksMatchAcceptedOutputs": true,
+      "priorReadbackFrames": [
+        {
+          "frameId": 815946578,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946579,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946580,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946581,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946582,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946583,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946584,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946585,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946586,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946587,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946588,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946589,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946590,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946591,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946592,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946593,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946594,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946595,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946596,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 815946597,
+          "allFourMatchedNextNativeControl": true
+        }
+      ],
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 815946599,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104435.54037054628,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 815946600,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104435.59037054703,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 815946601,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104435.64037054777,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "stopFinalSpeedMps": {
+        "vut-1": 0.019246027807353985,
+        "vut-2": 0.0,
+        "vut-3": 0.0,
+        "vut-4": 0.0
+      },
+      "stopFinalSpeedSemantics": "below existing 0.1 m/s stop threshold; not mathematical zero",
+      "perVehicleRawStopControlsArchived": false,
+      "stopEvidenceLimitation": "brakeSteps archives aggregate nativeControlReadbackConfirmed plus all four measured speeds; per-vehicle numeric brake/throttle/steer values are not persisted",
+      "cleanupConfirmed": true,
+      "authoringRestored": true,
+      "cleanupChecks": [
+        {
+          "frame": 815946602,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 815946603,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "destroyedActorIds": [
+        77,
+        76,
+        75,
+        74
+      ],
+      "cloudAborted": true,
+      "evaluationVerdict": "failed",
+      "evaluationGaps": [
+        {
+          "code": "invalid-or-incomplete-evidence",
+          "reason": "frozen frame count not fully observed"
+        }
+      ],
+      "allFourEvaluationSensorBindings": [
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 74,
+          "sensorId": 78,
+          "sourceId": "carla-collision:78",
+          "vehicleId": "vut-1"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 75,
+          "sensorId": 79,
+          "sourceId": "carla-collision:79",
+          "vehicleId": "vut-2"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 76,
+          "sensorId": 80,
+          "sourceId": "carla-collision:80",
+          "vehicleId": "vut-3"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 77,
+          "sensorId": 81,
+          "sourceId": "carla-collision:81",
+          "vehicleId": "vut-4"
+        }
+      ],
+      "productionAccepted": false,
+      "originalEvidenceUnchanged": true
+    },
+    {
+      "kind": "timeout",
+      "runId": "50aef19d-815a-4c5c-8374-de86e61fb469",
+      "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+      "objects": [
+        {
+          "id": "6bb0c75a-70f9-4caa-9a92-65ade7e045fd",
+          "type": "cloud_control",
+          "version": "shared-reservation-20261226-v1-timeout",
+          "configurationHash": "03e0b88dc1affc6e43a9271550815d9452023fee81bf21564040c1da2cbfc0ee"
+        },
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "sourceArchivePath": "docs/verification/four-gates-20261225/shared-timeout-v2-archive.json",
+      "sourceArchiveFileSha256": "48c5e20da642e4fdcf3d3277dc90cff2cd4382f8d5187dd66e02e76deab9e5e3",
+      "frozenSha256": "88005a45e2117b624a8d6fce9e1f6ca4b20518fb52ca53a1fe9620f49a428fe0",
+      "sealFileSha256": "4677ad5e073f37882e7247aec967be263f7316c99d96866c1d036d54f7711e3e",
+      "sealPath": "modules/data_storage/services/archive-service/data/exam/50aef19d-815a-4c5c-8374-de86e61fb469/sealed.json",
+      "sealMatchesArchiveMetadata": true,
+      "frozenAndAllFrameDigestsVerified": true,
+      "incidentFilesExactlyMatchSeal": true,
+      "replayExactlyMatchesTimeline": true,
+      "archivedFrames": 20,
+      "frameRange": [
+        816051858,
+        816051877
+      ],
+      "frozenExpectedFrames": 100,
+      "failureFrameId": 816051878,
+      "failureSimTimeSec": 104457.1373908855,
+      "failureCode": "timeout",
+      "failureDetail": "algorithm reply deadline",
+      "runReason": "FrameUnavailable: cloud candidate timeout: algorithm reply deadline",
+      "failureReceiptSha256": "c1c90d45f92a6794556763b1a876dcddba6912363a999cc95230b939b7d80f8f",
+      "failureReceiptRetained": {
+        "contractVersion": "aw-hil.exam/1",
+        "detail": "algorithm reply deadline",
+        "frozenConfigHash": "573e7a2eb6e1cdcb58ec2555992d374d98029df7761d4f949f78c9ff444bdb7a",
+        "leaseId": "d8c198f8-e249-465c-bd14-d6758d058ade",
+        "output": null,
+        "reason": "timeout",
+        "receipts": [],
+        "released": true,
+        "safety": {
+          "contractVersion": "aw-hil.exam/1",
+          "control": {
+            "brake": 1.0,
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "frameId": 816051878,
+          "reason": "timeout",
+          "runId": "50aef19d-815a-4c5c-8374-de86e61fb469",
+          "simTimeSec": 104457.1373908855,
+          "status": "safe-stop",
+          "vehicleId": "vut-1"
+        },
+        "status": "rejected"
+      },
+      "failedInputSha256": "c7cb4bc8d94fb31adea403a3426d3db8167e08407b23a77d21d17a7f61bff3dc",
+      "failureLatencyMs": 1016.7464999831282,
+      "deadlineMs": 1000,
+      "all80PriorVehicleControlReadbacksMatchAcceptedOutputs": true,
+      "priorReadbackFrames": [
+        {
+          "frameId": 816051858,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051859,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051860,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051861,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051862,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051863,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051864,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051865,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051866,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051867,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051868,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051869,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051870,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051871,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051872,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051873,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051874,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051875,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051876,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816051877,
+          "allFourMatchedNextNativeControl": true
+        }
+      ],
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816051879,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104457.18739088625,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816051880,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104457.23739088699,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816051881,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104457.28739088774,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "stopFinalSpeedMps": {
+        "vut-1": 0.019246027807353985,
+        "vut-2": 0.0,
+        "vut-3": 0.0,
+        "vut-4": 0.0
+      },
+      "stopFinalSpeedSemantics": "below existing 0.1 m/s stop threshold; not mathematical zero",
+      "perVehicleRawStopControlsArchived": false,
+      "stopEvidenceLimitation": "brakeSteps archives aggregate nativeControlReadbackConfirmed plus all four measured speeds; per-vehicle numeric brake/throttle/steer values are not persisted",
+      "cleanupConfirmed": true,
+      "authoringRestored": true,
+      "cleanupChecks": [
+        {
+          "frame": 816051882,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 816051883,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "destroyedActorIds": [
+        85,
+        84,
+        83,
+        82
+      ],
+      "cloudAborted": true,
+      "evaluationVerdict": "failed",
+      "evaluationGaps": [
+        {
+          "code": "invalid-or-incomplete-evidence",
+          "reason": "frozen frame count not fully observed"
+        }
+      ],
+      "allFourEvaluationSensorBindings": [
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 82,
+          "sensorId": 86,
+          "sourceId": "carla-collision:86",
+          "vehicleId": "vut-1"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 83,
+          "sensorId": 87,
+          "sourceId": "carla-collision:87",
+          "vehicleId": "vut-2"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 84,
+          "sensorId": 88,
+          "sourceId": "carla-collision:88",
+          "vehicleId": "vut-3"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 85,
+          "sensorId": 89,
+          "sourceId": "carla-collision:89",
+          "vehicleId": "vut-4"
+        }
+      ],
+      "productionAccepted": false,
+      "originalEvidenceUnchanged": true
+    },
+    {
+      "kind": "crash",
+      "runId": "e4d85bc0-188b-425f-84e1-61e5a94ba37b",
+      "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+      "objects": [
+        {
+          "id": "8d6729f5-3c20-4bef-8b12-b673aa13021d",
+          "type": "cloud_control",
+          "version": "shared-reservation-20261226-v1-crash",
+          "configurationHash": "2d38b0bf4f1f1e1e17f993dda30c2459e341026e0e76cc71f96c6722b4ba1833"
+        },
+        {
+          "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+          "type": "control",
+          "version": "reference-control-20261226-v1",
+          "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+        }
+      ],
+      "sourceArchivePath": "docs/verification/four-gates-20261225/shared-crash-v2-archive.json",
+      "sourceArchiveFileSha256": "dafd4fbf6069d3579b3fc98a5115be1bb342e92ddcc6328bf51a5f9b83e7a5ee",
+      "frozenSha256": "1350ee33245110325c3ad50f0b5949e1d082dd06ec9c1dcfb844cba18b1cb3d5",
+      "sealFileSha256": "f5467cb9f4da4d608ae2ab4bdd2af1468693b9abbcd4d13f3242d88a7fb601dc",
+      "sealPath": "modules/data_storage/services/archive-service/data/exam/e4d85bc0-188b-425f-84e1-61e5a94ba37b/sealed.json",
+      "sealMatchesArchiveMetadata": true,
+      "frozenAndAllFrameDigestsVerified": true,
+      "incidentFilesExactlyMatchSeal": true,
+      "replayExactlyMatchesTimeline": true,
+      "archivedFrames": 20,
+      "frameRange": [
+        816221588,
+        816221607
+      ],
+      "frozenExpectedFrames": 100,
+      "failureFrameId": 816221608,
+      "failureSimTimeSec": 104490.51909222454,
+      "failureCode": "crashed",
+      "failureDetail": "algorithm process closed stdout",
+      "runReason": "FrameUnavailable: cloud candidate crashed: algorithm process closed stdout",
+      "failureReceiptSha256": "e762fb6416c0579e4fb8c06debe9ae89d88ab18d9d5ea749032c0006e39fc6d2",
+      "failureReceiptRetained": {
+        "contractVersion": "aw-hil.exam/1",
+        "detail": "algorithm process closed stdout",
+        "frozenConfigHash": "2aaaa11c560f82b75f1044ca3967d47a1f7df94f1b8033bd7a8cc4fa0b810f62",
+        "leaseId": "7c2e3d09-a077-4be1-ae9c-45e2fcaafb4e",
+        "output": null,
+        "reason": "crashed",
+        "receipts": [],
+        "released": true,
+        "safety": {
+          "contractVersion": "aw-hil.exam/1",
+          "control": {
+            "brake": 1.0,
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "frameId": 816221608,
+          "reason": "crashed",
+          "runId": "e4d85bc0-188b-425f-84e1-61e5a94ba37b",
+          "simTimeSec": 104490.51909222454,
+          "status": "safe-stop",
+          "vehicleId": "vut-1"
+        },
+        "status": "rejected"
+      },
+      "failedInputSha256": "f274699f37abeb261d7a34687e3176af12ad9b79fad37e57e27280556fa53b86",
+      "failureLatencyMs": 24.884300015401095,
+      "deadlineMs": 1000,
+      "all80PriorVehicleControlReadbacksMatchAcceptedOutputs": true,
+      "priorReadbackFrames": [
+        {
+          "frameId": 816221588,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221589,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221590,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221591,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221592,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221593,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221594,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221595,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221596,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221597,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221598,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221599,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221600,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221601,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221602,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221603,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221604,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221605,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221606,
+          "allFourMatchedNextNativeControl": true
+        },
+        {
+          "frameId": 816221607,
+          "allFourMatchedNextNativeControl": true
+        }
+      ],
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816221609,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104490.56909222528,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816221610,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104490.61909222603,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 816221611,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 104490.66909222677,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "stopFinalSpeedMps": {
+        "vut-1": 0.019246027807353985,
+        "vut-2": 0.0,
+        "vut-3": 0.0,
+        "vut-4": 0.0
+      },
+      "stopFinalSpeedSemantics": "below existing 0.1 m/s stop threshold; not mathematical zero",
+      "perVehicleRawStopControlsArchived": false,
+      "stopEvidenceLimitation": "brakeSteps archives aggregate nativeControlReadbackConfirmed plus all four measured speeds; per-vehicle numeric brake/throttle/steer values are not persisted",
+      "cleanupConfirmed": true,
+      "authoringRestored": true,
+      "cleanupChecks": [
+        {
+          "frame": 816221612,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 816221613,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "destroyedActorIds": [
+        93,
+        92,
+        91,
+        90
+      ],
+      "cloudAborted": true,
+      "evaluationVerdict": "failed",
+      "evaluationGaps": [
+        {
+          "code": "invalid-or-incomplete-evidence",
+          "reason": "frozen frame count not fully observed"
+        }
+      ],
+      "allFourEvaluationSensorBindings": [
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 90,
+          "sensorId": 94,
+          "sourceId": "carla-collision:94",
+          "vehicleId": "vut-1"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 91,
+          "sensorId": 95,
+          "sourceId": "carla-collision:95",
+          "vehicleId": "vut-2"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 92,
+          "sensorId": 96,
+          "sourceId": "carla-collision:96",
+          "vehicleId": "vut-3"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 93,
+          "sensorId": 97,
+          "sourceId": "carla-collision:97",
+          "vehicleId": "vut-4"
+        }
+      ],
+      "productionAccepted": false,
+      "originalEvidenceUnchanged": true
+    }
+  ],
+  "limits": [
+    "Not a full frozen-frame completion score: each intended negative Run stopped after 20 accepted frames at request 21.",
+    "Safety response is evidenced by aggregate native per-frame confirmation and speeds; raw per-vehicle stop control values are not independently replayable from archive.",
+    "These are software-candidate reject/timeout/process-crash injections in genuine CARLA Runs; not physical hardware disconnection tests.",
+    "Collision receipts remain incomplete without a native drain watermark; these Runs do not prove zero-collision completeness."
+  ],
+  "productionAccepted": false
+}

@@ -1,0 +1,60 @@
+{
+  "contractVersion": "aw-hil.gap2-source-manifest-review/1",
+  "at": "2026-12-27T08:00:06.603747+00:00",
+  "scope": "current-on-disk-files; process readiness/world/credentials are recorded separately; this review does not re-import running services",
+  "sharedSafetySha256": "955aba6ad3c5e7541858145548e5c4ec3081477f441ffc233cdc86a91bac882f",
+  "sourceSnapshot": [
+    {
+      "path": "cluster_runtime\\safety_observation.py",
+      "sha256": "955aba6ad3c5e7541858145548e5c4ec3081477f441ffc233cdc86a91bac882f",
+      "matchesFrozenIndex": true
+    },
+    {
+      "path": "modules\\simulation\\services\\simulation-service\\application\\runtime\\exam_runtime.py",
+      "sha256": "7443cb1a56234da51200ed1e44159749981f8b6810afbcc64dbc69c56bfbfa8c",
+      "matchesFrozenIndex": true
+    },
+    {
+      "path": "modules\\simulation\\services\\simulation-service\\application\\runtime\\exam_frames.py",
+      "sha256": "03b8b67689645629e121180732b9b1ab3fcc831119e6da94c0a3c9ea8f91fc98",
+      "matchesFrozenIndex": true
+    },
+    {
+      "path": "modules\\simulation\\services\\simulation-service\\application\\runtime\\collision_evidence.py",
+      "sha256": "2094e3f332fbd932f5ef74b4ea94ecf6a368d85754901d9c57cbd1949c55fcd2",
+      "matchesFrozenIndex": true
+    },
+    {
+      "path": "modules\\platform\\services\\platform-api\\modules\\platform\\modules\\evaluation\\domain\\exam_evaluation.py",
+      "sha256": "f3ba5c9a078d7234d06a464deab68b201a0538090786e523b6c99d2c9aa51bb2",
+      "matchesFrozenIndex": true
+    },
+    {
+      "path": "modules\\platform\\services\\platform-api\\modules\\platform\\modules\\tasks\\domain\\exam_tasks.py",
+      "sha256": "a803cad7b0bf1742de8abe7081d252af2192c9a726e0ce1bb2bd4f92b73eb82a",
+      "matchesFrozenIndex": true
+    }
+  ],
+  "roles": {
+    "platform": {
+      "path": "modules/platform/services/platform-api/release.json",
+      "releaseFileSha256": "3589611440692e1a173795999a03376c4ae5e0fb0441508909ca04f5e1cf8b06",
+      "sharedSafetySha256": "955aba6ad3c5e7541858145548e5c4ec3081477f441ffc233cdc86a91bac882f",
+      "matchesCurrentSource": true
+    },
+    "gateway": {
+      "path": "modules/simulation/services/simulation-service/release.json",
+      "releaseFileSha256": "37b3b86f8ed5a067f64a245039e1ebbcc6496c0698aceedca8bbc4bcbeceaabf",
+      "sharedSafetySha256": "955aba6ad3c5e7541858145548e5c4ec3081477f441ffc233cdc86a91bac882f",
+      "matchesCurrentSource": true
+    },
+    "archive": {
+      "path": "modules/data_storage/services/archive-service/release.json",
+      "releaseFileSha256": "6944b204563e7caf36c75c26f78f6123380afc3c767e2e9f78b91e812ba96a2f",
+      "sharedSafetySha256": "955aba6ad3c5e7541858145548e5c4ec3081477f441ffc233cdc86a91bac882f",
+      "matchesCurrentSource": true
+    }
+  },
+  "auditErrors": [],
+  "productionAccepted": false
+}

@@ -215,6 +215,14 @@ class AuthoringBackend:
                                  "simulation": None, "savedSettings": None, "unknown": False,
                                  "binding": deepcopy(binding), "inputsReleased": False,"generated":False,
                                  "retiredStreams":[],"removedSensors":[],"writeAttempted":False,"coordinationStarted":False}
+        native_bindings=[actor["nativeBinding"] for actor in plan["document"]["actors"] if actor.get("nativeBinding")]
+        if native_bindings:
+            native_map=world.get_map()
+            native_bytes=native_map.to_opendrive().encode()
+            if (sha256(native_bytes).hexdigest()!=plan["road"]["fileSha256"]
+                    or any(row["worldId"]!=str(world.id) or row["nativeMapName"]!=native_map.name
+                           or row["opendriveSha256"]!=sha256(native_bytes).hexdigest() for row in native_bindings)):
+                raise ExecutionNotApplied("authoring_native_binding_source_changed","借用原生灯要求冻结当前世界、官方地图及完全相同OpenDRIVE原件")
         try:
             with self.gate.execution(self._ticket()):
                 for sensor in streams:
@@ -234,12 +242,19 @@ class AuthoringBackend:
                 self._native_guard(guard)
                 if client.get_world().id != world.id or world.get_settings().synchronous_mode is not False:
                     raise ExecutionError("authoring_world_changed", "退役后原世界身份或同步状态变化")
-                active["unknown"] = True
-                active["writeAttempted"]=True
-                created = client.generate_opendrive_world(text)
-                observed = client.get_world()
-                if observed.id != created.id or observed.id == world.id:
-                    raise ExecutionError("authoring_world_generation_unknown", "世界生成身份未确认，禁止重试")
+                if native_bindings:
+                    # Existing official map lights are persistent map Actors.
+                    # Generating an OpenDRIVE world would invalidate every bound
+                    # ID and remove their native traffic-light implementation.
+                    observed=world
+                    active["reusedNativeMap"]=True
+                else:
+                    active["unknown"] = True
+                    active["writeAttempted"]=True
+                    created = client.generate_opendrive_world(text)
+                    observed = client.get_world()
+                    if observed.id != created.id or observed.id == world.id:
+                        raise ExecutionError("authoring_world_generation_unknown", "世界生成身份未确认，禁止重试")
                 new_map = observed.get_map()
                 raw = new_map.to_opendrive().encode("utf-8")
                 if not 0<len(raw)<=2*1024*1024:
@@ -250,9 +265,19 @@ class AuthoringBackend:
                         raise ExecutionError("authoring_road_mismatch", "生成道路原件及语义摘要不符")
                 if observed.get_settings().synchronous_mode is not False:
                     raise ExecutionError("authoring_world_busy", "新世界未确认异步空闲")
-                if any(row["blueprintId"].startswith(("vehicle.", "walker.", "sensor.")) for row in _inventory(observed)):
+                retained_streams=set(active["retiredStreams"]) if native_bindings else set()
+                if any(row["blueprintId"].startswith(("vehicle.", "walker.", "sensor.")) and row["id"] not in retained_streams
+                       for row in _inventory(observed)):
                     raise ExecutionError("authoring_generated_world_not_empty", "生成世界已有不明动态对象")
-                active["world"], active["unknown"],active["generated"] = observed, False,True
+                if native_bindings:
+                    for old in streams:
+                        self._native_guard(guard)
+                        active["unknown"]=True
+                        if old.destroy() is not True:
+                            raise ExecutionError("authoring_stream_retirement_unknown","原生地图复用时原自有订阅删除未确认")
+                        active["unknown"]=False
+                        active["removedSensors"].append(old.id)
+                active["world"], active["unknown"],active["generated"] = observed, False,not bool(native_bindings)
                 active["roadReadback"] = {"opendriveSha256": sha256(raw).hexdigest(),
                                             "semanticSha256": actual_semantics,"inputSemanticSha256":semantic_sha,"mapName": new_map.name}
             world = observed
@@ -336,7 +361,7 @@ class AuthoringBackend:
                 active["unknown"] = False
                 tx = AuthoringTransaction(plan, world=world, carla=self.carla, guard=check,
                     scheduler=simulation.scheduler, clock=simulation.clock, native_version=client.get_server_version(),
-                    baseline_factory=self._baseline_factory)
+                    baseline_factory=self._baseline_factory,run_id=binding["runId"])
                 active["transaction"] = tx
                 raw_receipt = tx.prepare(ego)
                 simulation.authoring = tx
@@ -374,6 +399,8 @@ class AuthoringBackend:
                     "baselineFriction": [w["baselineMultiplier"] for w in wheels],
                     "targetFriction": [w["targetMultiplier"] for w in wheels],
                     "readbackFriction": observed})
+            if aid in raw.get("borrowedSignals",{}):
+                actor["nativeSignalCustody"]=deepcopy(raw["borrowedSignals"][aid])
             actors.append(actor)
         requested = plan["document"]["environment"]["nativeWeather"]["parameters"]
         return {"schemaVersion": "aw-hil.authoring-preparation/1", "planSha256": plan_hash(plan),
@@ -485,7 +512,7 @@ class AuthoringBackend:
         if active is None or active["unknown"] or active.get("stopAttempted"):
             raise ExecutionError("authoring_cleanup_unknown","原生写或先前清理结果不明，保留世界所有权，禁止盲目清理")
         world,simulation,tx=active["world"],active["simulation"],active["transaction"]
-        if not active["generated"] and active["retiredStreams"]:
+        if not active["generated"] and not active.get("reusedNativeMap") and active["retiredStreams"]:
             raise ExecutionError("authoring_old_stream_recovery_required","旧世界订阅已退役但未交接新世界，需要明确恢复原监听，不能冒称原状已恢复")
         with self.gate.execution(self._ticket()):
             def check():self._native_guard(guard)
@@ -551,6 +578,10 @@ class AuthoringBackend:
             guard.cleanup_handoff(identity,lambda:self._publish(identity,"actors-cleaned",world=world))
         actors=[{"instanceId":aid,"nativeActorId":native_id,"destroyed":native_id in raw["destroyedActorIds"],"absentFrames":clean_frames}
                 for aid,native_id in custody.items()]
+        for row in actors:
+            if row["instanceId"] in raw.get("borrowedSignals",{}):
+                row["absentFrames"]=[]
+                row["nativeSignalRestored"]=deepcopy(raw["borrowedSignals"][row["instanceId"]])
         receipt={"schemaVersion":"aw-hil.authoring-cleanup/1","planSha256":plan_hash(active["plan"]),"actors":actors,
                  "environmentRestored":raw["weatherRestored"],
                  "dynamicsRestored":all(row.get("fullPhysicsReadbackMatched") is True for row in raw["dynamicsRestored"].values()),

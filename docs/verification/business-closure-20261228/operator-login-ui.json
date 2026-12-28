@@ -1,0 +1,11 @@
+{
+  "user": {
+    "id": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+    "name": "业务闭环验收操作员",
+    "role": "operator",
+    "observedAt": "2026-12-27T17:27:11.229Z"
+  },
+  "url": "http://127.0.0.1:5173/ai-exam",
+  "method": "ordinary platform UI form, Redis session, no token/storage injection",
+  "productionAccepted": false
+}

@@ -1,0 +1,139 @@
+{
+  "contractVersion": "aw-hil.neutral-initial-speed-independent-source-review/1",
+  "reviewedAtUtc": "2026-12-27T20:46:49.511378+00:00",
+  "result": "locked-source-and-package-reviewed-candidate-awaits-real-run",
+  "scope": "Read-only standard-library AST/hash/ZIP/XML and manual source review. No service/world/browser/account operation and no independent owner-test rerun.",
+  "sourceLockSha256": "c21f856eaa16a92d4b819c7b878a1d77d0ff360ad1100e29210f94e6607adc6e",
+  "sourceRows": {
+    "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py": "28224f179fdbaa3eecdfcaf784ce1c99e3d1de0dd125d0a87f2eb9566a22502f",
+    "modules/simulation/services/simulation-service/application/runtime/exam_runtime.py": "1590a434922ef0937135a826076ffc56ec4e4c08223ce7e43d0b57dc20fffad6",
+    "modules/simulation/services/simulation-service/tests/test_neutral_initial_speed.py": "b09efbfdbbf7c8ec6f31d85f80e2be8cfa2a6365ce9ecf6d145734bf8f7d787e",
+    "modules/simulation/services/simulation-service/tests/test_initial_velocity_release.py": "5266c46a8ef77a46703c59c22becd2a0502e870fabf5be0c4f2f0ba743abd8b8",
+    "modules/simulation/services/simulation-service/tests/test_authoring_transaction.py": "28608dc5dfd51c6c15048b6f4019518500e15bd04fe76489130c802fc5d077a1",
+    "modules/simulation/services/simulation-service/tests/test_exam_execution_lifecycle.py": "f87ae00049650b39d482522f18ed1b91570b484dc99f52c76381e2589d04fb4b",
+    "modules/simulation/services/simulation-service/tests/test_exam_script_integration.py": "d85cb7289a92d48f228db9219a23bf63542c76012196f97a919aa5ab878a4d68",
+    "modules/simulation/services/simulation-service/tests/test_exam_switch_integration.py": "646c6599894be5c288a04b90e4dfc113ac267dc7cfbbc17c47089ee05611b0ec"
+  },
+  "candidatePackage": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\neutral-initial-speed-gateway-20261228.zip",
+  "candidatePackageSha256": "47afe05528b156dfd700da1cdb45137f420d05c7da2a3791015c28b1b5e095af",
+  "previousDeployedPackageSha256": "cd55d8bdd1f84f89a9cd68065f9233b3485fd6d65200a980945b678f1571a1f5",
+  "zipUniqueMembers": 172,
+  "zipCrcPassed": true,
+  "changedMembers": [
+    {
+      "path": "application/runtime/authoring_transaction.py",
+      "beforeSha256": "7974e9789b3f07a5efb1dd56e7ab466bb913cf9355b1397b55512e8b93fa3189",
+      "afterSha256": "28224f179fdbaa3eecdfcaf784ce1c99e3d1de0dd125d0a87f2eb9566a22502f"
+    },
+    {
+      "path": "application/runtime/exam_runtime.py",
+      "beforeSha256": "bb335a081bd858bdac4c2ceced13dbff83ba8e8cfa9df5b7a774c3933f7cb859",
+      "afterSha256": "1590a434922ef0937135a826076ffc56ec4e4c08223ce7e43d0b57dc20fffad6"
+    }
+  ],
+  "workspacePayloadFilesCompared": 171,
+  "releaseMetadataComparedThroughPackageDiff": true,
+  "sourceFindings": {
+    "neutralOnlyForNonzeroVehiclePreparation": true,
+    "oneOriginalVelocitySetterAndUnchangedTwoPhaseTickSites": true,
+    "initialSpeedToleranceMps": 0.05,
+    "zeroSpeedAutomaticPathRetained": true,
+    "noPhysicsWeatherAlgorithmSceneOrThresholdDeltaInPackage": true,
+    "noCompensationRetryRepeatedVelocityOrConstantVelocityDelta": true,
+    "finalPreparationSnapshotRemainsFirstFormalInputF": true,
+    "noExtraPrimingTick": true,
+    "firstFormalNpcAndExistingDutAutomaticControl": true,
+    "nativeFplus1AutomaticModeAndActualGearReadbackRequired": true,
+    "strictNeutralReleaseInitialSpeedAndAutomaticHandoffFailurePaths": true,
+    "handoffFailurePreservedInResultAndIncidentPath": true
+  },
+  "junitPhysicalFiles": {
+    "neutral-initial-speed-before.xml": {
+      "sha256": "1c97939fc7103b3a12ffa6b5ef3bb10f4c407c8f323a7e10d90c8661569dcdd5",
+      "testcaseNodes": 1,
+      "suiteTests": 1,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "neutral-initial-speed-focused.xml": {
+      "sha256": "935d1e49095e70acbfbee79fbd9ce163be484042e9d6978253cedea9aa469d21",
+      "testcaseNodes": 71,
+      "suiteTests": 71,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "neutral-initial-speed-switch-fixture-failure.xml": {
+      "sha256": "212644fee220df5c22ef0ee482ffbae4c4391203ffe4f314b53b580faf51581d",
+      "testcaseNodes": 348,
+      "suiteTests": 422,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "neutral-initial-speed-final-regression.xml": {
+      "sha256": "9fd9af1e19424a95623384e6a68f7a99f4b6800c3e880a16909d14343625b661",
+      "testcaseNodes": 348,
+      "suiteTests": 422,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "finalJUnitInterpretation": "348 physical testcase nodes; suite reports 422 tests and owner execution reports 74 subtests. XML has no separate subtest elements. Zero failures/errors/skips.",
+  "intermediateFailurePreservation": {
+    "firstAttempt": {
+      "testsIncludingSubtestRecords": 217,
+      "failures": 4,
+      "errors": 0,
+      "passedMainCases": 173,
+      "passedSubtests": 40,
+      "originalXMLOverwritten": true,
+      "originalExecutionTranscriptPreservedByTools": true,
+      "failureNodes": [
+        "test_completed_run_is_read_back_without_a_second_native_write_or_thread",
+        "test_terminal_ack_loss_uses_exact_readback_without_repeating_writes[seal]",
+        "test_terminal_ack_loss_uses_exact_readback_without_repeating_writes[finish]",
+        "test_append_committed_but_ack_lost_reconciles_without_replay_or_duplicate_append"
+      ]
+    },
+    "secondAttempt": {
+      "passedMainCases": 347,
+      "passedSubtests": 74,
+      "failures": 1,
+      "preservedXML": "neutral-initial-speed-switch-fixture-failure.xml"
+    }
+  },
+  "knownEvidenceRecordingError": "First four-failure XML was overwritten; no claim to possess that original XML. Preserved second one-failure XML and final XML independently parsed.",
+  "historicalProtectedFilesRechecked": {
+    "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/frozen.json": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977",
+    "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/incidents/d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11",
+    "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/sealed.json": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+    "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/frozen.json": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b",
+    "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/incidents/30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6.json": "30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6",
+    "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/sealed.json": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\frozen.json": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\sealed.json": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\incidents\\d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\claims\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "52251942b5d606e0e8a5c9f6e25f364d78dd658daf868fbff80aba35b3a41eb7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\releases\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "ece4970dfd408d7905547e640935fdcc5f0c5875b0df568579b4188411709a78",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\tasks\\d4eb8a61-0023-4474-92b1-9f97daa8e5cd.json": "e727c1fb51337adc22bf145c5419d0692fd0996e9eead4f8ff2c9dbb338adaae",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\runs\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "1a6dfa54152ba3b226bbfbdc6c931673458979a462f8b09e16211949e225a2a3",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\evaluation-revisions\\650a0395-3c30-423c-8ee8-f9212c84c278\\9b6c2db252f484bfbdf3254200d50b313f53cd451db0ac746198fc623126a7d2.json": "94acfc1757a2e791e7b62335a54447af917a6989199f448b80b5f713ea7cac3e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\frozen.json": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\sealed.json": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\ee983772-57ad-485a-a563-917299097c24\\incidents\\30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6.json": "30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\tasks\\e1df7bdf-cdab-416f-a493-c263822c2bf1.json": "ff221710df0a0f266f0589dabaa4f25243ad7658c3a6c05ad20def148dd285cf",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\runs\\ee983772-57ad-485a-a563-917299097c24.json": "954a6a16ade586c56e380481bc312a3e01d1f1ce4785d5ccc0baa989b42ce5d2",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\claims\\ee983772-57ad-485a-a563-917299097c24.json": "307fef550b6f4418012cb0cdbdffd1ce7b22f92339615c7dfd79a2feb615bb1e",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\releases\\ee983772-57ad-485a-a563-917299097c24.json": "67586e7d96f60d97f4e135a085f15cd90f1847331f0c4b3580f07b10ac2352b8",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\evaluation-revisions\\ee983772-57ad-485a-a563-917299097c24\\2aa15d3552bb98493f277801a4626371343a2fadde4e103fad0ba61bd940f815.json": "268b7343a5006b03ee0e5769f6b1b0ac7a42384cfa1782be785c2e044d9c327f"
+  },
+  "candidateSourceReviewPassed": true,
+  "candidateNativeValidationPassed": false,
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "nextGate": "Root must create a new task/Run using original v2, speed2, seed29001 and .05; actual initial velocity plus native F/F+1 handoff required. Both prior Runs remain failures.",
+  "errors": []
+}

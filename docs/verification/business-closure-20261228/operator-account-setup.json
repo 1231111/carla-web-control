@@ -1,0 +1,12 @@
+{
+  "account": {
+    "id": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+    "name": "业务闭环验收操作员",
+    "role": "operator",
+    "createdAt": "2026-12-27T17:20:28.587676+00:00",
+    "updatedAt": "2026-12-27T17:20:28.587676+00:00"
+  },
+  "created": true,
+  "purpose": "ordinary platform business acceptance authorized by user continuation; original admin not changed",
+  "productionAccepted": false
+}

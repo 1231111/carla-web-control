@@ -29,7 +29,7 @@ from modules.platform.modules.resource_library.api.ports import actor_asset_revi
 validate_engine_binding = _port_resource_library_actor_asset_reviews.validate_engine_binding
 from modules.platform.modules.resource_library.contracts.dynamics_contract import validate_profile
 from modules.platform.modules.tasks.contracts.authoring_run_contract_v1 import ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES, AUTHORING_SUPPORT as SUPPORT, AUTHORING_TOLERANCES as TOLERANCES, SEGMENTED_AUTHORING_SUPPORT, canonical_plan as canonical, plan_hash, validate_authoring_plan as validate_authoring_plan_v1
-from modules.platform.modules.tasks.contracts.authoring_run_contract_v2 import ENGINE_PLAN_SCHEMA as SCRIPT_SCHEMA, SCRIPT_AUTHORING_SUPPORT, SCRIPT_SEGMENTED_AUTHORING_SUPPORT, validate_authoring_plan as validate_authoring_plan_v2
+from modules.platform.modules.tasks.contracts.authoring_run_contract_v2 import ENGINE_PLAN_SCHEMA as SCRIPT_SCHEMA, SCRIPT_AUTHORING_SUPPORT, SCRIPT_SEGMENTED_AUTHORING_SUPPORT, SCRIPT_TEMPLATES, SCRIPT_ACTIONS, validate_authoring_plan as validate_authoring_plan_v2
 from modules.platform.modules.tasks.domain.authoring_road_material_binding import build_road_material_index
 
 MAX_ROAD_BYTES = 2 * 1024 * 1024
@@ -49,16 +49,54 @@ def _engine_binding(value, config):
     return validate_engine_binding(value, config)
 
 
+def authoring_blocker(error):
+    """Public, actionable diagnosis of a failed authoritative closure check.
+
+    This is presentation of the existing server validation, never a second
+    engine approval or a client-supplied readiness flag.
+    """
+    message = str(error)
+    code = message.split("：", 1)[0].split(":", 1)[0]
+    if not re.fullmatch(r"[a-z][a-z0-9_]{1,80}", code):
+        code = "authoring_closure_incomplete"
+    field, step = "scene", "核对已发布场景的完整文档、道路原件和精确资产版本后重新检查；本次未冻结任务。"
+    if code.startswith("road_marking"):
+        field, step = "document.actors.kind", "路面标线原生运行尚未接入；保留本制作版本。请在新版本中明确移除标线及依赖它的判定，或待标线原生语义经验证后再发布，禁止静默忽略。"
+    elif code.startswith("engine_"):
+        field, step = "assets.nativeQualification", "由资产维护者为同一资产 ID、精确版本及原件完成 CARLA 内容包、唯一蓝图、生成/控制/碰撞或灯态回读与清理资格验证。禁止用官方相似模型或客户端 engineVerified 替代。"
+    elif code.startswith("quality_"):
+        field, step = "assets.qualityReview", "先完成该精确资产版本的来源、坐标和质量审核；质量审核不代替 CARLA 原生资格。"
+    elif code.startswith("authoring_road"):
+        field, step = "document.road", "重新读取场景绑定的同一 SHA-256 OpenDRIVE 原件并核对材料；不要改写已发布版本。"
+    elif code == "native_weather_missing":
+        field, step = "document.environment.nativeWeather", "在新制作版本填写有来源、与目标 CARLA 版本一致的原生天气参数后重新发布。"
+    elif code == "native_weather_edit_not_integrated":
+        field, step = "document.environment.nativeWeather", "原生编辑运行当前只验证并保持目录天气默认值；保留此手动天气制作版本，请在新版本中显式绑定原生回读天气，或待原生天气写入/回读/恢复能力验证后再运行。"
+    elif code == "native_vut_double_control":
+        field, step = "document.actors.route", "被测主车只由被测对象决策执行。请保留此制作版本，在新版本移除主车剧本/行为/Actor自动路线，将导航点显式填入任务route输入后重新发布冻结；NPC路线与触发保持独立。"
+    elif code.startswith("native_"):
+        field, step = "document.provenance", "重新读取完整原生目录，显式绑定相同地图、资产、原生世界和配置并保存发布新版本；不得改写旧任务或借用自制资产编号。"
+    elif code.startswith("authoring_support") or code == "script_runtime_unverified":
+        field, step = "document.script", "核对原生支持范围；未接入的对象、动作和依赖判定需明确阻断，不得替换或静默删除。"
+    return {"code": code, "field": field, "message": message, "nextStep": step, "blocking": True}
+
+
 def _support(document):
     scripted = document.script is not None
-    _require(not scripted or document.script.template in {"overtaking", "red-light-stop"},
-             "script_runtime_unverified：此版本只冻结超车与路口红灯急停剧本")
+    _require(not scripted or document.script.template in SCRIPT_TEMPLATES,
+             "script_runtime_unverified：剧本模板未在版本化原生支持域中声明")
     _require(document.road.source == "opendrive", "authoring_support：正式制作运行需要权威OpenDRIVE原件")
     environment = document.environment.model_dump(mode="json", exclude_none=True)
     _require(type(environment.get("nativeWeather")) is dict,
              "native_weather_missing：缺少有来源的CARLA原生天气参数，不能将OSC参数冒充生效")
     support = SCRIPT_AUTHORING_SUPPORT if scripted else SUPPORT
     for actor in document.actors:
+        _require(actor.kind != "road-marking",
+                 f"road_marking_runtime_not_integrated：对象{actor.id}的路面标线原生语义未接入；相关判定不能执行")
+        native_binding = getattr(actor, "nativeBinding", None)
+        if native_binding is not None:
+            _require(actor.kind == "traffic-light" and native_binding.opendriveSha256 == document.road.fileSha256,
+                     "authoring_native_binding：借用灯必须绑定同一冻结道路原件")
         _require(actor.kind in support["actorKinds"], f"authoring_support：对象{actor.id}的种类未接入")
         if scripted:
             _require(not actor.behaviors, f"authoring_support：剧本参与者{actor.id}不能同时保留旧行为源")
@@ -67,6 +105,52 @@ def _support(document):
             _require(behavior.action in SUPPORT["actions"] and behavior.targetId is None
                      and behavior.trigger.type in SUPPORT["triggers"],
                      f"authoring_support：对象{actor.id}动作{index + 1}未接入，禁止忽略")
+    if scripted:
+        for event in document.script.events:
+            _require(event.action.type in SCRIPT_ACTIONS, "authoring_support：剧本动作未接入原生运行")
+
+
+def freeze_native_editor_plan(scene, registry, native_source):
+    """Reuse the native runtime for this exact published editor snapshot.
+
+    Native refs have independent provenance. Custom refs retain every original
+    registry/quality/engine/content gate and can never inherit native defaults.
+    """
+    from modules.platform.modules.scenarios.contracts.official_scene_contract import (
+        validate_native_editor_document, build_editor_official_scene_plan)
+    _require(type(native_source) is dict,"native_source_missing：正式冻结需要服务器新鲜读取完整原生目录")
+    snapshot=scene.get("snapshot")
+    _require(is_authoring(snapshot) and scene.get("versionId") and scene.get("scenarioId")==snapshot.get("sceneId")
+             and scene.get("snapshotHash")==plan_hash(snapshot), "authoring_version：需要原编辑场景的不可变版本和完整快照摘要")
+    document=read_document(snapshot).model_dump(mode="json",exclude_none=True)
+    # Marking cannot be silently dropped by either native/custom classification.
+    for actor in document["actors"]:
+        _require(actor["kind"]!="road-marking",
+                 f"road_marking_runtime_not_integrated：对象{actor['id']}的路面标线原生语义未接入；相关判定不能执行")
+        if actor["role"]=="ego":
+            scripted=any(event["actorId"]==actor["id"] for event in document.get("script",{}).get("events",[]))
+            _require(not actor.get("route") and not actor.get("behaviors") and not scripted,
+                     "native_vut_double_control：被测主车不能同时由Actor自动路线、行为或剧本控制；导航须作为任务route输入")
+    refs=validate_native_editor_document(document,native_source,custom_asset_ids=registry.registered_asset_ids())
+    try:
+        registry.validate_scene(snapshot,require_frame=True,verify_files=True,native_source=native_source)
+        for actor in refs["customActors"]:
+            row=registry.get(actor["assetId"],actor["assetVersion"])
+            registry.require_quality_review(row)
+            config=row["config"]
+            binding=_engine_binding(row.get("engineAssetBinding"),config)
+            try:validate_carla_content(row.get("carlaContent"),config,binding,row.get("qualityReview"))
+            except (ValueError,TypeError,KeyError) as exc:
+                raise ValueError("engine_asset_content_missing：自制资产正式运行需要同版本原生包和生成/控制/碰撞或灯态资格") from exc
+            original=registry.files.read(config["source"]["sha256"])
+            _require(sha256(original).hexdigest()==config["source"]["sha256"],"authoring_asset：自制资产原件摘要不符")
+    except AssetError as exc:raise ValueError(str(exc)) from exc
+    _require(not refs["customActors"],
+             "engine_mixed_runtime_not_integrated：自制与原生混合运行适配未接入；禁止用原生蓝图替代已登记自制资产")
+    _require(document["environment"]["nativeWeather"]["parameters"]==native_source["weather"],
+             "native_weather_edit_not_integrated：原生编辑运行尚未接入手动天气写入/回读/恢复；制作参数已保留但不能宣称生效")
+    return build_editor_official_scene_plan(scene["scenarioId"],scene["versionId"],document,native_source,
+                                           custom_asset_ids=registry.registered_asset_ids())
 
 
 def freeze_authoring_plan(scene, registry, source_files, resources):
@@ -343,7 +427,7 @@ def validate_preparation(plan, flat, command, value, handoffs):
         actual = actual_actors[actor["id"]]
         required = {"instanceId", "assetId", "assetVersion", "blueprintId", "nativeActorId", "poseENU", "currentPoseENU",
                     "speedMps", "assetSourceSha256", "frameDeclarationSha256"}
-        _require(type(actual) is dict and required <= actual.keys() and not actual.keys() - required - {"dynamicsReceipt"},
+        _require(type(actual) is dict and required <= actual.keys() and not actual.keys() - required - {"dynamicsReceipt", "nativeSignalCustody"},
                  "authoring_preparation：对象原生回读字段不完整")
         asset = assets[(actor["assetId"], actor["assetVersion"])]
         _require(actual["instanceId"] == actor["id"] and actual["assetId"] == actor["assetId"]
@@ -354,6 +438,20 @@ def validate_preparation(plan, flat, command, value, handoffs):
         native_id = actual["nativeActorId"]
         _require(type(native_id) is int and 0 < native_id < 2**53 and native_id not in ids, "authoring_preparation：原生对象编号无效或重复")
         ids.add(native_id)
+        if actor.get("nativeBinding") is not None:
+            declared = actor["nativeBinding"]
+            _require(declared["worldId"] == final["source"]["worldId"]
+                     and declared["worldId"] == original["source"]["worldId"]
+                     and declared["nativeMapName"] == native_road["mapName"]
+                     and declared["opendriveSha256"] == native_road["opendriveSha256"] == plan["road"]["fileSha256"]
+                     and declared["nativeActorId"] == native_id,
+                     "authoring_native_binding：借用灯的世界、地图、道路或Actor不符")
+            custody = actual.get("nativeSignalCustody")
+            _validate_signal_custody(actor, custody)
+            _require(value["transaction"].get("borrowedSignals", {}).get(actor["id"]) == custody,
+                     "authoring_native_binding：借用灯原始归属与公开回读不符")
+        else:
+            _require("nativeSignalCustody" not in actual, "authoring_native_binding：未冻结借用的对象不可宣称借用")
         if actor["role"] == "ego":
             _require(native_id == final["source"]["egoId"], "authoring_preparation：主车编号与最终会话不符")
         for key in ("poseENU", "currentPoseENU"):
@@ -483,6 +581,25 @@ def _derived_dynamics(plan, actor, mu, receipt, *, grip=None):
             "sha256": profile["configSha256"], "value": config}
 
 
+def _validate_signal_custody(actor, value, *, restored=False, original=None):
+    fields = {"schemaVersion", "binding", "beforeState", "beforeFrozen", "poseENU", "ownership", "destroyAllowed", "freezeWritten"}
+    if restored:
+        fields |= {"stateRestored", "readbackState", "frozenRestored", "alive", "destroyed"}
+    _require(type(value) is dict and set(value) == fields
+             and value["schemaVersion"] == "aw-hil.native-signal-custody/1"
+             and value["binding"] == actor.get("nativeBinding") and value["poseENU"] == actor["pose"]
+             and value["beforeState"] in {"red", "yellow", "green", "off"}
+             and type(value["beforeFrozen"]) is bool and value["ownership"] == "borrowed-map-actor"
+             and value["destroyAllowed"] is False and value["freezeWritten"] is False,
+             "authoring_native_binding：借用灯归属、原状态或位姿不符")
+    if restored:
+        _require(value["stateRestored"] is True and value["readbackState"] == value["beforeState"]
+                 and value["frozenRestored"] is True and value["alive"] is True and value["destroyed"] is False
+                 and (original is None or all(value[key] == item for key, item in original.items())),
+                 "authoring_native_binding：借用灯恢复未确认或原始状态被替换")
+    return value
+
+
 def validate_cleanup(plan, preparation, value):
     fields = {"schemaVersion", "planSha256", "actors", "environmentRestored", "dynamicsRestored", "inputsReleased", "cleanupConfirmed", "productionAccepted",
               "transaction", "sensorIdsRemoved", "settingsRestored", "inputReleasePolicy"}
@@ -505,6 +622,17 @@ def validate_cleanup(plan, preparation, value):
              for row in checks[-2:]), "authoring_cleanup：真实清理事务缺少连续无残留证明")
     for previous in preparation["actors"]:
         actual = actors[previous["instanceId"]]
+        spec = next(row for row in plan["document"]["actors"] if row["id"] == previous["instanceId"])
+        if spec.get("nativeBinding") is not None:
+            _require(type(actual) is dict and set(actual) == {"instanceId", "nativeActorId", "destroyed", "absentFrames", "nativeSignalRestored"}
+                     and actual["nativeActorId"] == previous["nativeActorId"] and actual["destroyed"] is False
+                     and actual["absentFrames"] == [] and actual["nativeActorId"] not in raw.get("destroyedActorIds", []),
+                     "authoring_native_binding：借用灯不得销毁或假报不存在")
+            restored = _validate_signal_custody(spec, actual["nativeSignalRestored"], restored=True,
+                                              original=previous["nativeSignalCustody"])
+            _require(raw.get("borrowedSignals", {}).get(spec["id"]) == restored,
+                     "authoring_native_binding：借用灯恢复原件不符")
+            continue
         _require(type(actual) is dict and set(actual) == {"instanceId", "nativeActorId", "destroyed", "absentFrames"}
                  and actual["instanceId"] == previous["instanceId"] and type(actual["nativeActorId"]) is int
                  and actual["nativeActorId"] == previous["nativeActorId"] and actual["destroyed"] is True,
@@ -597,8 +725,10 @@ def _validate_custody(plan, value, *, require_all, identity_before):
              "authoring_cleanup：清理对象与原生事务归属不符")
     ego = next(actor["id"] for actor in plan["document"]["actors"] if actor["role"] == "ego")
     _require(ids.get(ego) == identity_before["source"]["egoId"], "authoring_cleanup：归属主车与原生交接身份不符")
-    _require(type(raw.get("destroyedActorIds")) is list and len(raw["destroyedActorIds"]) == len(ids)
-             and set(raw["destroyedActorIds"]) == set(ids.values()), "authoring_cleanup：原生销毁清单与归属不符")
+    borrowed = {actor["id"]: actor for actor in plan["document"]["actors"] if actor.get("nativeBinding") and actor["id"] in ids}
+    _require(type(raw.get("destroyedActorIds")) is list and len(raw["destroyedActorIds"]) == len(ids) - len(borrowed)
+             and set(raw["destroyedActorIds"]) == {number for aid, number in ids.items() if aid not in borrowed},
+             "authoring_cleanup：原生销毁清单与归属不符")
     checks = raw.get("allCustodyCleanupChecks")
     _require(type(checks) is list and len(checks) >= 2 and all(type(check) is dict
              and set(check) == {"frame", "inSnapshot", "liveActors", "inWorldRegistry"}
@@ -607,6 +737,13 @@ def _validate_custody(plan, value, *, require_all, identity_before):
              and checks[-1]["frame"] == checks[-2]["frame"] + 1,
              "authoring_cleanup：缺少连续两帧全部归属对象和传感器无残留证明")
     for row in actors:
+        if row["instanceId"] in borrowed:
+            _require(set(row) == {"instanceId", "nativeActorId", "destroyed", "absentFrames", "nativeSignalRestored"}
+                     and row["destroyed"] is False and row["absentFrames"] == [], "authoring_native_binding：借用灯清理结果不符")
+            _validate_signal_custody(borrowed[row["instanceId"]], row["nativeSignalRestored"], restored=True)
+            _require(raw.get("borrowedSignals", {}).get(row["instanceId"]) == row["nativeSignalRestored"],
+                     "authoring_native_binding：借用灯恢复回读缺失")
+            continue
         _require(type(row) is dict and set(row) == {"instanceId", "nativeActorId", "destroyed", "absentFrames"}
                  and row["destroyed"] is True and row["absentFrames"] == [check["frame"] for check in checks[-2:]],
                  "authoring_cleanup：对象销毁结果或无残留帧不符")
@@ -713,11 +850,159 @@ def verify_cleanup_evidence(plan, evidence):
     return validate_cleanup_handoff(evidence.get("cleanupHandoff"), initialize["binding"], command, preparation["runtimeIdentity"])
 
 
-def validate_frame(plan, preparation, value, *, frame, seconds, step, previous_grip=None):
+def validate_scene_script_frame(plan, preparation, value, *, frame, seconds, run_id=None):
+    """Validate confirmed v2 evidence; trigger intents never imply native writes."""
+    fields = {"schemaVersion", "runId", "frameId", "simTimeSec", "inputFrameId", "step",
+              "eventReceipts", "nativeReadback", "coverage"}
+    _require(type(value) is dict and set(value) == fields
+             and value["schemaVersion"] == "aw-hil.scene-script-frame/2"
+             and type(value["runId"]) is str and 0 < len(value["runId"]) <= 128
+             and (run_id is None or value["runId"] == run_id)
+             and type(value["frameId"]) is int and value["frameId"] == frame
+             and _finite(value["simTimeSec"]) and value["simTimeSec"] == seconds
+             and type(value["inputFrameId"]) is int and value["inputFrameId"] == frame - 1,
+             "scene_script_frame：确认帧、Run或版本不符")
+    script = plan["document"].get("script") or {}
+    actors = {row["instanceId"]: row for row in preparation["actors"]}
+    specs = {row["id"]: row for row in plan["document"]["actors"]}
+    events = {row["id"]: row for row in script.get("events", [])}
+    rules = {row["id"]: row for row in script.get("evaluations", [])}
+    intent = value["step"]
+    _require(type(intent) is dict and set(intent) == {"schemaVersion", "frame", "simulationTimeS", "commands", "eventReceipts"}
+             and intent["schemaVersion"] == "aw-hil.scene-script-step/1"
+             and type(intent["frame"]) is int and intent["frame"] == frame - 1
+             and _finite(intent["simulationTimeS"]) and intent["simulationTimeS"] >= 0
+             and type(intent["commands"]) is list and type(intent["eventReceipts"]) is list,
+             "scene_script_frame：意图帧字段或时钟不符")
+    for command in intent["commands"]:
+        _require(type(command) is dict and set(command) == {"eventId", "actorId", "action", "phase", "startFrame", "startTimeS", "endTimeS"}
+                 and command["eventId"] in events and command["actorId"] == events[command["eventId"]]["actorId"]
+                 and command["action"] == events[command["eventId"]]["action"]
+                 and command["phase"] in {"start", "active", "completed"}
+                 and type(command["startFrame"]) is int and 0 <= command["startFrame"] <= intent["frame"]
+                 and all(_finite(command[key]) and command[key] >= 0 for key in ("startTimeS", "endTimeS"))
+                 and command["endTimeS"] >= command["startTimeS"], "scene_script_frame：意图不符冻结动作")
+    for receipt in intent["eventReceipts"]:
+        _require(type(receipt) is dict and set(receipt) == {"eventId", "actorId", "state", "frame", "simulationTimeS"}
+                 and receipt["eventId"] in events and receipt["actorId"] == events[receipt["eventId"]]["actorId"]
+                 and receipt["state"] in {"triggered", "completed"} and receipt["frame"] == intent["frame"]
+                 and _finite(receipt["simulationTimeS"]) and receipt["simulationTimeS"] == intent["simulationTimeS"],
+                 "scene_script_frame：触发意图来源或时钟不符")
+    receipts = value["eventReceipts"]
+    _require(type(receipts) is list and len(receipts) <= 4096, "scene_script_frame：原生事件清单无效")
+    seen = set()
+    for receipt in receipts:
+        required = {"runId", "eventId", "actorId", "state", "frame", "simulationTimeS", "kind"}
+        optional = {"targetId", "stopLineId", "distanceM", "durationS"}
+        _require(type(receipt) is dict and required <= set(receipt) <= required | optional
+                 and receipt["runId"] == value["runId"] and receipt["frame"] == frame
+                 and type(receipt["frame"]) is int and _finite(receipt["simulationTimeS"])
+                 and receipt["simulationTimeS"] == seconds and receipt["actorId"] in specs
+                 and receipt["kind"] in {"scene-script-receipt", "script-action-confirmed", "change-lane-start", "change-lane-complete",
+                    "overtaking-start", "overtaking-complete", "stop-before-line", "red-light-violation", "collision"}
+                 and receipt["state"] in {"triggered", "active", "started", "applied", "completed", "observed"},
+                 "scene_script_frame：原生事件Run、参与者或时钟不符")
+        definition = events.get(receipt["eventId"]) or rules.get(receipt["eventId"])
+        _require(definition is not None and definition["actorId"] == receipt["actorId"],
+                 "scene_script_frame：原生事件未绑定冻结事件或判定")
+        key = receipt["eventId"], receipt["kind"], receipt["state"]
+        _require(key not in seen, "scene_script_frame：原生事件重复"); seen.add(key)
+        for key in ("distanceM", "durationS"):
+            _require(key not in receipt or _finite(receipt[key]) and (key != "durationS" or receipt[key] >= 0),
+                     "scene_script_frame：原生事件含非有限量值")
+        _require("targetId" not in receipt or receipt["targetId"] == definition.get("targetId"), "scene_script_frame：目标参与者不符")
+        _require("stopLineId" not in receipt or receipt["stopLineId"] == definition.get("stopLineId"), "scene_script_frame：停止线不符")
+    native = value["nativeReadback"]
+    _require(type(native) is list and len(native) <= 4096, "scene_script_frame：原生回读清单无效")
+    for row in native:
+        common = {"eventId", "actorId", "nativeActorId", "action", "applied"}
+        lane_fields = {"targetLane", "observedLane", "centreErrorM", "headingErrorDeg", "stableFrames", "completed", "newlyCompleted"}
+        _require(type(row) is dict and common <= set(row) <= common | {"readbackState"} | lane_fields
+                 and row["eventId"] in events and row["actorId"] in actors
+                 and row["actorId"] == events[row["eventId"]]["actorId"]
+                 and row["nativeActorId"] == actors[row["actorId"]]["nativeActorId"]
+                 and row["action"] == events[row["eventId"]]["action"] and row["applied"] is True,
+                 "scene_script_frame：原生动作回读身份不符")
+        if row["action"]["type"] == "signal-state":
+            _require(set(row) == common | {"readbackState"} and row["readbackState"] == row["action"]["signalState"],
+                     "scene_script_frame：原生灯态回读不符")
+        elif row["action"]["type"] == "change-lane":
+            _require(set(row) == common | lane_fields
+                     and row["targetLane"] == row["action"]["targetLane"]
+                     and type(row["observedLane"]) is dict and set(row["observedLane"]) == {"roadId", "laneId"}
+                     and type(row["observedLane"]["roadId"]) is str and type(row["observedLane"]["laneId"]) is int
+                     and _finite(row["centreErrorM"]) and row["centreErrorM"] >= 0 and _finite(row["headingErrorDeg"])
+                     and type(row["stableFrames"]) is int and row["stableFrames"] >= 0
+                     and type(row["completed"]) is bool and type(row["newlyCompleted"]) is bool
+                     and (not row["completed"] or row["observedLane"] == row["targetLane"] and row["stableFrames"] >= 1)
+                     and (not row["newlyCompleted"] or row["completed"]), "scene_script_frame：变道回读缺失")
+        else:
+            _require(False, "scene_script_frame：未知原生回读动作")
+    coverage = value["coverage"]
+    _require(type(coverage) is dict and set(coverage) == {"collision", "trafficLights", "redLights"},
+             "scene_script_frame：观测覆盖字段不完整")
+    world = preparation["runtimeIdentity"]["source"]["worldId"]
+    collision = coverage["collision"]
+    collision_fields = {"status", "runId", "frameId", "simTimeSec", "observer", "sensorId", "actorId",
+                        "nativeActorId", "source", "continuous", "droppedCount", "reason"}
+    _require(type(collision) is dict and set(collision) == collision_fields
+             and collision["status"] in {"unavailable", "observed"} and collision["runId"] == value["runId"]
+             and collision["frameId"] == frame and type(collision["frameId"]) is int
+             and _finite(collision["simTimeSec"]) and collision["simTimeSec"] == seconds
+             and collision["observer"] == "carla-collision-sensor" and collision["source"] == world
+             and type(collision["continuous"]) is bool and type(collision["droppedCount"]) is int and collision["droppedCount"] >= 0
+             and (collision["sensorId"] is None or type(collision["sensorId"]) is int and collision["sensorId"] > 0)
+             and collision["actorId"] in actors and collision["nativeActorId"] == actors[collision["actorId"]]["nativeActorId"],
+             "scene_script_frame：碰撞观测身份或时钟不符")
+    if collision["status"] == "observed":
+        _require(collision["continuous"] is True and collision["sensorId"] is not None
+                 and collision["droppedCount"] == 0 and collision["reason"] is None,
+                 "scene_script_frame：碰撞无连续观测不可宣称observed")
+    else:
+        _require(collision["continuous"] is False and type(collision["reason"]) is str and bool(collision["reason"]),
+                 "scene_script_frame：碰撞缺覆盖必须有原因")
+    signals = {key: row for key, row in specs.items() if row["kind"] == "traffic-light"}
+    light_rows = coverage["trafficLights"]
+    _require(type(light_rows) is list and len(light_rows) == len(signals)
+             and {row.get("actorId") for row in light_rows if type(row) is dict} == set(signals),
+             "scene_script_frame：灯态观测缺失或重复")
+    for row in light_rows:
+        _require(set(row) == {"actorId", "nativeActorId", "state", "frameId", "simTimeSec", "observer", "source", "healthy"}
+                 and row["nativeActorId"] == actors[row["actorId"]]["nativeActorId"]
+                 and row["state"] in {"red", "yellow", "green", "off", "unknown"}
+                 and row["frameId"] == frame and _finite(row["simTimeSec"]) and row["simTimeSec"] == seconds
+                 and row["observer"] == "carla-traffic-light" and row["source"] == world
+                 and type(row["healthy"]) is bool, "scene_script_frame：灯态观测来源不符")
+    lines = {row["id"]: row for row in script.get("stopLines", [])}
+    red_rows = coverage["redLights"]
+    _require(type(red_rows) is list and len(red_rows) == len({(row.get("actorId"), row.get("stopLineId")) for row in red_rows if type(row) is dict}),
+             "scene_script_frame：停止线观测重复")
+    for row in red_rows:
+        _require(type(row) is dict and set(row) == {"actorId", "nativeActorId", "stopLineId", "signalActorId", "nativeSignalActorId",
+            "state", "signedDistanceM", "violated", "frameId", "simTimeSec", "observer", "source", "continuous", "healthy", "reason"}
+             and row["actorId"] in actors and row["nativeActorId"] == actors[row["actorId"]]["nativeActorId"]
+             and row["stopLineId"] in lines and row["signalActorId"] == lines[row["stopLineId"]]["signalActorId"]
+             and row["nativeSignalActorId"] == actors[row["signalActorId"]]["nativeActorId"]
+             and row["state"] in {"red", "yellow", "green", "off", "unknown"} and _finite(row["signedDistanceM"])
+             and type(row["violated"]) is bool and row["frameId"] == frame
+             and _finite(row["simTimeSec"]) and row["simTimeSec"] == seconds
+             and row["observer"] == "carla-stop-line-observation" and row["source"] == world
+             and type(row["continuous"]) is bool and type(row["healthy"]) is bool
+             and (row["reason"] is None or type(row["reason"]) is str and bool(row["reason"])),
+             "scene_script_frame：停止线覆盖身份、时钟或量值不符")
+        _require(not row["healthy"] or row["continuous"] and row["reason"] is None and row["state"] != "unknown",
+                 "scene_script_frame：停止线不连续不可宣称healthy")
+    return deepcopy(value)
+
+
+def validate_frame(plan, preparation, value, *, frame, seconds, step, previous_grip=None, run_id=None):
     fields = {"frame", "simulationTime", "step", "actors", "triggeredActions", "productionAccepted"}
     segmented = bool(plan["document"]["road"].get("segments"))
     if segmented:
         fields.add("roadGripFrame")
+    scripted = plan.get("schemaVersion") == SCRIPT_SCHEMA and step > 0
+    if scripted:
+        fields.add("sceneScript")
     _require(type(value) is dict and set(value) == fields and type(value["frame"]) is int and value["frame"] == frame
              and _finite(value["simulationTime"]) and value["simulationTime"] == seconds
              and type(value["step"]) is int and value["step"] == step and value["productionAccepted"] is False,
@@ -752,6 +1037,8 @@ def validate_frame(plan, preparation, value, *, frame, seconds, step, previous_g
         phase = "preparation" if step == 0 else "step"
         validate_road_grip_frame(plan, preparation, value.get("roadGripFrame"), phase=phase, frame=frame, seconds=seconds,
                                 previous=previous_grip or (preparation.get("roadGripFrame") if step == 1 else None))
+    if scripted:
+        validate_scene_script_frame(plan, preparation, value["sceneScript"], frame=frame, seconds=seconds, run_id=run_id)
     return deepcopy(value)
 
 

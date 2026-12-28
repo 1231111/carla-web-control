@@ -1,6 +1,7 @@
 /** Pure editable draft, explicit commands and bounded reversible transactions. */
 import { validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
 import { normalizeSceneScript, scriptEvaluationRefs, validateScriptLinks, type SceneScript } from './sceneScript'
+import { checkedNativeCatalog, nativeDocument, nativeReference, nativeActorPose, nativeCarlaFamily, NATIVE_EDITOR_SOURCE, type NativeAssetCatalog, type NativeAssetRef } from './nativeAssets'
 import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeEnvironment, normalizeSceneDocument, sameSceneValue,
   type ActorRole, type JsonValue, type SceneActor, type SceneDocument, type SceneDraft, type SceneEnvironment,
   type ScenePoint, type ScenePose, type SceneProvenance, type SceneRoadReference, type SceneBehavior } from './sceneDocument'
@@ -27,6 +28,8 @@ export interface ComposerSession {
 export interface HistoryEntry { before: SceneDraft; after: SceneDraft; selectedBefore: string[]; selectedAfter: string[]; bytes: number; label: string; migrationBefore?: MigrationDraft; migrationAfter?: MigrationDraft }
 export interface ComposerState extends SceneDraft { selectedIds: string[]; undo: HistoryEntry[]; redo: HistoryEntry[]; revision: number; session: ComposerSession }
 export type ComposerCommand =
+  | { type: 'native.road'; catalog: NativeAssetCatalog; roadMu: number }
+  | { type: 'native.actor'; catalog: NativeAssetCatalog; asset: NativeAssetRef; actor: SceneActor; targetId?: string }
   | { type: 'script.install'; actors: SceneActor[]; assets: ActorAssetRecord[]; script: SceneScript }
   | { type: 'script.update'; script: SceneScript }
   | { type: 'scene.update'; patch: SceneFields }
@@ -113,13 +116,36 @@ function checkedAsset(asset: ActorAssetRecord) {
 }
 function patchActor(draft: SceneDraft, id: string, patch: Partial<SceneActor>) {
   const current = actor(draft, id)
-  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs'] as const) {
+  if (current.nativeBinding && patch.pose && !sameSceneValue(patch.pose, current.pose)) throw new Error('当前地图原生灯位姿固定，不支持重定位；未修改原生对象或文档位置')
+  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs', 'nativeBinding'] as const) {
     if (Object.prototype.hasOwnProperty.call(patch, key) && !sameSceneValue(patch[key], current[key])) throw new Error('资产身份与角色不能通过普通属性修改，请显式换绑已审核资产')
   }
   Object.assign(current, cloneSceneValue(patch))
 }
 function apply(draft: SceneDraft, selected: string[], command: ComposerCommand): string[] {
   switch (command.type) {
+    case 'native.road': {
+      const catalog = checkedNativeCatalog(command.catalog)
+      if (draft.actors.some(nativeReference) && (!nativeDocument(draft) || draft.provenance.sourceSha256 !== catalog.sourceSha256)) throw new Error('原生来源已漂移；当前参与者和原件保留，请新建场景或重新核对原来源，禁止静默换绑')
+      draft.road = { schemaVersion: 'aw-hil.road-reference/1', source: 'carla-map', mapName: catalog.source.mapName, roadMu: command.roadMu, segments: [] }
+      draft.provenance = { source: NATIVE_EDITOR_SOURCE, sourceSha256: catalog.sourceSha256, tool: 'scene-editor-web', toolVersion: '1' }
+      draft.environment = { ...draft.environment, nativeWeather: { source: 'CARLA native-source ' + catalog.sourceSha256, targetCarlaVersion: nativeCarlaFamily(catalog.source.serverVersion), parameters: { ...catalog.source.weather } } }
+      return selected
+    }
+    case 'native.actor': {
+      const catalog = checkedNativeCatalog(command.catalog)
+      if (!nativeDocument(draft) || draft.provenance.sourceSha256 !== catalog.sourceSha256 || draft.road?.source !== 'carla-map' || draft.road.mapName !== catalog.source.mapName) throw new Error('请先绑定同一当前 CARLA 原生地图；来源不符时不能换用其他模型')
+      const exact = catalog.assets.find(asset => asset.assetId === command.asset.assetId)
+      if (!exact || !sameSceneValue(exact, command.asset) || !nativeReference(command.actor)
+        || command.actor.assetId !== exact.assetId || command.actor.assetDigest !== exact.assetDigest || command.actor.blueprintId !== exact.blueprintId || command.actor.kind !== exact.kind || !sameSceneValue(command.actor.nativeBinding, exact.nativeBinding)) throw new Error('原生参与者未绑定当前目录的同一内容寻址版本')
+      if (exact.nativeBinding && !sameSceneValue(command.actor.pose, nativeActorPose(catalog, exact, -1))) throw new Error('借用地图原生灯须保持来源中的固定位置')
+      if (command.targetId) {
+        const previous = actor(draft, command.targetId)
+        if (previous.id !== command.actor.id || previous.role !== command.actor.role) throw new Error('显式换绑不能改变对象身份或角色')
+        draft.actors[draft.actors.indexOf(previous)] = normalizeActor(command.actor)
+      } else draft.actors.push(normalizeActor(command.actor))
+      return [command.actor.id]
+    }
     case 'script.install': {
       for (const asset of command.assets) checkedAsset(asset)
       const actors = command.actors.map(a => normalizeActor(a))
@@ -148,6 +174,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     case 'actors.update': for (const update of command.updates) patchActor(draft, update.id, update.patch); return selected
     case 'actors.move':
       actorTargets(draft, command.poses.map(update => update.id))
+      if (command.poses.some(update => actor(draft, update.id).nativeBinding && !sameSceneValue(actor(draft, update.id).pose, update.pose))) throw new Error('所选组含位姿固定的地图原生灯，整组未移动；请移除该灯的选中后再编辑')
       for (const update of command.poses) actor(draft, update.id).pose = cloneSceneValue(update.pose)
       return selected
     case 'actor.route': actor(draft, command.id).route = cloneSceneValue(command.route); return selected
@@ -157,7 +184,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
       const old = actor(draft, command.id), asset = command.asset
       const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId,
         assetDigest: asset.source.sha256,
-        dynamicsProfile: asset.dynamicsProfile })
+        dynamicsProfile: asset.dynamicsProfile, nativeBinding: undefined })
       // The normalized actor is complete. Replacing it also removes optional fields
       // omitted by the newly bound asset instead of retaining the previous version.
       draft.actors[draft.actors.indexOf(old)] = replacement; return selected
@@ -174,6 +201,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     }
     case 'actors.copy': {
       const rows = actorTargets(draft, command.ids)
+      if (rows.some(row => row.nativeBinding)) throw new Error('借用地图原生灯不能复制为新的可移动对象；原引用保留')
       if (rows.some(row => row.role === 'ego')) throw new Error('主车不能复制')
       const mapping = new Map<string, string>(), offset = command.offset || { x: 2, y: 2, z: 0 }
       for (const row of rows) mapping.set(row.id, newId(draft))
@@ -192,6 +220,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     }
     case 'actors.align': {
       const rows = actorTargets(draft, command.ids || selected)
+      if (rows.some(row => row.nativeBinding)) throw new Error('所选组含位姿固定的地图原生灯，整组未对齐或重定位')
       if (rows.length > 1) for (const row of rows.slice(1)) row.pose[command.axis] = rows[0]!.pose[command.axis]
       return selected
     }
@@ -278,6 +307,27 @@ export function addActor(state: ComposerState, asset: ActorAssetRecord, role: Ac
     assetDigest: asset.source.sha256, ...(state.script ? { evaluationRefs: [] } : {}),
     blueprintId: asset.blueprintId, ...(asset.dynamicsProfile === undefined ? {} : { dynamicsProfile: asset.dynamicsProfile }), pose: { ...at, yawDeg: at.yawDeg ?? 0 }, speedMps: 0, route: [], behaviors: [] })
   executeCommand(state, { type: 'actors.add', actors: [value], asset }); return state.actors.find(row => row.id === value.id)!
+}
+export function bindNativeRoad(state: ComposerState, catalog: NativeAssetCatalog, roadMu: number) {
+  if (!Number.isFinite(roadMu) || roadMu < .1 || roadMu > .9) throw new Error('请明确填写0.1至0.9的路面设计 μ；此值不是原生材料回读')
+  executeCommand(state, { type: 'native.road', catalog, roadMu })
+}
+export function addNativeActor(state: ComposerState, catalog: NativeAssetCatalog, asset: NativeAssetRef, role: ActorRole, spawnIndex: number, targetId?: string) {
+  const previous = targetId ? state.actors.find(actor => actor.id === targetId) : undefined
+  if (targetId && !previous) throw new Error('显式换绑对象不存在')
+  const actor = normalizeActor({ ...previous, id: previous?.id ?? newId(state), role, kind: asset.kind, name: previous?.name ?? asset.name, assetId: asset.assetId, assetVersion: asset.assetVersion,
+    assetDigest: asset.assetDigest, blueprintId: asset.blueprintId,
+    nativeBinding: asset.nativeBinding ? cloneSceneValue(asset.nativeBinding) : undefined, dynamicsProfile: undefined,
+    pose: nativeActorPose(catalog, asset, spawnIndex), speedMps: previous?.speedMps ?? 0, route: previous?.route ?? [], behaviors: previous?.behaviors ?? [], ...(state.script ? { evaluationRefs: previous?.evaluationRefs ?? [] } : {}) })
+  executeCommand(state, { type: 'native.actor', catalog, asset, actor, ...(targetId ? { targetId } : {}) }); return state.actors.find(value => value.id === actor.id)!
+}
+export function initializeNativeScript(state: ComposerState) {
+  const ego = state.actors.find(actor => actor.role === 'ego')
+  if (!nativeDocument(state) || state.road?.source !== 'carla-map' || !ego) throw new Error('请先绑定当前原生地图并添加主车，再建立自定义剧本')
+  if (state.script) throw new Error('当前已有剧本，请直接编辑；未覆盖现有事件和判定')
+  updateScript(state, { schemaVersion: 'aw-hil.scene-script/1', template: 'custom', stopLines: [], events: [], evaluations: [
+    { id: 'collision-zero', actorId: ego.id, metric: 'collision-count', comparison: 'at-most', threshold: 0, required: true },
+  ] })
 }
 export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }
 export function installScript(state: ComposerState, actors: SceneActor[], assets: ActorAssetRecord[], script: SceneScript) { executeCommand(state, { type: 'script.install', actors, assets, script }) }

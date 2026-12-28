@@ -1,0 +1,630 @@
+{
+  "reviewKind": "independent-read-only-formal-browser-run-review",
+  "runId": "1dd0430b-2467-4fc3-8040-103acbc5c4ad",
+  "comparisonRunId": "0384c5f3-68b2-4ef4-9abf-936b43e6fcd7",
+  "apiStatus": {
+    "archive": 200,
+    "replay": 200,
+    "evaluation": 200
+  },
+  "sourceEvidence": {
+    "shared-browser-archive.json": "a054aeb0771dbc35886b37abd35e276503678961fdb5f1795aa426db01677ab3",
+    "shared-browser-replay.json": "26a013d048a6079a54c8ab796915257b3576fdba1920318752941c04512aeb20",
+    "shared-browser-evaluation.json": "16ac4bef0329feca5aac7cacc83a54b99c2862821b9640accac9c55200a11a1d"
+  },
+  "localSealSha256": "f03cd807860118c730db1ed5487f8b3bfffb89c7e4f378ef7de5d66ec5757d2d",
+  "frozenSha256": "8c8047963eef4b622e700c1c0ed81609c6d18c471d10689875b45e37bba874f4",
+  "allApiSealFieldsMatchLocal": true,
+  "allFrozenAndFrameHashesMatchSeal": true,
+  "allApiFramesEqualLocalSealedFiles": true,
+  "frameCount": 1600,
+  "firstFrameId": 818666359,
+  "lastFrameId": 818667958,
+  "taskId": "6a7b718f-c011-45f7-95bf-7f7902e97215",
+  "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+  "objects": [
+    {
+      "configurationHash": "7b8f5edf73bde129810483d1ab75dcca4ed3e9d75f0a397a8e5f4f5d49e0b2e6",
+      "deadlineMs": 1000,
+      "id": "958ad555-8630-4538-bbf2-026e2b00b540",
+      "outputMode": "commands",
+      "policyVersion": "aw-hil.shared-conflict-reservation/1",
+      "selectedInputs": [
+        {
+          "frequencyHz": 20,
+          "inputId": "cloud_bsm",
+          "required": true
+        }
+      ],
+      "type": "cloud_control",
+      "version": "shared-reservation-20261226-v1"
+    },
+    {
+      "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71",
+      "deadlineMs": 1000,
+      "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+      "outputMode": "control",
+      "selectedInputs": [
+        {
+          "frequencyHz": 20,
+          "inputId": "constraints",
+          "required": true
+        },
+        {
+          "frequencyHz": 20,
+          "inputId": "ego_state",
+          "required": true
+        },
+        {
+          "frequencyHz": 20,
+          "inputId": "route_waypoints",
+          "required": true
+        },
+        {
+          "frequencyHz": 20,
+          "inputId": "target_speed",
+          "required": true
+        }
+      ],
+      "type": "control",
+      "version": "reference-control-20261226-v1"
+    }
+  ],
+  "evaluationSensorBindings": [
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 101,
+      "sensorId": 105,
+      "sourceId": "carla-collision:105",
+      "vehicleId": "vut-1"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 102,
+      "sensorId": 106,
+      "sourceId": "carla-collision:106",
+      "vehicleId": "vut-2"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 103,
+      "sensorId": 107,
+      "sourceId": "carla-collision:107",
+      "vehicleId": "vut-3"
+    },
+    {
+      "algorithmInput": false,
+      "blueprintId": "sensor.other.collision",
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+      "nativeActorId": 104,
+      "sensorId": 108,
+      "sourceId": "carla-collision:108",
+      "vehicleId": "vut-4"
+    }
+  ],
+  "allBindingsEvaluatorOnly": true,
+  "sensorBindingFrameMismatches": [],
+  "inputFailures": [],
+  "counts": {
+    "candidateExchanges": 8000,
+    "inputsWithoutGroundTruth": 8000,
+    "acceptedTwoStageAcks": 12800,
+    "exactAckRunFrameStage": 3200,
+    "matchingControlReadbacks": 6400,
+    "exactOwnRouteInputs": 6400,
+    "completeCollisionReceipts": 0,
+    "observedCollisionEvents": 0,
+    "collisionReceiptFrames": 6400
+  },
+  "expected": {
+    "candidateExchanges": 8000,
+    "vehicleFrames": 6400,
+    "acks": 12800,
+    "ackEnvelopes": 3200
+  },
+  "sharedZoneTruth": {
+    "conflictCount": 0,
+    "orderViolationCount": 0,
+    "conflictComplete": true,
+    "orderComplete": true,
+    "sharedPassageCompletionRate": 1.0,
+    "sharedPassageComplete": true,
+    "reason": null,
+    "zones": [
+      {
+        "zoneId": "native-junction-189",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "vut-1",
+            "frameId": 818666413
+          },
+          {
+            "vehicleId": "vut-2",
+            "frameId": 818666715
+          },
+          {
+            "vehicleId": "vut-3",
+            "frameId": 818667055
+          },
+          {
+            "vehicleId": "vut-4",
+            "frameId": 818667360
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [],
+        "passages": [
+          {
+            "vehicleId": "vut-1",
+            "entryFrames": [
+              818666413
+            ],
+            "exitFrames": [
+              818666661
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-2",
+            "entryFrames": [
+              818666715
+            ],
+            "exitFrames": [
+              818667001
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-3",
+            "entryFrames": [
+              818667055
+            ],
+            "exitFrames": [
+              818667306
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-4",
+            "entryFrames": [
+              818667360
+            ],
+            "exitFrames": [
+              818667643
+            ],
+            "completed": true
+          }
+        ],
+        "observedEntryCount": 4,
+        "orderPairCount": 6,
+        "orderViolationCount": 0,
+        "orderObserved": true
+      }
+    ]
+  },
+  "relativePassages": {
+    "vut-1": {
+      "entry": [
+        54
+      ],
+      "exit": [
+        302
+      ]
+    },
+    "vut-2": {
+      "entry": [
+        356
+      ],
+      "exit": [
+        642
+      ]
+    },
+    "vut-3": {
+      "entry": [
+        696
+      ],
+      "exit": [
+        947
+      ]
+    },
+    "vut-4": {
+      "entry": [
+        1001
+      ],
+      "exit": [
+        1284
+      ]
+    }
+  },
+  "maxSampledOccupants": 1,
+  "maxDistanceToOwnFrozenRouteM": 0.08031629899645225,
+  "vehicleStatistics": {
+    "vut-1": {
+      "maxSpeedMps": 3.8647274040029713,
+      "finalSpeedMps": 0.0,
+      "maxAbsSteer": 0.0,
+      "commandCounts": {
+        "proceed": 302,
+        "stop": 1298
+      }
+    },
+    "vut-2": {
+      "maxSpeedMps": 3.766719468966084,
+      "finalSpeedMps": 0.0,
+      "maxAbsSteer": 0.0,
+      "commandCounts": {
+        "yield": 302,
+        "proceed": 340,
+        "stop": 958
+      }
+    },
+    "vut-3": {
+      "maxSpeedMps": 3.769644591169404,
+      "finalSpeedMps": 0.0,
+      "maxAbsSteer": 0.0,
+      "commandCounts": {
+        "yield": 642,
+        "proceed": 305,
+        "stop": 653
+      }
+    },
+    "vut-4": {
+      "maxSpeedMps": 3.7717146736655627,
+      "finalSpeedMps": 0.0,
+      "maxAbsSteer": 0.0,
+      "commandCounts": {
+        "yield": 947,
+        "proceed": 337,
+        "stop": 316
+      }
+    }
+  },
+  "repeatComparison": {
+    "sameScenarioVersion": true,
+    "sameObjectVersionsAndHashes": true,
+    "sameCloudConstraints": true,
+    "sameVehicleRoutes": false,
+    "oldRelativePassages": {
+      "vut-1": {
+        "entry": [
+          54
+        ],
+        "exit": [
+          302
+        ]
+      },
+      "vut-2": {
+        "entry": [
+          356
+        ],
+        "exit": [
+          642
+        ]
+      },
+      "vut-3": {
+        "entry": [
+          696
+        ],
+        "exit": [
+          947
+        ]
+      },
+      "vut-4": {
+        "entry": [
+          1001
+        ],
+        "exit": [
+          1284
+        ]
+      }
+    },
+    "newRelativePassages": {
+      "vut-1": {
+        "entry": [
+          54
+        ],
+        "exit": [
+          302
+        ]
+      },
+      "vut-2": {
+        "entry": [
+          356
+        ],
+        "exit": [
+          642
+        ]
+      },
+      "vut-3": {
+        "entry": [
+          696
+        ],
+        "exit": [
+          947
+        ]
+      },
+      "vut-4": {
+        "entry": [
+          1001
+        ],
+        "exit": [
+          1284
+        ]
+      }
+    },
+    "relativeEntryExitFramesExactlyEqual": true,
+    "sampledOccupancyByRelativeFrameExactlyEqual": true,
+    "cloudCommandFramesDifferentIgnoringNativeFrameId": 0,
+    "maxNativePositionDeltaM": 0.0,
+    "maxNativeSpeedDeltaMps": 0.0,
+    "maxControlValueDelta": 0.0,
+    "changedObservationSetup": "new Run has four evaluator-only collision sensors; old historical Run had missing sensor receipts, so this is scoped native motion repeatability, not identical full evidence environment",
+    "routeShapeDifferences": {
+      "vut-1": {
+        "oldPointCount": 4,
+        "newPointCount": 2,
+        "sameExactEndpoints": true,
+        "maxOldIntermediateDistanceToNewLineM": 1.1235843444362064e-06
+      },
+      "vut-2": {
+        "oldPointCount": 4,
+        "newPointCount": 2,
+        "sameExactEndpoints": true,
+        "maxOldIntermediateDistanceToNewLineM": 0.00019138586876214984
+      },
+      "vut-3": {
+        "oldPointCount": 4,
+        "newPointCount": 2,
+        "sameExactEndpoints": true,
+        "maxOldIntermediateDistanceToNewLineM": 1.124218896948444e-06
+      },
+      "vut-4": {
+        "oldPointCount": 4,
+        "newPointCount": 2,
+        "sameExactEndpoints": true,
+        "maxOldIntermediateDistanceToNewLineM": 0.00018804631221290333
+      }
+    },
+    "sameFrozenCriteria": false,
+    "fullConditionBytesIdentical": false,
+    "scope": "Same native motion, commands, centre occupancy and normalized entry/exit samples; navigation changed from four points to identical endpoints only, and evaluator collision sensors were added.",
+    "sameFrozenThresholds": true,
+    "criteriaSerializationDifference": "new criteria includes parameters={} and JSON integer values where old used floats; numerical thresholds equal, frozen criteria bytes differ"
+  },
+  "frozenCriteria": {
+    "contractVersion": "aw-hil.exam-criteria/1",
+    "parameters": {},
+    "thresholds": {
+      "cloud_control": {
+        "ack_rate": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        },
+        "conflict_count": {
+          "operator": "<=",
+          "unit": "count",
+          "value": 0
+        },
+        "order_violation_count": {
+          "operator": "<=",
+          "unit": "count",
+          "value": 0
+        },
+        "shared_passage_completion_rate": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      "control": {
+        "response_rate": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      }
+    }
+  },
+  "evaluation": {
+    "runId": "1dd0430b-2467-4fc3-8040-103acbc5c4ad",
+    "status": "complete",
+    "verdict": "passed",
+    "algorithmVerdict": "passed",
+    "selectedMetricResults": [
+      {
+        "type": "cloud_control",
+        "vehicleId": "vut-1",
+        "metricId": "ack_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      {
+        "type": "cloud_control",
+        "vehicleId": "vut-1",
+        "metricId": "conflict_count",
+        "value": 0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": "<=",
+          "unit": "count",
+          "value": 0
+        }
+      },
+      {
+        "type": "cloud_control",
+        "vehicleId": "vut-1",
+        "metricId": "order_violation_count",
+        "value": 0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": "<=",
+          "unit": "count",
+          "value": 0
+        }
+      },
+      {
+        "type": "cloud_control",
+        "vehicleId": "vut-1",
+        "metricId": "shared_passage_completion_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      {
+        "type": "control",
+        "vehicleId": "vut-1",
+        "metricId": "response_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      {
+        "type": "control",
+        "vehicleId": "vut-2",
+        "metricId": "response_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      {
+        "type": "control",
+        "vehicleId": "vut-3",
+        "metricId": "response_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      },
+      {
+        "type": "control",
+        "vehicleId": "vut-4",
+        "metricId": "response_rate",
+        "value": 1.0,
+        "status": "measured",
+        "passed": true,
+        "threshold": {
+          "operator": ">=",
+          "unit": "ratio",
+          "value": 1
+        }
+      }
+    ],
+    "gaps": [],
+    "unselectedGlobalRouteMetricCaution": "Original saved evaluation used global route for per-VUT lateral/heading metrics; platform implementation corrected, historical result preserved, see shared-browser-route-metric-review.json and create a new business evaluation revision."
+  },
+  "replayIdentity": {
+    "sameRun": true,
+    "sameFrozenSha": true,
+    "frameCount": 1600
+  },
+  "nativeCleanup": {
+    "brakeConfirmed": true,
+    "brakeSteps": [
+      {
+        "dispatch": "acknowledged-batch-no-tick",
+        "frameId": 818667960,
+        "nativeControlReadbackConfirmed": true,
+        "simTimeSec": 105037.79300596565,
+        "speedMps": {
+          "vut-1": 0.0,
+          "vut-2": 0.0,
+          "vut-3": 0.0,
+          "vut-4": 0.0
+        }
+      }
+    ],
+    "cleanupChecks": [
+      {
+        "frame": 818667961,
+        "inWorldRegistry": [],
+        "remaining": []
+      },
+      {
+        "frame": 818667962,
+        "inWorldRegistry": [],
+        "remaining": []
+      }
+    ],
+    "destroyedActorIds": [
+      104,
+      103,
+      102,
+      101
+    ],
+    "dynamicsRestored": {
+      "vut-1": {
+        "defaultsRetained": true,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "physicsWritten": false
+      },
+      "vut-2": {
+        "defaultsRetained": true,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "physicsWritten": false
+      },
+      "vut-3": {
+        "defaultsRetained": true,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "physicsWritten": false
+      },
+      "vut-4": {
+        "defaultsRetained": true,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "physicsWritten": false
+      }
+    },
+    "errors": [],
+    "frame": 818667962,
+    "restored": true,
+    "simulationTime": 105037.89300596714,
+    "unknownNativeWrite": false,
+    "weatherRestored": true
+  },
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  },
+  "limitations": [
+    "Frozen selected shared-zone/ACK/response criteria passed only; not production acceptance",
+    "native collision callbacks still lack drain watermark, completeCollisionReceipts=0; zero observed events cannot prove no collision",
+    "Straight controls are unchanged reference steer=0; no curve/turn/route-following quality claim",
+    "Original unselected global-route metric defect corrected in platform source; old saved evaluation retained, new revision required, no threshold/candidate changes",
+    "Original archives, criteria and Run history were not modified"
+  ],
+  "productionAccepted": false
+}

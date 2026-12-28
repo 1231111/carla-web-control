@@ -3,9 +3,9 @@
   "owner": "modules/scene-editor/services/scene-editor-service/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "8739213e70d30b539092954f85a0a49711072a61970c72251237bb8bb647e243",
+      "sourceSha256": "498fe99785c64585b7e19b1d187910e602a23a9dd5c3eea2701452c2bbf67418",
       "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py",
-      "publishedSha256": "e302f8504c151e17ef2671f765707b3dc443e65fe806258534b652059784c7f4"
+      "publishedSha256": "d1c5eaf868c7ff4cf0f99f2bfc934c028c0b625729e4aee06ec4ce6fea2f1117"
     },
     "documents.py": {
       "sourceSha256": "9f5fb848c2f24d4f611ac4b77fd730a7dc68e6ec750473dd99cd089df2eaffc8",
@@ -28,15 +28,20 @@
       "publishedSha256": "038ec04c07329728873059bdf8847e538907955f95852637d3772df5005cc350"
     },
     "authoring_run_contract_v2.py": {
-      "sourceSha256": "038b803d030ee05898b78e0830bd0fd15797aff79d88de100b79f5b6395d4915",
+      "sourceSha256": "2ea05c897446d24248963cebd389088297e751a41ef8b112263b7eaf738127b7",
       "platformFile": "modules/platform/services/platform-api/modules/platform/modules/tasks/contracts/authoring_run_contract_v2.py",
-      "publishedSha256": "af72f520025298c6a133803e301c6288f689728e49f7f91139f9e06bb52fdef7"
+      "publishedSha256": "40fcfb749fccbc9b7dcf65b40ac49f3eb75e0bc4dce6b9ed145178b76aad6bad"
+    },
+    "official_scene_contract.py": {
+      "sourceSha256": "0b80e186f4d46e254fd2d9c6b44fdd5f9b82d9616c5cf5f3fb251787074822a7",
+      "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py",
+      "publishedSha256": "987626f18662edc2f2613b4776230d95f2233ff6a0abe8b7673833da9b91ff6b"
     }
   },
   "runtimeFiles": {
     "schemas.py": {
       "runtimeFile": "authoring_schema_v1.py",
-      "publishedSha256": "e302f8504c151e17ef2671f765707b3dc443e65fe806258534b652059784c7f4"
+      "publishedSha256": "d1c5eaf868c7ff4cf0f99f2bfc934c028c0b625729e4aee06ec4ce6fea2f1117"
     },
     "asset_frames.py": {
       "runtimeFile": "actor_asset_frames.py",
@@ -52,7 +57,11 @@
     },
     "authoring_run_contract_v2.py": {
       "runtimeFile": "authoring_run_contract_v2.py",
-      "publishedSha256": "f081033f730a3c3ffa67c91182cffe5ff40a81299e796bd43b0424fd434d12b9"
+      "publishedSha256": "241d70411f095a5a5ed407c743a890e07d89df914dcdadfc779ea1b2e9358ef2"
+    },
+    "official_scene_contract.py": {
+      "runtimeFile": "official_scene_contract.py",
+      "publishedSha256": "eb43373b80120f32c23b489bd2305fa2483ebe71c3a344279f034308db43ec37"
     }
   }
 }

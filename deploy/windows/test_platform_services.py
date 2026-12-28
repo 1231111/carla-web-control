@@ -1,7 +1,11 @@
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -153,6 +157,58 @@ class PlatformStartupTests(unittest.TestCase):
         self.assertEqual(overrides["AW_HIL_REQUIRE_PLATFORM_SESSION"], "1")
         with self.assertRaises(ValueError):
             services.management_spec(Path("repo"), Path("py"), "carla", "")
+
+    def test_uvicorn_entry_imports_shared_contracts_without_inherited_pythonpath(self):
+        # Match the launcher's service cwd and ``app.main:app`` import. A caller
+        # PYTHONPATH must not conceal a missing service bootstrap dependency.
+        service = Path(__file__).resolve().parents[2] / "modules/platform/services/platform-api"
+        code = ("import app.main; import cluster_runtime.transport; "
+                "assert '/api/v1/exam/input-catalog' in app.main.app.openapi()['paths']; "
+                "print('platform-import-ok')")
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        with tempfile.TemporaryDirectory() as data:
+            for name in ("MANAGEMENT", "SCENARIO", "REPLAY", "EVALUATION", "DATA_CENTER",
+                         "ACTOR_ASSET", "MODEL_STUDIO", "ALGORITHM_CENTER"):
+                environment["AW_HIL_" + name + "_DIR"] = str(Path(data) / name.lower())
+            result = subprocess.run([sys.executable, "-B", "-c", code], cwd=service,
+                                    env=environment, capture_output=True, text=True,
+                                    timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("platform-import-ok", result.stdout)
+
+    def test_platform_bootstrap_prefers_bundled_contracts_and_does_not_search_release_ancestors(self):
+        source = Path(__file__).resolve().parents[2] / "modules/platform/services/platform-api"
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            service = root / "modules/platform/services/platform-api"
+            for name in ("app", "modules/_shared", "cluster_runtime"):
+                (service / name).mkdir(parents=True)
+            shutil.copyfile(source / "app/__init__.py", service / "app/__init__.py")
+            shutil.copyfile(source / "modules/_shared/locations.py", service / "modules/_shared/locations.py")
+            (service / "run.sh").touch()
+            (root / "PRODUCT_SPEC.md").touch()
+            (root / "cluster_runtime").mkdir()
+            (root / "cluster_runtime/__init__.py").write_text("raise AssertionError('ancestor borrowed')")
+            (service / "cluster_runtime/__init__.py").write_text("bundled = True")
+            code = ("import app, cluster_runtime, sys; assert cluster_runtime.bundled; "
+                    "assert str(app.SOURCE_ROOT) not in sys.path")
+            result = subprocess.run([sys.executable, "-B", "-c", code], cwd=service,
+                                    env=environment, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            # A release missing its packaged contracts cannot borrow a copy
+            # from a coincidentally matching parent directory.
+            (root / "PRODUCT_SPEC.md").unlink()
+            (service / "cluster_runtime/__init__.py").unlink()
+            (service / "cluster_runtime").rmdir()
+            code = ("import app, importlib.util; assert app.SOURCE_ROOT is None; "
+                    "assert importlib.util.find_spec('cluster_runtime') is None")
+            result = subprocess.run([sys.executable, "-B", "-c", code], cwd=service,
+                                    env=environment, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_empty_engine_checks_proxy_identity_without_claiming_ego_bound_run(self):
         self.preflight()

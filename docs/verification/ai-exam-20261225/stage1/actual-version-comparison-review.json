@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "aw-hil.native-version-comparison-review/1",
+  "readOnly": true,
+  "baselineRunId": "ad5b35cc-99b9-47cd-8e6b-1c6a7907f896",
+  "candidateRunId": "446ffa35-9df3-4a62-b535-1a96d25e6f48",
+  "framesEach": 40,
+  "completedAndCleanupConfirmedBoth": true,
+  "archiveDigestsReverified": true,
+  "publishedComparisonMatchesIndependentRecomputation": true,
+  "conditionsSha256": "0f7733e9711daeb0411d9eff6101270d011ab9fa4d5ca008845b0abdec276028",
+  "scenarioVersionId": "1b94e340-9e66-4eb3-941c-cd17f2791c2f",
+  "scenarioExactlyEqual": true,
+  "sourceReuseReceiptVerified": true,
+  "frozenFilesUnchanged": true,
+  "candidateVersions": [
+    "comparison-reference-1",
+    "comparison-reference-2"
+  ],
+  "referenceSourceSha256": "7f951f9a04619593c9ff0dbde0c3cc2b6d6b4d6705ae7f76c568913440573413",
+  "sameReferenceSource": true,
+  "qualityVerdicts": {
+    "baseline": "passed",
+    "candidate": "passed"
+  },
+  "availableMetricsCompared": [
+    "heading_tracking_mae_rad",
+    "latency_p95_ms",
+    "lateral_tracking_rmse_m",
+    "native_apply_delay_frames",
+    "overshoot_mps",
+    "rejected_count",
+    "response_rate",
+    "speed_tracking_rmse_mps"
+  ],
+  "unavailableMetrics": [
+    "stop_distance_m"
+  ],
+  "performanceImprovementClaimed": false,
+  "productionAccepted": false,
+  "limitations": [
+    "Same reference source with different declared implementation versions demonstrates rerun/comparison workflow only.",
+    "Timing/native measurements belong to these two real Runs and do not establish comparative algorithm quality or production acceptance."
+  ]
+}

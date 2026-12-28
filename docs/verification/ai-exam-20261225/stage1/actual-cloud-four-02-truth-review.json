@@ -1,0 +1,687 @@
+{
+  "contractVersion": "aw-hil.cloud-native-truth-review/1",
+  "attempt": "cloud-four-02",
+  "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+  "sourceArchive": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\cloud-four-02\\archive.json",
+  "sourceSha256": "770e97ab816699799f2b9a330d4a0ffa039c3dcc9854819ff4213fb885b35a1d",
+  "verifiedFrozenAndFrameHashes": true,
+  "matchesPrivateSealed": true,
+  "nativeStatus": "completed",
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  },
+  "frameCount": 140,
+  "frameRange": [
+    13874550,
+    13874689
+  ],
+  "verifiedBlobReferences": 0,
+  "verifiedBlobBytes": 0,
+  "vehicles": [
+    {
+      "vehicleId": "VUT1",
+      "firstPosition": {
+        "x": -64.64412689208984,
+        "y": -24.470455169677734,
+        "z": 0.050336308777332306
+      },
+      "lastPosition": {
+        "x": -60.426395416259766,
+        "y": -24.484586715698242,
+        "z": 0.06090079993009567
+      },
+      "positionRange": {
+        "x": [
+          -64.64412689208984,
+          -60.426395416259766
+        ],
+        "y": [
+          -24.484586715698242,
+          -24.470455169677734
+        ],
+        "z": [
+          0.050336308777332306,
+          0.06500491499900818
+        ]
+      },
+      "distanceM": 4.218236500516352,
+      "speedRangeMps": [
+        0.0,
+        0.7925983951201078
+      ]
+    },
+    {
+      "vehicleId": "VUT2",
+      "firstPosition": {
+        "x": -87.62381744384766,
+        "y": -12.968125343322754,
+        "z": 0.021864673122763634
+      },
+      "lastPosition": {
+        "x": -91.8389663696289,
+        "y": -12.954646110534668,
+        "z": 0.00844740029424429
+      },
+      "positionRange": {
+        "x": [
+          -91.8389663696289,
+          -87.62381744384766
+        ],
+        "y": [
+          -12.968125343322754,
+          -12.954646110534668
+        ],
+        "z": [
+          0.005921556148678064,
+          0.026422426104545593
+        ]
+      },
+      "distanceM": 4.218088698918514,
+      "speedRangeMps": [
+        0.0,
+        0.8373938421568202
+      ]
+    },
+    {
+      "vehicleId": "VUT3",
+      "firstPosition": {
+        "x": -103.18020629882812,
+        "y": 14.43551254272461,
+        "z": -0.07206089794635773
+      },
+      "lastPosition": {
+        "x": -103.13192749023438,
+        "y": 18.63237190246582,
+        "z": -0.05872063338756561
+      },
+      "positionRange": {
+        "x": [
+          -103.18020629882812,
+          -103.13192749023438
+        ],
+        "y": [
+          14.43551254272461,
+          18.63237190246582
+        ],
+        "z": [
+          -0.07206089794635773,
+          -0.05872063338756561
+        ]
+      },
+      "distanceM": 4.197185759391844,
+      "speedRangeMps": [
+        0.0,
+        0.7823070897704986
+      ]
+    },
+    {
+      "vehicleId": "VUT4",
+      "firstPosition": {
+        "x": -110.96490478515625,
+        "y": -59.689117431640625,
+        "z": -0.0056670051999390125
+      },
+      "lastPosition": {
+        "x": -111.00939178466797,
+        "y": -64.0067367553711,
+        "z": -0.03414572402834892
+      },
+      "positionRange": {
+        "x": [
+          -111.00939178466797,
+          -110.96490478515625
+        ],
+        "y": [
+          -64.0067367553711,
+          -59.689117431640625
+        ],
+        "z": [
+          -0.03414572402834892,
+          -0.004720553755760193
+        ]
+      },
+      "distanceM": 4.318030557460442,
+      "speedRangeMps": [
+        0.0,
+        0.834167521568874
+      ]
+    }
+  ],
+  "entryRefs": [
+    {
+      "zoneId": "native-approach-1",
+      "vehicleId": "VUT1",
+      "frameId": 13874610,
+      "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+      "simTimeSec": 2269.7193836681545,
+      "position": {
+        "x": -63.33541488647461,
+        "y": -24.47408676147461,
+        "z": 0.05637837573885918
+      },
+      "previousFrameId": 13874609,
+      "previousPosition": {
+        "x": -63.36792755126953,
+        "y": -24.474002838134766,
+        "z": 0.05630364269018173
+      }
+    },
+    {
+      "zoneId": "native-approach-2",
+      "vehicleId": "VUT2",
+      "frameId": 13874610,
+      "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+      "simTimeSec": 2269.7193836681545,
+      "position": {
+        "x": -88.92888641357422,
+        "y": -12.964312553405762,
+        "z": 0.009022914804518223
+      },
+      "previousFrameId": 13874609,
+      "previousPosition": {
+        "x": -88.8960189819336,
+        "y": -12.964664459228516,
+        "z": 0.00681137852370739
+      }
+    },
+    {
+      "zoneId": "native-approach-3",
+      "vehicleId": "VUT3",
+      "frameId": 13874610,
+      "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+      "simTimeSec": 2269.7193836681545,
+      "position": {
+        "x": -103.1663818359375,
+        "y": 15.738509178161621,
+        "z": -0.06966855376958847
+      },
+      "previousFrameId": 13874609,
+      "previousPosition": {
+        "x": -103.166748046875,
+        "y": 15.706130981445312,
+        "z": -0.06978119164705276
+      }
+    },
+    {
+      "zoneId": "native-approach-4",
+      "vehicleId": "VUT4",
+      "frameId": 13874610,
+      "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+      "simTimeSec": 2269.7193836681545,
+      "position": {
+        "x": -110.97874450683594,
+        "y": -60.996665954589844,
+        "z": -0.009400097653269768
+      },
+      "previousFrameId": 13874609,
+      "previousPosition": {
+        "x": -110.97840881347656,
+        "y": -60.96395492553711,
+        "z": -0.009287762455642223
+      }
+    }
+  ],
+  "constraints": {
+    "allowedLanes": [],
+    "conflictZones": [
+      {
+        "id": "native-approach-1",
+        "polygon": [
+          {
+            "x": -63.3487390093063,
+            "y": -25.874616887392868,
+            "z": 0.0
+          },
+          {
+            "x": -61.948744413460304,
+            "y": -25.87850682338039,
+            "z": 0.0
+          },
+          {
+            "x": -61.94096454148526,
+            "y": -23.078517631688385,
+            "z": 0.0
+          },
+          {
+            "x": -63.340959137331254,
+            "y": -23.074627695700862,
+            "z": 0.0
+          }
+        ]
+      },
+      {
+        "id": "native-approach-2",
+        "polygon": [
+          {
+            "x": -88.91913636311094,
+            "y": -11.563552315905774,
+            "z": 0.0
+          },
+          {
+            "x": -90.31913095812834,
+            "y": -11.559662081718184,
+            "z": 0.0
+          },
+          {
+            "x": -90.32691142650353,
+            "y": -14.359651271753005,
+            "z": 0.0
+          },
+          {
+            "x": -88.92691683148612,
+            "y": -14.363541505940596,
+            "z": 0.0
+          }
+        ]
+      },
+      {
+        "id": "native-approach-3",
+        "polygon": [
+          {
+            "x": -101.76451709321013,
+            "y": 15.719132675313187,
+            "z": 0.0
+          },
+          {
+            "x": -101.74882447879766,
+            "y": 17.11904472321223,
+            "z": 0.0
+          },
+          {
+            "x": -104.54864857459576,
+            "y": 17.150429952037182,
+            "z": 0.0
+          },
+          {
+            "x": -104.56434118900823,
+            "y": 15.750517904138135,
+            "z": 0.0
+          }
+        ]
+      },
+      {
+        "id": "native-approach-4",
+        "polygon": [
+          {
+            "x": -112.37822870746454,
+            "y": -60.97358366169775,
+            "z": 0.0
+          },
+          {
+            "x": -112.39392113546747,
+            "y": -62.37349571168638,
+            "z": 0.0
+          },
+          {
+            "x": -109.59409703549021,
+            "y": -62.404880567692196,
+            "z": 0.0
+          },
+          {
+            "x": -109.57840460748729,
+            "y": -61.00496851770357,
+            "z": 0.0
+          }
+        ]
+      }
+    ],
+    "maxSpeedMps": 1.0,
+    "priorityOrder": [
+      "VUT1",
+      "VUT2",
+      "VUT3",
+      "VUT4"
+    ]
+  },
+  "measurement": {
+    "conflictCount": 0,
+    "orderViolationCount": null,
+    "conflictComplete": true,
+    "orderComplete": false,
+    "reason": "every zone needs at least two untied single entries from initially outside",
+    "zones": [
+      {
+        "zoneId": "native-approach-1",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "VUT1",
+            "frameId": 13874610
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [
+          "fewer-than-two-entering-vehicles"
+        ],
+        "observedEntryCount": 1,
+        "orderPairCount": 0,
+        "orderViolationCount": null,
+        "orderObserved": false
+      },
+      {
+        "zoneId": "native-approach-2",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "VUT2",
+            "frameId": 13874610
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [
+          "fewer-than-two-entering-vehicles"
+        ],
+        "observedEntryCount": 1,
+        "orderPairCount": 0,
+        "orderViolationCount": null,
+        "orderObserved": false
+      },
+      {
+        "zoneId": "native-approach-3",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "VUT3",
+            "frameId": 13874610
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [
+          "fewer-than-two-entering-vehicles"
+        ],
+        "observedEntryCount": 1,
+        "orderPairCount": 0,
+        "orderViolationCount": null,
+        "orderObserved": false
+      },
+      {
+        "zoneId": "native-approach-4",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "VUT4",
+            "frameId": 13874610
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [
+          "fewer-than-two-entering-vehicles"
+        ],
+        "observedEntryCount": 1,
+        "orderPairCount": 0,
+        "orderViolationCount": null,
+        "orderObserved": false
+      }
+    ]
+  },
+  "algorithmVerdict": "inconclusive",
+  "overallVerdict": "inconclusive",
+  "cloudMetrics": [
+    {
+      "algorithmId": "70938a73-ae2b-47ca-bbcd-c408d9819bff",
+      "implementationVersion": "transparent-bsm-reference-1",
+      "configurationHash": "3af1d3176d12a6c1840f6cf5a607c5242aea5a59e5d9e832aab1316318627951",
+      "vehicleId": "VUT1",
+      "type": "cloud_control",
+      "metricId": "ack_rate",
+      "unit": "ratio",
+      "value": 1.0,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "reason": null,
+      "frameRefs": [
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT1",
+          "frameId": 13874550,
+          "simTimeSec": 2266.719383623451
+        },
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT1",
+          "frameId": 13874689,
+          "simTimeSec": 2273.669383727014
+        }
+      ],
+      "details": {
+        "nativeAccepted": 560,
+        "nativeObserved": 560,
+        "expected": 560
+      },
+      "frameRefCount": 140
+    },
+    {
+      "algorithmId": "70938a73-ae2b-47ca-bbcd-c408d9819bff",
+      "implementationVersion": "transparent-bsm-reference-1",
+      "configurationHash": "3af1d3176d12a6c1840f6cf5a607c5242aea5a59e5d9e832aab1316318627951",
+      "vehicleId": "VUT1",
+      "type": "cloud_control",
+      "metricId": "conflict_count",
+      "unit": "count",
+      "value": 0,
+      "status": "measured",
+      "passed": null,
+      "threshold": null,
+      "reason": null,
+      "frameRefs": [
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT1",
+          "frameId": 13874550,
+          "simTimeSec": 2266.719383623451
+        },
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT4",
+          "frameId": 13874689,
+          "simTimeSec": 2273.669383727014
+        }
+      ],
+      "details": {
+        "source": "archived-native-ego-centre-samples",
+        "coordinate": "world-ENU-xy",
+        "boundary": "included",
+        "semantics": "per-zone vehicle-pair sampled occupancy episodes; not collision or swept-volume proof",
+        "samplePeriodSec": 0.05,
+        "zones": [
+          {
+            "zoneId": "native-approach-1",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT1",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-2",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT2",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-3",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT3",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-4",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT4",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          }
+        ]
+      },
+      "frameRefCount": 560
+    },
+    {
+      "algorithmId": "70938a73-ae2b-47ca-bbcd-c408d9819bff",
+      "implementationVersion": "transparent-bsm-reference-1",
+      "configurationHash": "3af1d3176d12a6c1840f6cf5a607c5242aea5a59e5d9e832aab1316318627951",
+      "vehicleId": "VUT1",
+      "type": "cloud_control",
+      "metricId": "order_violation_count",
+      "unit": "count",
+      "value": null,
+      "status": "unavailable",
+      "passed": null,
+      "threshold": null,
+      "reason": "every zone needs at least two untied single entries from initially outside",
+      "frameRefs": [
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT1",
+          "frameId": 13874550,
+          "simTimeSec": 2266.719383623451
+        },
+        {
+          "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+          "vehicleId": "VUT4",
+          "frameId": 13874689,
+          "simTimeSec": 2273.669383727014
+        }
+      ],
+      "details": {
+        "source": "archived-native-ego-centre-samples",
+        "coordinate": "world-ENU-xy",
+        "boundary": "included",
+        "semantics": "per-zone vehicle-pair sampled occupancy episodes; not collision or swept-volume proof",
+        "samplePeriodSec": 0.05,
+        "zones": [
+          {
+            "zoneId": "native-approach-1",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT1",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-2",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT2",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-3",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT3",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          },
+          {
+            "zoneId": "native-approach-4",
+            "pairEpisodes": [],
+            "entries": [
+              {
+                "vehicleId": "VUT4",
+                "frameId": 13874610
+              }
+            ],
+            "initiallyInsideVehicleIds": [],
+            "orderUnavailableReasons": [
+              "fewer-than-two-entering-vehicles"
+            ],
+            "observedEntryCount": 1,
+            "orderPairCount": 0,
+            "orderViolationCount": null,
+            "orderObserved": false
+          }
+        ]
+      },
+      "frameRefCount": 560
+    }
+  ],
+  "sourceFiles": {
+    "modules\\platform\\services\\platform-api\\modules\\platform\\modules\\evaluation\\domain\\cloud_conflict_truth.py": "774b99fa38bf2452f075c0b4f2311454d833375f1c3cb113fca3442e365dc4bf",
+    "modules\\platform\\services\\platform-api\\modules\\platform\\modules\\evaluation\\domain\\exam_evaluation.py": "70f02bd3fb1d6a430e265ddf2086dbaacfc47b1f9bbf9bd38aa82dd63a19ee72"
+  },
+  "limitations": [
+    "Four separate approach zones only; not a shared intersection stress Run.",
+    "Pair occupancy is sampled vehicle-centre ENU-xy geometry, not collisions or swept volumes.",
+    "Each zone needs at least two actual untied entries for priority-order measurement.",
+    "No physical HIL or production acceptance."
+  ],
+  "productionAccepted": false
+}

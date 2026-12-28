@@ -1,6 +1,70 @@
 # 假设与取舍 (docs/assumptions.md)
 
+## V1.2.96 · 编辑器原生引用与自制资产不能互相冒名
+
+当前缺口一按§78.48实施，尚未验收。官方内容寻址引用carla-native-完整manifestSHA@1将以真实目录版本和精确digest绑定，现有custom ID始终按原登记GLB语义处理，不允许省digest后由官方builder补值洗成native。不能只看carla-map、blueprint存在或前端前缀授予资格。原editor发布snapshot的scenarioId/versionId/document hash必须一路保留，考试独立publish的新UUID不算原版本闭环。
+
+原生引用无GLB时只作明确位姿标记，当前内置地图无几何预览也明确说明；不造官方相似模型/假道路。官方ego+未验证自制灯的完整文档应能保存发布，在正式任务预检/冻结按真实资格失败；旧缺ego保存422不算这个负例。标线原生未接入继续阻断，不制作新标线资产凑证据。普通operator SSO已实际进入编辑器，成功片段清理/路由时序补测属于既有身份流程修复，不改账号或会话权限。productionAccepted=false。
+
+本轮实际完整自制灯负例已保存发布并由页面/补充HTTP拒绝冻结，最先命中quality_review_missing；没有人工审核其质量或修改engine资格以凑后续门禁。原官方双车v2的两次真实Run均0正式帧准备失败，不能以预检/启动200替代正式运行。两相RELEASE回读补齐后实测NPC无制动仍由请求2变为物理步后1.71007144645；不能放宽0.05容差、补偿速度、更改v2或算法。旧失败帧未测控制/速度的限制保留，当前继续核CARLA速度初始化语义，缺口一未通过，不进三/四。
+
+追加第三轮178474…原生空挡确已回读manual=true/gear0，但速度与第二轮逐数值相同，候选实机失败/0正式帧；未测根因不能称发动机制动。现有一次性速度设置没有满足原门禁，停止继续策略试跑。源码/回归348项+74子测试通过并不改变该失败；原生F+1自动挡交接仅软件验、实机未到达。若新增真实准备段，必须先批准并升版冻结合同，明确原编辑生成/登记位姿、接地锚点、恢复和正式首帧实际位姿，不能默默接受漂移；原速度/位姿/安全门禁保持。不批准时继续阻断，不把阻断算正向业务通过。
+
+## V1.2.95 · 普通operator、可播放回放与当前门禁
+
+用户“继续完成业务流程”授权所需独立operator身份，原admin不改。补充随机凭据单独DPAPI/ACL，仅摘要进入启动策略，显式部署配置优先。普通平台角色operator已实际UI登录和owner档案核验，不能以admin的runRole=operator替代；旧管理员截图仍不计验收。进程环境未加装psutil核验，DPAPI跨用户/跨机未验，限制继续保留。
+
+官方SceneDocument本地文件导入属于已编辑官方蓝图文档的真实页面入口，不代表自制GLB/内容包生效；后端重新核原生来源，不依赖前端engineVerified宣称。文件取消、地图不符、过期及未配四车被测清单均阻断，不fallback。JSON按既有规范对象语义发布，不宣称保留空白/重复键等文件字节语义。
+
+原JSON索引不计可播放回放。现有simulation组件只读同Run/seal真实位姿、原生8角OBB投影、事件及final=false检查点；二维非录像/三维地图，仅冻结参与者几何覆盖，不为otherActorId=0虚构地图建筑。分页等待不跳帧，不插值，最多32帧缓存；服务端验证原件SHA，浏览器核引用/顺序，不用JS序列化冒充Python canonical摘要。
+
+三轮正式Run、296帧原件/页面评价、63PNG和17DOM、完整连续播放及暂停/切Run均独立验收通过，缺口二已收口，允许继续缺口一；[当前报告](verification/business-closure-20261228/business-closure-report.md)。新drop scene实际blocked、整体inconclusive；late原事件帧provisional-complete/no-collision-observed/final=false，交付后failed/insufficient，不把暂定状态写成先前最终passed。真实台架/强杀活跃网关自动恢复/自制内容包仍未验，productionAccepted=false，未提交推送。
+
+## V1.2.93 · 持久执行许可与恢复边界
+
+本次用户要求优化平台代码，先修正式Run生命周期公共风险，不开展后续业务缺口。原内部freeze幂等不等于再次执行许可：新claim携完整原冻结配置，在archive OS锁内不可覆盖发布Run/execution/world/配置SHA；仅首次acceptedtrue可写世界。旧已封存只读，旧未封存无新元数据即使0帧也保守待核。没有心跳、固定延迟或进程消失就推断可抢占的规则。
+
+不可变claim同时是Run/world的存储权威，release绑定原claim/冻结/seal摘要，独立核对真实清理和六项设置原始读回。原生未知或ACK未知不重发；写帧只读区分实际提交和已确认帧。公共legacy/reset/queued门禁对新鲜世界查询占用，紧急制动不持远端RPC锁；唯一simulation写进程仍是部署约束，archive跨进程锁不外推为多gateway所有手动控制的原子仲裁。明确legacy-only未配置考试归档的部署保持旧边界，切换配置不能被描述为已完成未确认运行对账。
+
+真实完成态重启和重复启动已验证；强杀活跃仿真进程后的原生清理/自动恢复仍未正式取证，代码不自动销毁未知对象或重放历史控制。[本轮报告](verification/run-lifecycle-20261227/report.md)与[证据索引](verification/run-lifecycle-20261227/evidence-index.json)分别列软件/真实证据。旧未封存盘点为0，仅新增本轮正式任务和准入/释放原件，不改旧档或账户。productionAccepted=false，普通用户验收仍待授权，不提交推送。
+
+## V1.2.92 · 正式事件负例与平台身份纠正（2026-12-27）
+
+本轮[最后三项报告](verification/four-gaps-20261225/gap2-final-closure-report.md)取代下方关于两条正式分支待证的中间状态。新独立108帧Run在start前冻结完整horizon/seed/来源，不截旧档；原生静态建筑接触产生唯一collision:ego事件、otherActorId=0，全部冻结ego/lead OBB对连续完整且分离。几何只覆盖冻结参与者，不据此声称原生建筑未接触。drop保留raw诊断但无已交付正证据，终判不足；late实际交付帧首次改为失败，前面的no-collision-observed是运行中暂定而非最终passed。原始payload/几何/阈值/算法不改。
+
+既有admin受保护文件声明的是运行权限operator；真实平台会话角色取自用户表，仍为admin，页面也显示管理员。此前将其称为普通用户验收身份不成立。本机Playwright真实页面已可用且七Run评价逐字段一致，但38份截图仅为管理员读取，不计普通用户通过。只有admin已配置登录凭据，缺真正普通平台身份；新增operator账户/独立随机凭据已提请用户确认，确认前不变更原有角色、密码或登录授权。用户最新允许“启动或查看”正式Run，不能将旧八组创建启动清单扩大为本次强制条件。
+
+逐帧检查点是评价专用派生记录，不是观测来源或合成心跳；必到分母仍来自冻结几何/灯/触发列表，碰撞事件源不加入分母。尚未交付的终态事件标pending，仅诊断并阻止通过；旧七档复评内容保持原样。两条正式分支已独立核验，普通用户页面证据未齐，gap2Accepted/productionAccepted=false；不进入缺口一，不提交推送。
+
+## V1.2.91 · 双路安全与正式事件注入的当前证据边界（2026-12-27）
+
+依据根总规格 §78.43–78.44 与用户最新要求，当前只验收缺口二。下方event-only/drain历史说明描述旧单路条件；现在冻结清单区分每帧必到几何/灯态/触发来源和事件来源，碰撞传感器不进每帧分母，仍保留真实绑定及独立事件诊断。连续完整几何无重叠、无已观察事件且无通道异常才可判零；不伪造CARLA回调水位或心跳，不从已收数量反推期望。
+
+用户已明确“碰撞失败，同时记录完整性不足”。任一路真实正证据优先保留失败；窗口内迟到接收原始事件，超限依据冻结的fail-and-insufficient；丢失与冲突副本只作原件诊断，不晋升为已交付真实事件；相同重复去重不改判。策略、注入配置、OBB来源/膨胀/阈值和seed均任务冻结，历史原件不补写，几何与算法不因注入改变。
+
+七个新策略正式Run及复核见[当前报告](verification/four-gaps-20261225/gap2-formal-injection-report.md)。当前drop仍有同帧另一真实事件及其他几何接触，故failed+不足；不能将它计为“整段无其他正接触证据→inconclusive”的正式验收。当前late场景已有几何正证据，不能编造先passed后翻转；这两条独立正式分支尚待补证，软件通过不替代。
+
+CUA及本地Chrome Computer Use均被工具URL允许性校验强制停止，未绕过限制。普通用户页面创建/启动、截图、页面/归档判定一致性仍未验证，需按[本机手动验收](verification/four-gaps-20261225/gap2-browser-acceptance.md)采集真实证据，不能从API数据制作页面截图。工具受限不等于页面产品失败或通过。
+
+`gap2Accepted=false`、`productionAccepted=false`，不进入缺口一，不提交不推送；真实台架、建模内容包、算法成绩和其他排除项继续不扩展。
+
 > 依据：`docs/PRODUCT_SPEC.md`（用户上传的《自动驾驶人工智能在环测试平台：Vibe Coding 产品开发规格书》v1.0）。本文件记录本次交付（Phases 0–3 + Demo 闭环）中所有与规格书的偏差与假设；凡未列出的，均按规格书执行。
+
+## V1.2.84 · 六类 AI 考试授权与证据边界（2026-12-25）
+
+最终补充：本轮不是只读招标审计，而是用户附件明确授权的实现/测试/正式Run。真实正式Run、参考候选质量和生产验收分别记录；当前本机官方CARLA1.0 NullRHI，没有真实域控制器/台架。碰撞callback缺排空水位、云控缺共享区域多车先后进入、主车未超车和参考感知质量不达标均不默认满足。原生灯hold显式冻结/写入/恢复timing，不声称恢复SDK不可设置的elapsed phase；未动其它灯state或freeze。源码与最终独立ZIP验证见[总报告](verification/ai-exam-20261225/implementation-report.md)。
+
+本轮直接依据用户完整 [实施附件](technical-design/ai-exam/平台基础能力详细设计-重构实施版-2026-12-25.md) 与根总规格 §78.37，不是旧规格关键词推导的新需求。允许在现有各功能模块补齐并新增 hil_gateway，阶段自验后继续；不回迁根 services、不重写技术基线、不提交推送、不改原业务历史数据。官方资产优先的独立官方场景合同不绕过自制资产原 v1/v2 的 GLB/Cook/原生审核门禁，也不把官方蓝图声称上传模型已进引擎。
+
+考试阈值来自任务明确冻结的 `aw-hil.exam-criteria/1`，评价不发明默认验收值。感知按冻结类别/世界ENU ROI/距离门限匹配原生车辆与行人真值，域外单列，不声称全世界或光学可见覆盖；没有静态障碍物完整真值时不宣称全部类别已测。缺目标分母、连续轨迹未来真值、恢复窗口、原生自车尺寸或实际 ACK 时对应指标 unavailable。
+
+单段规划等对象可依赖真正执行的同帧上游对象，任务用 `testedAlgorithmIds` 冻结受测对象子集（默认全部）；objects 内其余阶段明确为 support，不能用 ground-truth objects 冒充上游感知。所有 support 的版本、输出、同帧/时限与归档仍严格核验，拒绝支持输出时下游不能整体通过。评价仅对受测类型应用量化阈值，并单列 supportStages（tested=false）；执行过支持阶段不算该类型已独立测试验收。
+
+CARLA event-only 碰撞监听器没有原生逐帧 callback-drain watermark，健康监听器不能证明零碰撞；正事件仅构成已观测下界，下界已超阈值可判失败，否则不能作为完整总数通过。红灯零需同 Run 连续停止线/灯态观测。云控软件约束应用 ACK 与运行时报告的原生 F+1 回读 ACK 分开，归档进一步核对车端实际控制；ACK 文本不能自证原生冲突/通行顺序。
+
+控制器运行中替换须连续影子比较、冻结摘要、下一帧令牌、prepared 同帧输出、不可变事件与实际 candidate 应用/回读。新版本只影响事件生效后的对应车辆帧，不修改初始 frozen.json；影子输出不计为已执行控制。没有真实域控/电源/台架时 HIL 状态 blocked，仅软件/模拟合同验证不作 HIL 验收。
+
+本机 CARLA NullRHI 的物理/LiDAR/GNSS原生测试不代表相机渲染可用。已进行的失败 Run 保留原失败与清理回执，不能以尝试次数、夹具或软件协议绿色替代六类正式 Run/全栈/端到端/云控/最终用户验收。当前全部能力保持 `productionAccepted=false`；验证状态见 [本轮进度](progress.md) 与 `verification/ai-exam-20261225/` 各范围报告。
 
 ## 架构取舍
 - **A1 — 单 Vue 应用而非完整 monorepo。** 规格 §4.2 推荐 `apps/web-admin/ + apps/sim-workstation/ + services/* + packages/*` monorepo，并允许“若工具不擅长 monorepo，先单 Vue 应用，独立工作站入口和模块边界必须保留”。本次交付：一个 Vue 3 + TypeScript + Vite 应用（`apps/sim-workstation/`，路由 `/sim-workstation`，独立全屏窗口、无管理端侧栏）+ 一个 FastAPI 后端（`services/platform-api/`）。管理端（Screen A）不在本次范围；工作站与后端通过 REST + WebSocket 对接，模块边界保留：`SimulatorAdapter`（DemoAdapter / CARLAAdapter）与场景/任务 API 均在后端内部分离。
@@ -545,4 +609,20 @@
 真实射线落点是ENU z=0制作平面，不是道路表面或高架吸附。道路拖入保持整份OpenDRIVE原坐标，不能由Actor拖动反推整图平移/拼接已实现。本机新增登记既有自主设计交通灯GLB并实测拖入、移动、旋转和逐步撤销/重做；六类软件测试不冒充六类真实素材实测。行人/标线当前尚无本机登记原件，明确显示空库，不建假条目。新道路与新资产留可用，历史业务数据未改；无主车的验收草稿未保存，原校验保持。现场8010已发布，CARLA/8001及世界保持，productionAccepted=false。证据、测试与限制见[统一拖拽报告](verification/ai-exam-20261225/editor-usability/report.md)。
 
 ## V1.2.88 · 资源拖拽视觉与Actor组操作（2026-12-25）
+
 用户反馈已上线的资源列表不够简洁，并指出场景编辑要支持多个Actor一起拖动。无需更换拖拽合同或引擎接口：道路/Actor资源行改为两行紧凑样式，摘要仅展示前缀、完整摘要和具体不可用原因保留在title/辅助提示；视口工具条改成靠左窄分段形式。多选对象在任一已选Actor上整体移动，所有对象使用同一ENU增量并保留相对位姿，作为一次撤销事务。实际本机浏览器Ctrl点选两个灯Actor并组拖，两个位姿Δx≈-0.581702m、Δy≈-1.482897m一致；撤销后移除临时对象，没有保存草稿。详见[视觉与群组拖拽证据](verification/ai-exam-20261225/editor-usability/group-drag-evidence.json)。
+
+
+## V1.2.89 · 四项正式闭环的证据边界（2026-12-25 用户完整授权）
+
+按总规格§78.42直接在现有algorithm_center/cloud_control/data_storage/platform/scene-editor/simulation/hil_gateway实施、测试与报告，不再请求本轮重构许可，不另建平行模块、不提交不推送。simulation是唯一CARLA世界写者，真值仅评价/归档可用，输入勾选与错帧/超时/非法输出拒绝、安全停车保持；Redis token、既有权限及非固定产品admin密码保持。感知约16.9%召回率是算法成绩，不通过平台修复改算法或调阈值。
+
+制作资产可拖拽或GLB可显示，不等于原生执行资格。本机真实公开API目录当前只有未原生接入的交通灯，无自制engineVerified车辆；真实灯场景在缺主车处保存422，无新场景/版本/任务。不得把灯标成主车、造车辆/算法编号、改历史文档或替换官方相似模型取得正例。完整制作场景绑定未验证资产的公开冻结负例仍未到达，软件测试不替代该项验收。[真实API证据](verification/four-gates-20261225/gap1-public-api.md)。
+
+安全完整性需要来源可验证的逐帧收齐证明。当前CARLA event-only collision API不提供原生callback-drain watermark，CARLA receipt保持complete=false及native-collision-frame-watermark-unavailable；固定等待、队列空、自填水位、软件ACK、fixture-watermark不能补齐。缺完整回执返回证据不足，不能把零已观察事件写成无碰撞通过；正事件仍可作为已观察碰撞下界。[安全观测与超车复审](verification/four-gaps-20261225/safety-observation.md)。
+
+主车超车必须由真实被测规划/控制/端到端决策执行；原生阶段/净距/横移/回道判卷已补强，缺自主超车对象及两轮全过程正例仍blocked。四车中心点共享区时序可证明采样占用和顺序，不能据此推定完整车体扫掠或无碰撞；当前正式实测由唯一世界写者执行，结论与截图待[主报告](verification/four-gates-20261225/report.md)核对，不提前认定通过。
+
+正常公开API、正式CARLA Run、隔离真实协议服务、软件fixture、影子与真实台架分别标识，不相互顶替。无真实台架保持HIL blocked；建模内容包、140动力学、目标硬件性能不在本轮范围。缺件不通过放宽门禁处理，四项正式证据与用户签收全部满足前productionAccepted=false。保留此前历史记录，本段仅新增当前状态。
+
+2026-12-26正式取证补充：已通过生产公开入口执行12个新Run含失败尝试，碰撞正事件、零事件证据不足、主车放弃、共享四车及三故障停车均留同Run原件。四车浏览器链已走通，但两个正例路线4点与同首尾2点、criteria序列化不同，只声称运动/占区复现而非完整冻结条件字节一致。所有正式碰撞receipt仍complete=false；307条碰撞下界可判失败，0事件不可判无碰撞通过。完整安全水位、正式迟到/丢失、主车两轮超车及中止、自制资产完整链仍缺证据。STOP归档仅聚合回读确认+四车速度；超长聚合预算及seal响应/未知spawn回执风险在[最终报告](verification/four-gates-20261225/report.md)保留。productionAccepted=false，历史不改。

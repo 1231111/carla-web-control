@@ -51,6 +51,7 @@ const adminChildren: RouteRecordRaw[] = [
   page('tasks', '测试任务', tasksView),
   page('reports', '测评报告', () => import('./modules/reports/views/ReportsView.vue')),
   page('algorithms', '算法中心', () => import('./modules/algorithms/views/AlgorithmCenterView.vue')),
+  { path: 'ai-exam', name: 'ai-exam', component: () => import('./modules/algorithms/views/ExamCenterView.vue'), meta: { title: 'AI 考试', module: 'algorithms', requiresAuth: true } },
   page('resource-library', '车辆与环境', resourceView),
   page('projects', '项目', () => import('./modules/projects/views/ProjectsView.vue')),
   page('data-center', '数据中心', () => import('./modules/data-center/views/DataCenterPage.vue')),

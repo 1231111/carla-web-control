@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import re
+import uuid
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -51,11 +52,25 @@ def direct_peer(request):
         return None
 
 
-def create_app(settings=None, *, service=None, cluster=False):
+def create_app(settings=None, *, service=None, cluster=False, exam_service=None):
     control = service or ControlService(settings or Settings.load())
     cfg = control.settings
     if cluster and (cfg.mode != "production" or cfg.test_key):
         raise ValueError("Cross-host cloud control forbids isolated mode and injector credentials")
+    # Runtime packages carry cluster_runtime locally; source checkouts resolve
+    # it explicitly so the documented `python -m aw_cloud_control` still works.
+    import importlib.util
+    from pathlib import Path
+    import sys
+    if importlib.util.find_spec("cluster_runtime") is None:
+        directory = Path(__file__).resolve().parent.parent
+        spec = importlib.util.spec_from_file_location("_aw_cloud_exam_layout", directory / "source_layout.py")
+        layout = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(layout)
+        sys.path.insert(0, str(layout.shared_root().parent))
+    from .exam import ExamCloudControl
+    from .exam_api import build_exam_router
+    exam = exam_service or ExamCloudControl(cfg)
 
     async def watchdog():
         try:
@@ -63,13 +78,14 @@ def create_app(settings=None, *, service=None, cluster=False):
                 await asyncio.sleep(min(0.25, cfg.ack_timeout_ms / 2000))
                 if control.pending:
                     await asyncio.to_thread(control.expire)
+                await asyncio.to_thread(exam.expire)
         except Exception:
             control.journal.failed = True
             log.exception("cloud timeout watchdog stopped")
 
     @asynccontextmanager
     async def lifespan(_app):
-        with control.running():
+        with control.running(), exam.running():
             task = asyncio.create_task(watchdog())
             try:
                 yield
@@ -80,6 +96,7 @@ def create_app(settings=None, *, service=None, cluster=False):
 
     app = FastAPI(title="AW-HIL Cloud Control", lifespan=lifespan, docs_url=None,
                   redoc_url=None, openapi_url=None, redirect_slashes=False)
+    instance_id = str(uuid.uuid4())
 
     def authorize(request, key):
         if cluster:
@@ -97,6 +114,17 @@ def create_app(settings=None, *, service=None, cluster=False):
         check(control.ready and not control.journal.failed, "audit_unavailable", 503)
         return {"status": "ok", "mode": cfg.mode, "cloudVersion": CLOUD,
                 "policyVersion": POLICY, "productionAccepted": False}
+
+    @app.get("/internal/v1/capabilities")
+    async def capabilities(request: Request):
+        from cluster_runtime.transport import VERSION, VERSION_HEADER
+        authorize(request, cfg.admin_key)
+        check(request.headers.getlist(VERSION_HEADER.lower()) == [VERSION], "cluster_contract_version", 409)
+        ready = control.ready and not control.journal.failed and exam.ready and not exam.journal.failed
+        return JSONResponse({"service": "cloud-control", "instanceId": instance_id, "contractVersion": VERSION,
+            "contractVersions": [VERSION, "cloud_control/1", "aw-hil.cloud-exam-run/1"],
+            "features": ["cloud-control", "cloud-exam"], "ready": ready, "productionAccepted": False},
+            status_code=200 if ready else 503)
 
     async def process(request, run_id, operation):
         check(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,127}", run_id), "invalid_run_id")
@@ -122,5 +150,7 @@ def create_app(settings=None, *, service=None, cluster=False):
     async def dispatch(request: Request, run_id: str, operation: str):
         check(operation in ("inject", "schedule", "ack"), "unknown_operation", 404)
         return await process(request, run_id, operation)
+
+    app.include_router(build_exam_router(exam, authorize, cfg.admin_key))
 
     return app

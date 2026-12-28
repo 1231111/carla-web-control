@@ -1,0 +1,61 @@
+{
+  "contractVersion": "aw-hil.code-submission-preflight/1",
+  "stagedFiles": 454,
+  "allowlistExact": true,
+  "localDataOrCredentialsStaged": false,
+  "pythonChangedOrAddedParsed": 189,
+  "isolatedCheckoutFiles": 107,
+  "publishedContractsVerified": true,
+  "releaseSharedStamps": [
+    {
+      "path": "modules/algorithm_center/services/algorithm-service/release.json",
+      "sharedModules": 15
+    },
+    {
+      "path": "modules/cloud_control/services/cloud-control-service/release.json",
+      "sharedModules": 4
+    },
+    {
+      "path": "modules/data_storage/services/archive-service/release.json",
+      "sharedModules": 11
+    },
+    {
+      "path": "modules/data_storage/services/ingestion-service/release.json",
+      "sharedModules": 6
+    },
+    {
+      "path": "modules/data_storage/services/replay-service/release.json",
+      "sharedModules": 6
+    },
+    {
+      "path": "modules/data_storage/services/replication-service/release.json",
+      "sharedModules": 5
+    },
+    {
+      "path": "modules/hil_gateway/services/hil-gateway/release.json",
+      "sharedModules": 5
+    },
+    {
+      "path": "modules/platform/services/platform-api/release.json",
+      "sharedModules": 6
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/release.json",
+      "sharedModules": 19
+    }
+  ],
+  "allRequiredReleaseInputsInIndex": true,
+  "releaseInputCounts": {
+    "gateway": 172,
+    "platform-api": 393,
+    "algorithm-runtime": 48,
+    "cloud-control": 28,
+    "ingest": 21,
+    "replay": 19,
+    "replicate": 19,
+    "archive": 27,
+    "hil-gateway": 24
+  },
+  "productionAccepted": false,
+  "lineEndingMetadataOnly": true
+}

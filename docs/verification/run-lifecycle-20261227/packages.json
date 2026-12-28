@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-27T15:52:15.310516+00:00",
+  "scope": "three affected relocatable backend packages; outside repository source/manifest/import boundaries, no production launch",
+  "roles": [
+    {
+      "role": "gateway",
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\gateway.zip",
+      "sha256": "66df4c1202e9cbe0870f623428bd004d05b96790260501281236ac64173cfd9c",
+      "members": 172,
+      "extractedRoot": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\gateway-extracted",
+      "checkExitCode": 0,
+      "checkOutput": "{\"files\": 152, \"module\": \"simulation-service\", \"service\": \"gateway\", \"sharedContracts\": 19}",
+      "checkError": ""
+    },
+    {
+      "role": "platform-api",
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\platform-api.zip",
+      "sha256": "f8567521132a3f3b61bc881839b8897bb2eb3247d04c94a4fe9fb1ca47c10537",
+      "members": 393,
+      "extractedRoot": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\platform-api-extracted",
+      "checkExitCode": 0,
+      "checkOutput": "{\"service\": \"platform-api\", \"ownedRuntimeFiles\": 386, \"source\": \"service-local\", \"serviceStarted\": false}",
+      "checkError": ""
+    },
+    {
+      "role": "archive",
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\archive.zip",
+      "sha256": "5d005536530a19160482754fca907240c5f4d1950aae9f87294ca26c34dd7cb2",
+      "members": 27,
+      "extractedRoot": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\run-lifecycle-20261227\\archive-extracted",
+      "checkExitCode": 0,
+      "checkOutput": "{\"files\": 15, \"module\": \"archive-service\", \"service\": \"archive\", \"sharedContracts\": 11}",
+      "checkError": ""
+    }
+  ],
+  "productionAccepted": false
+}

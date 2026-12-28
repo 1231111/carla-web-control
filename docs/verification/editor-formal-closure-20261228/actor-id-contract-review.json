@@ -1,0 +1,64 @@
+{
+  "contractVersion": "aw-hil.editor-actor-id-contract-review/1",
+  "egoActorId": "actor-e63415dd-2e35-4047-8819-84c5160c3373",
+  "npcActorId": "actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a",
+  "finding": "formal single chain derives real identities from role; no literal-ego actor rewrite needed",
+  "readOnlyCodePaths": [
+    "ExamTasks.freeze doc actors role->tested_ids->roster/sources/geometry",
+    "ExamRuntime._execute role->egos keyed by actor ID->lease/NativeFrameCapture/evaluationSensorBindings/frame.vehicleId",
+    "AuthoringTransaction.prepare ego_specs[0].id->injected native handle",
+    "ExamRegistry.execute frame.vehicleId->lastFrames and exact output-header validation"
+  ],
+  "softwareBoundaries": [
+    {
+      "module": "platform",
+      "result": "1 passed",
+      "evidence": "actor-id-platform.xml",
+      "checks": [
+        "private saved/published original IDs/document hash",
+        "frozen safety roster/pairs and script refs",
+        "start forwards exact frozen plan"
+      ]
+    },
+    {
+      "module": "simulation",
+      "result": "1 passed",
+      "evidence": "actor-id-simulation.xml",
+      "checks": [
+        "production ExamRuntime/AuthoringTransaction/NativeFrameCapture with software native-interface fixture",
+        "two UUID actor IDs and two collision sensors",
+        "UUID per-frame algorithm request/output/capture/truth/geometry/frameReceipt",
+        "two archived frames, cleanup and original document unchanged"
+      ]
+    },
+    {
+      "module": "algorithm_center",
+      "result": "1 passed",
+      "evidence": "actor-id-algorithm.xml",
+      "checks": [
+        "real private subprocess worker",
+        "checked/leased process slot",
+        "arbitrary UUID vehicleId echoed and dynamic lastFrames key retained"
+      ]
+    }
+  ],
+  "backendSourceLockChangedFiles": [],
+  "testFiles": [
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_editor_actor_identity.py",
+      "sha256": "e39484e736019f1821d3dc23ce31613585bc52de895571e74a355717b86adfd0"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_editor_actor_identity.py",
+      "sha256": "95ea4e7546603b7d33ed603ef55acd75c325d5ee3a2a4b87e67fc9ed89914742"
+    },
+    {
+      "path": "modules/algorithm_center/services/algorithm-service/tests/test_editor_actor_identity.py",
+      "sha256": "bf2b310ca430848bc16593489df35a7b0671bd19319337e0f08c971ebd9c9dde"
+    }
+  ],
+  "businessSourceChanged": false,
+  "sceneOrTaskDataChanged": false,
+  "formalRunEvidence": false,
+  "productionAccepted": false
+}

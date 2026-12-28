@@ -1,0 +1,353 @@
+{
+  "contractVersion": "aw-hil.final-package-verification/1",
+  "verifiedAt": "2026-12-25T06:46:26.986788+00:00",
+  "productionAccepted": false,
+  "platform": "Windows x64 / Python3.12",
+  "cleanExtractedRoot": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld",
+  "dependencyVerification": {
+    "existingIndependentVenvRoot": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw",
+    "reusedEnvironments": 6,
+    "systemSitePackages": false,
+    "newDependencyInstallations": 0,
+    "method": "each role interpreter ran deploy/check.py, isolated full application/helper imports and pip check; PYTHONPATH empty, no repository source in imported module paths"
+  },
+  "sourceManifestMutations": false,
+  "packagePolicy": "only manifest release inputs; clusterRuntime SHA validated; source marker/tests/local data excluded",
+  "roles": {
+    "platform-api": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\platform-api.zip",
+      "sha256": "49336bd66d41b031ddaff1ae6d0b05308cc222c325af0f187e72c19b7a6e531a",
+      "bytes": 608506,
+      "members": 391,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\platform-api",
+      "manifestSha256": "e8b8fbf5bcc84edbcd6723f130ac416fc81c73af18e045c26c538ac61f40fac3",
+      "rebuilt": false,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\platform-api\\Scripts\\python.exe",
+      "importsRequested": [
+        "app.main",
+        "modules.platform.modules.tasks.api.exam",
+        "modules.platform.modules.evaluation.domain.exam_evaluation",
+        "modules.platform.modules.evaluation.domain.script_evaluation",
+        "modules.platform.modules.evaluation.domain.exam_comparison",
+        "modules.platform.modules.evaluation.domain.cloud_conflict_truth"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "{\"service\": \"platform-api\", \"ownedRuntimeFiles\": 385, \"source\": \"service-local\", \"serviceStarted\": false}\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"app.main\", \"modules.platform.modules.tasks.api.exam\", \"modules.platform.modules.evaluation.domain.exam_evaluation\", \"modules.platform.modules.evaluation.domain.script_evaluation\", \"modules.platform.modules.evaluation.domain.exam_comparison\", \"modules.platform.modules.evaluation.domain.cloud_conflict_truth\"], \"moduleCount\": 707}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "d66e83f5ddb57328fafb1ec1f59a3fdda2ad2b13792c1daab46a97857da08178",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    },
+    "gateway": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\gateway.zip",
+      "sha256": "cfb489c729987e9572ce4ea6967a7651a482e24aa1d9623caaff66459d26ecb5",
+      "bytes": 527500,
+      "members": 171,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\gateway",
+      "manifestSha256": "3159e6e894ade7dc5a79457cdca0af526f7c9103deabe80e175141508d6c01d0",
+      "rebuilt": false,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\gateway\\Scripts\\python.exe",
+      "importsRequested": [
+        "main",
+        "application.runtime.exam_sensor_preflight",
+        "application.runtime.exam_signal_observation",
+        "application.runtime.exam_switching_runtime"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "{\"files\": 152, \"module\": \"simulation-service\", \"service\": \"gateway\", \"sharedContracts\": 18}\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"main\", \"application.runtime.exam_sensor_preflight\", \"application.runtime.exam_signal_observation\", \"application.runtime.exam_switching_runtime\"], \"moduleCount\": 548}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "12131a31db209847c925a24b5759621240fd01de5ad9ec89bcdab59b437f6fd5",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "archive_reader": "980caf26ae28a64f154311e15d438dc1a23ae025dba9cbbfeaa14db115561759",
+          "braking_contract": "6b29991e9778140006ff17d2efe57375c3345fae149a01ecc023289e54b6a7ff",
+          "braking_policy": "a1d8ceabd2e35547409ae3ef94b51d02c3ca94ba9959dfb8a9f11986efa3f68e",
+          "camera_geometry": "f5a4421549bf14b1dc291c885784efe1805e32ec185a8e721942a3bbf2b13e83",
+          "camera_ipc": "f60e99f8082c9f4e5aa2a1e16c1d6acaf3c943ace55a2e202a6876ac128323d3",
+          "camera_profiles": "6d2c5b52e3e4213dd06add588315478c801283cc5f7cfb2bfea4d09fc4cf8098",
+          "camera_wire": "f8048bad1f47b5b3f2b82cdf2546f9b3b036030c86b45bb1cef75c82b098283b",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
+          "frame_channel_pb2": "825381d564b777127634fb28c98f0c8db99f80649014cd32406bcb732110d3a8",
+          "frame_channel_pb2_grpc": "74fd17a1c76624dfb78d53b66d6a39e8def818ece139a268a9466d77fa7fd3bc",
+          "grpc_frame": "1e919e8d9797f43c9bd077b04675604a3992b3a9122bf974b11e174800d2c5a3",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "packet_files": "3009403e1e0bb240f4b8f4d97e0736f4b0b2a99a1559166c7661d3869e9c3ff7",
+          "raw": "6ebd9bcdabc836d107fe86ad867ede78d91f59e0d53da4b9a1823f90579bb266",
+          "raw_contracts": "2d6e54efa02f7e6ad379a7274b7a009b276ff05d0badf4fa4345e55572e4e802",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    },
+    "algorithm-runtime": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\algorithm-runtime.zip",
+      "sha256": "e05c681405f97e5b26e08ee1c946bf19a49ebb84815fa9bdc05ac065c71af112",
+      "bytes": 36844473,
+      "members": 48,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\algorithm-runtime",
+      "manifestSha256": "5982b94cff056fa04ba01745913860c4ea1c225bdf1ce78eb4dbf9f2424e28b6",
+      "rebuilt": true,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\algorithm-runtime\\Scripts\\python.exe",
+      "importsRequested": [
+        "main",
+        "application.exam_switching",
+        "infrastructure.exam_adapters",
+        "cluster_runtime.hil_evidence"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "{\"files\": 32, \"module\": \"algorithm-service\", \"service\": \"algorithm-runtime\", \"sharedContracts\": 15}\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"main\", \"application.exam_switching\", \"infrastructure.exam_adapters\", \"cluster_runtime.hil_evidence\"], \"moduleCount\": 381}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "b90c9436433a30afce65e5729220cf9fda3c61c581eca819ba90f5a3803eeec8",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "braking_contract": "6b29991e9778140006ff17d2efe57375c3345fae149a01ecc023289e54b6a7ff",
+          "braking_policy": "a1d8ceabd2e35547409ae3ef94b51d02c3ca94ba9959dfb8a9f11986efa3f68e",
+          "camera_geometry": "f5a4421549bf14b1dc291c885784efe1805e32ec185a8e721942a3bbf2b13e83",
+          "camera_ipc": "f60e99f8082c9f4e5aa2a1e16c1d6acaf3c943ace55a2e202a6876ac128323d3",
+          "camera_profiles": "6d2c5b52e3e4213dd06add588315478c801283cc5f7cfb2bfea4d09fc4cf8098",
+          "camera_wire": "f8048bad1f47b5b3f2b82cdf2546f9b3b036030c86b45bb1cef75c82b098283b",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
+          "frame_channel_pb2": "825381d564b777127634fb28c98f0c8db99f80649014cd32406bcb732110d3a8",
+          "frame_channel_pb2_grpc": "74fd17a1c76624dfb78d53b66d6a39e8def818ece139a268a9466d77fa7fd3bc",
+          "grpc_frame": "1e919e8d9797f43c9bd077b04675604a3992b3a9122bf974b11e174800d2c5a3",
+          "hil_evidence": "425bbf187483e35b11f5f287f1fcaf32ab11bb6a2ff7dd92ad4118601aaf2240",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    },
+    "archive": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\archive.zip",
+      "sha256": "ffabac0a52db3476a319ab3fd76ebfafb17d06d4e2baf6f0ea08c137d9192d84",
+      "bytes": 46319,
+      "members": 26,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\archive",
+      "manifestSha256": "8d57077f573e381b0625b08fd16a4e86682257133d0445c67234152b8d7f18cb",
+      "rebuilt": false,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\archive\\Scripts\\python.exe",
+      "importsRequested": [
+        "main",
+        "cold_archive.exam_archive",
+        "cluster_runtime.hil_evidence"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "{\"files\": 15, \"module\": \"archive-service\", \"service\": \"archive\", \"sharedContracts\": 10}\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"main\", \"cold_archive.exam_archive\", \"cluster_runtime.hil_evidence\"], \"moduleCount\": 363}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "d85b540b65d89958a5f651fbea309b6db4b8f8b7effb171e2b82933b30b0618f",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "data_http": "ea045b04e1dae18cd3b23a18b038260235b088fa49476f663fea159602545210",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
+          "hil_evidence": "425bbf187483e35b11f5f287f1fcaf32ab11bb6a2ff7dd92ad4118601aaf2240",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "packet_files": "3009403e1e0bb240f4b8f4d97e0736f4b0b2a99a1559166c7661d3869e9c3ff7",
+          "raw": "6ebd9bcdabc836d107fe86ad867ede78d91f59e0d53da4b9a1823f90579bb266",
+          "raw_contracts": "2d6e54efa02f7e6ad379a7274b7a009b276ff05d0badf4fa4345e55572e4e802",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    },
+    "cloud-control": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\cloud-control.zip",
+      "sha256": "7c5412389643210b3260c5cd900029003e86ed14f1fd235b4be52a7213695661",
+      "bytes": 41270,
+      "members": 25,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\cloud-control",
+      "manifestSha256": "b18d49e20e521de18243e6c9b3e369ee0be843013bda9fed4e43e15b8dd8b493",
+      "rebuilt": false,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\cloud-control\\Scripts\\python.exe",
+      "importsRequested": [
+        "main",
+        "aw_cloud_control.exam"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "{\"files\": 20, \"module\": \"cloud-control-service\", \"service\": \"cloud-control\", \"sharedContracts\": 4}\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"main\", \"aw_cloud_control.exam\"], \"moduleCount\": 359}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "4f427f70216f536a0fd69328bcee0e1ba4fbb35ef33c54f66eb94b02e12b359b",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    },
+    "hil-gateway": {
+      "zip": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\packages\\hil-gateway.zip",
+      "sha256": "18449aba0ecfb36b8b3f019965f9ff9495ba735006afc6212cba22c58789057c",
+      "bytes": 39853,
+      "members": 24,
+      "extracted": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\hil-gateway",
+      "manifestSha256": "b9319a0227bb35a702950820ff32cb125e9516c2b99cfd97216e84bbefde2544",
+      "rebuilt": true,
+      "freshInterpreter": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-offline-dependencies-r89r0akw\\hil-gateway\\Scripts\\python.exe",
+      "importsRequested": [
+        "main",
+        "contracts.can_mapping",
+        "infrastructure.can_transport",
+        "cluster_runtime.hil_evidence"
+      ],
+      "deploy": {
+        "exitCode": 0,
+        "stdout": "HIL source/deployment boundary: ok; real hardware acceptance blocked\n",
+        "stderr": ""
+      },
+      "imports": {
+        "exitCode": 0,
+        "stdout": "{\"isolated\": true, \"imports\": [\"main\", \"contracts.can_mapping\", \"infrastructure.can_transport\", \"cluster_runtime.hil_evidence\"], \"moduleCount\": 366}\n",
+        "stderr": ""
+      },
+      "requirements": {
+        "exitCode": 0,
+        "stdout": "No broken requirements found.\n",
+        "stderr": ""
+      },
+      "sourceSnapshotSha256": "16b79bb1cead9983c21ca7e6340b46589de9cfb11e8d598d840044b18592087b",
+      "clusterRuntime": {
+        "version": "aw-hil.cluster/1",
+        "sha256": {
+          "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+          "exam_contracts": "9291e852310b39d6cb9891bc6e5d819675635dc928fe468d9850ae8a9ea3a179",
+          "hil_evidence": "425bbf187483e35b11f5f287f1fcaf32ab11bb6a2ff7dd92ad4118601aaf2240",
+          "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+          "transport": "f678980d57add51ff4461cd2eb3935e16c4c6b54cfbc034e1b7d19d6c9635fd8"
+        }
+      },
+      "sourceFilesMatchAtFinalization": true
+    }
+  },
+  "runtimeVerification": {
+    "platformFullAppImport": {
+      "exitCode": 0,
+      "stdout": "platform app and exam/HIL facade imports isolated: ok\n",
+      "stderr": "",
+      "stateRoot": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-clean-packages-_2v4qdld\\private-validation"
+    },
+    "hilGateway": {
+      "extractedEntry": true,
+      "realLoopbackMutualTls": true,
+      "deviceListRead": true,
+      "physicalHardware": false
+    },
+    "cloudExam": {
+      "extractedEntry": true,
+      "realLoopbackMutualTls": true,
+      "bindingFrameConstraintAndNativeAckClose": true,
+      "fixtureRunId": "clean-package-exam",
+      "fixtureNativeReadbackIsNotCarlaEvidence": true,
+      "auditHash": "5568ee582aaf4f8e533da56aab7008591a27a1fd148852d81887b631a7b98741"
+    },
+    "algorithmArchiveExamTls": {
+      "test": "modules/data_storage/services/archive-service/tests/test_exam_tls.py",
+      "passed": 1,
+      "seconds": null,
+      "extractedServices": [
+        "algorithm-runtime",
+        "archive"
+      ],
+      "checks": "actual worker register/check/lease/exchange; archive freeze/frame/seal/read; sensor credential read denial; release"
+    },
+    "signedCloudTls": {
+      "test": "deploy/cluster/test_cloud_tls.py",
+      "passed": 1,
+      "seconds": null,
+      "extractedService": "cloud-control",
+      "checks": "client certificate required; Bearer/version proxy gates; signed four-VUT frame and ACK; authenticated query"
+    },
+    "nativeWorldAccessed": false
+  },
+  "limits": [
+    "Fresh imports and loopback mTLS are deployment/protocol checks, not production acceptance.",
+    "Six existing independent dependency environments were reused; no pip reinstall or version changes in this final verification.",
+    "CARLA SDK target version and GPU hosts, physical HIL, Linux/Docker deployment and remote network latency remain separate gates.",
+    "A real local immutable Redis/BusyBox protocol container was exercised; it is not a production algorithm or cross-host performance proof."
+  ],
+  "additionalValidation": {
+    "containerProtocol": "../stage1/container-local/report.md",
+    "canSixFieldEcho": "../stage1/can-header-six-final.txt",
+    "extractedMutualTls": "../stage1/extracted-mtls-final.txt"
+  }
+}

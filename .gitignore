@@ -40,6 +40,8 @@ modules/platform/services/platform-api/app/data/
 modules/platform/services/platform-api/data/
 modules/algorithm_center/data/
 modules/simulation/services/simulation-service/data/
+# 独立服务的本机运行档案、锁与执行状态
+modules/*/services/*/data/
 
 # 本地招标文本与启动脚本（不入库）
 _tender_doc_readable*.txt

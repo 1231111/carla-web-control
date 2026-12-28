@@ -27,8 +27,9 @@ def main():
         raise ValueError("AW_HIL_ARCHIVE_DIR must name an absolute private directory")
     token = token_from_env("AW_HIL_ARCHIVE_TOKEN_FILE")
     read_token = token_from_env("AW_HIL_ARCHIVE_READ_TOKEN_FILE")
+    sensor_token = token_from_env("AW_HIL_ARCHIVE_SENSOR_TOKEN_FILE") if os.environ.get("AW_HIL_ARCHIVE_SENSOR_TOKEN_FILE") else None
     with own_directory(root, "archive"):
-        serve(create_app(root, token, read_token), default_port=18106)
+        serve(create_app(root, token, read_token,sensor_token=sensor_token), default_port=18106)
 
 
 if __name__ == "__main__":

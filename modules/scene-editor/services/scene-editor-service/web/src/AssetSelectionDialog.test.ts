@@ -44,7 +44,7 @@ describe('inline exact participant asset library', () => {
     expect(all(root).some(row => row.props.role === 'dialog' || row.props['aria-modal'])).toBe(false)
     expect(rows(root)[0].props.draggable).toBe(false); expect(text(rows(root)[0])).toContain('先选车辆角色')
     expect(rows(root)[0].props.title).toContain('请先明确选择车辆角色')
-    const roleSelect = all(root, 'select')[0]; roleSelect.props['onUpdate:modelValue']('traffic'); await settle()
+    const roleSelect = all(root, 'select').find(row => row.props['aria-label'] === '制作对象角色')!; roleSelect.props['onUpdate:modelValue']('traffic'); await settle()
     expect(rows(root)[0].props.draggable).toBe(true)
     expect(text(rows(root)[0])).toContain(record.source.sha256.slice(0, 12))
     expect(text(rows(root)[0])).not.toContain(record.source.sha256)
@@ -59,6 +59,7 @@ describe('inline exact participant asset library', () => {
     const record = asset(kind), onChoose = vi.fn(), { root } = mount({ assets: [record], inline: true, onChoose })
     const role = kind === 'pedestrian' || kind === 'cyclist' ? 'traffic' : 'static'
     expect(rows(root)[0].props.draggable).toBe(true)
+    if (kind === 'road-marking') expect(text(rows(root)[0])).toContain('原生未接入')
     const transfer = data(); rows(root)[0].props.onDragstart({ dataTransfer: transfer, preventDefault: vi.fn() })
     expect(JSON.parse(transfer.setData.mock.calls[0][1]).role).toBe(role)
     calls.load.mockResolvedValue(record); rows(root)[0].props.onClick(); await settle()
@@ -80,7 +81,7 @@ describe('inline exact participant asset library', () => {
     const record = asset('obstacle'), older = { ...record, version: 1, source: { ...record.source, sha256: 'b'.repeat(64) } }, onChoose = vi.fn()
     const { root } = mount({ assets: [record], inline: true, onChoose })
     calls.load.mockResolvedValueOnce(record); rows(root)[0].props.onClick(); await settle()
-    const versions = all(root, 'select')[2]
+    const versions = all(root, 'select').find(row => row.props['aria-label'] === '制作资产精确版本')!
     versions.props['onUpdate:modelValue'](1); calls.load.mockResolvedValueOnce(older); versions.props.onChange(); await settle()
     const transfer = data(); rows(root)[0].props.onDragstart({ dataTransfer: transfer, preventDefault: vi.fn() })
     expect(JSON.parse(transfer.setData.mock.calls[0][1])).toMatchObject({ assetId: record.assetId, version: 1, sourceSha256: 'b'.repeat(64), role: 'static' })
@@ -98,7 +99,7 @@ describe('inline exact participant asset library', () => {
 
   it('filters the existing kind catalog and reports the real empty state without placeholders', async () => {
     const { root } = mount({ assets: [asset(), asset('traffic-light')], inline: true })
-    all(root, 'select')[1].props['onUpdate:modelValue']('traffic-light'); await settle()
+    all(root, 'select').find(row => row.props['aria-label'] === '制作资产分类')!.props['onUpdate:modelValue']('traffic-light'); await settle()
     expect(rows(root)).toHaveLength(1); expect(text(rows(root)[0])).toContain('traffic-light')
     const empty = mount({ assets: [], inline: true }).root
     expect(rows(empty)).toHaveLength(0); expect(text(empty)).toContain('尚无已登记资产')

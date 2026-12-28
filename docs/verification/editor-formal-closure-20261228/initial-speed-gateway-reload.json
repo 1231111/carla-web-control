@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-27T20:19:46.419820+00:00",
+  "operation": "initial-speed-reviewed-gateway-only-reload",
+  "oldPid": 39044,
+  "worldId": "14285400470314357154",
+  "sourceLockSha256": "3fffd112c66f9eb19d9dbb79af247a074b111527fa166cc3fbf024eb06fc00d5",
+  "preservedPorts": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "8000": [
+      2768
+    ],
+    "8010": [
+      9460
+    ],
+    "18101": [
+      28888
+    ],
+    "18102": [
+      18936
+    ],
+    "18106": [
+      30212
+    ],
+    "18107": [
+      39344
+    ],
+    "5173": [
+      25924
+    ]
+  },
+  "productionAccepted": false,
+  "status": "gateway-ready",
+  "newPid": [
+    39244
+  ],
+  "historyFilesUnchanged": 334,
+  "credentialsUnchanged": true,
+  "untouchedRoleRecordsUnchanged": true,
+  "worldRetained": true
+}

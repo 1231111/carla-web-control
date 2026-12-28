@@ -109,10 +109,11 @@ def bind__load_persisted_scenarios(_runtime):
 
 
 def bind__validate_scene_assets(_runtime):
-    def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
+    def _validate_scene_assets(snapshot: dict | None, *, verify_files=True, native_source=None) -> None:
         """Authored scenes reference exact registered versions; no silent substitute."""
         try:
-            _runtime._actor_asset_registry.validate_scene(snapshot, require_frame=verify_files, verify_files=verify_files)
+            _runtime._actor_asset_registry.validate_scene(snapshot, require_frame=verify_files, verify_files=verify_files,
+                                                          native_source=native_source)
             if verify_files:
                 doc = (((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
                 road = (doc or {}).get('road') if type(doc) is dict else None

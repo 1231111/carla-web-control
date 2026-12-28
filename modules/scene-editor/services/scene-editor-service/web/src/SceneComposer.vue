@@ -21,6 +21,8 @@ import { assetKindLabels, getAssetVersion, loadAssetBytes, useActorAssets, valid
 import { addActor, alignActors, bindActorAsset, composerDraft, copyActors, createComposerState, editScene, forkComposer, moveActors, normalizeActor,
   removeActors, selectActors, setActorRoute, setRoad, undo, redo, updateActor, validateComposer, beginLegacyMigration, finishMigration,
   resolveMigrationActor, setMigrationActor, setMigrationFields, resetComposer, installScript, updateScript, type ComposerState, type SceneActor, type ScenePose, type MigrationActorDraft } from './sceneComposer'
+import { bindNativeRoad, addNativeActor, initializeNativeScript } from './sceneComposer'
+import { nativeDocument, nativeReference, type NativeAssetCatalog, type NativeAssetRef } from './nativeAssets'
 import { isSceneRecord } from './sceneDocument'
 import { loadComposerDocument, saveComposerDocument, saveComposerAsNew, publishComposerDocument } from './sceneDocumentApi'
 import { deriveRoadFriction, loadSavedRoad } from './sceneRoadBinding'
@@ -32,6 +34,10 @@ import { hasActorDrag, readActorDrag } from './actorDragTransfer'
 
 // Treat the root as an object to avoid Vue recursively expanding arbitrary archived JSON in its TypeScript unwrap type.
 const state = reactive<object>(createComposerState()) as ComposerState, catalog = useActorAssets(), exactAssets = shallowRef<ActorAssetRecord[]>([]), roadPreview = shallowRef<RoadPreviewData | null>(null)
+// A marker projects the versioned document, not a current-world qualification or model.
+// Historical readback stays independent of the live CARLA catalog.
+const nativeActorIds = computed(() => nativeDocument(state) ? state.actors.filter(nativeReference).map(actor => actor.id) : [])
+const nativeMaterialNote = computed(() => nativeDocument(state) ? ' μ仅为设计字段，原生地图材料未读回/未应用，运行保持NATIVE_DEFAULTS。' : '')
 const router = useRouter()
 const standardTarget = computed(() => '/compose-standard' + (state.session.scenarioId ? '?scenarioId=' + encodeURIComponent(state.session.scenarioId) + (state.session.versionId ? '&versionId=' + encodeURIComponent(state.session.versionId) : '') : ''))
 function navigate(path: string) { closeMenu(); void router.push(path) }
@@ -40,6 +46,8 @@ const visibleError = computed(() => [error.value, viewError.value].filter(Boolea
 const settings = ref(false), roadPicker = ref(false), assetPicker = ref(false), openPicker = ref(false), actorDialog = shallowRef<SceneActor | MigrationActorDraft | null>(null), actorError = ref(''), settingsError = ref(''), assetError = ref(''), bindingTarget = ref(''), query = ref(''), objectsCollapsed = ref(false)
 const pendingOpen = shallowRef<{ id: string; versionId?: string } | null>(null), confirmNew = ref(false), confirmRemove = ref(false), saveAsDialog = ref(false), saveAsName = ref(''), showOriginal = ref(false)
 const exportDialog = ref(false), publishConfirm = ref(false), publishedVersion = ref('')
+watch(() => state.session.scenarioId, () => { publishedVersion.value = '' }, { flush: 'sync' })
+const versionLabel = computed(() => state.session.versionId ? '只读版本 ' + state.session.versionId : publishedVersion.value ? '草稿 · 最近发布 ' + publishedVersion.value : '草稿')
 const sourceDialog = ref(false)
 const roadLibraryOpen = ref(false), actorLibraryOpen = ref(false), roadDragActive = ref(false), actorDragActive = ref(false), roadDropBusy = ref(false), actorDropBusy = ref(false)
 let roadDropController: AbortController | undefined
@@ -58,7 +66,12 @@ function dismissMenu(event: PointerEvent) { if (activeMenu.value && !(event.targ
 function chooseTemplate(event: Event) {
   const target = event.target as HTMLSelectElement, template = target.value
   target.value = ''
-  if (!scriptLocked.value && Object.prototype.hasOwnProperty.call(scriptTemplates, template)) templatePicker.value = template as ScriptTemplate
+  if (!scriptLocked.value && Object.prototype.hasOwnProperty.call(scriptTemplates, template)) {
+    if (template === 'custom' && nativeDocument(state) && state.road?.source === 'carla-map') {
+      perform(() => initializeNativeScript(state), '已建立无事件/自动路线的自定义剧本，初始零碰撞判定collision-zero≤0已列入“判定”页，请核对；未生成道路或主车控制答案。'); return
+    }
+    templatePicker.value = template as ScriptTemplate
+  }
 }
 watch(() => state.script?.events.length, count => { timelineExpanded.value = !!count })
 const inspectorPending = ref(false)
@@ -145,6 +158,11 @@ function useAsset(value: { asset: ActorAssetRecord; role: SceneActor['role'] }) 
   try { if (bindingTarget.value) { if (migration.value) resolveMigrationActor(state, bindingTarget.value, value.asset); else bindActorAsset(state, bindingTarget.value, value.asset) } else addActor(state, value.asset, value.role); assetMetadata.set(`${value.asset.assetId}@${value.asset.version}`, value.asset); assetPicker.value = false; status.value = '已明确绑定登记资产版本；蓝图和引擎效果仍待验证。' }
   catch (e) { assetError.value = failure(e) }
 }
+function useNativeAsset(value: { catalog: NativeAssetCatalog; asset: NativeAssetRef; role: SceneActor['role']; spawnIndex: number }) {
+  if (scriptLocked.value || inspectorPending.value) { pendingProperties(); error.value ||= '当前编排不可写，未添加原生参与者'; return }
+  perform(() => addNativeActor(state, value.catalog, value.asset, value.role, value.spawnIndex, bindingTarget.value || undefined), '已绑定服务端原生精确引用；仅显示位姿标记，无GLB模型预览。')
+  if (!error.value) { assetPicker.value = false; viewport.value?.focus() }
+}
 function useInlineAsset(value: { asset: ActorAssetRecord; role: SceneActor['role'] }) {
   if (actorBindingLocked.value) { if (inspectorPending.value) pendingProperties(); return }
   bindingTarget.value = ''
@@ -155,8 +173,9 @@ function onRoute(value: { id: string; route: SceneActor['route'] }) { perform(()
 async function resources(force = false) {
   resourceController?.abort(); resourceController = new AbortController(); const signal = AbortSignal.any([controller.signal, resourceController.signal]), current = ++resourceRevision
   resourceBusy.value = true
-  const references = [...new Map(state.actors.map(actor => [`${actor.assetId}@${actor.assetVersion}`, actor])).values()]
-  const referenceTarget = references.map(actor => `${actor.assetId}@${actor.assetVersion}`).sort().join(','), roadTarget = JSON.stringify(state.road)
+  const allReferences = [...new Map(state.actors.map(actor => [`${actor.assetId}@${actor.assetVersion}`, actor])).values()]
+  const references = allReferences.filter(actor => !(nativeDocument(state) && nativeReference(actor)))
+  const referenceTarget = allReferences.map(actor => `${actor.assetId}@${actor.assetVersion}`).sort().join(','), roadTarget = JSON.stringify(state.road), sourceTarget = state.provenance.sourceSha256
   if (force) { assetMetadata.clear(); roadPreview.value = null; previewSha = '' }
   exactAssets.value = references.flatMap(actor => assetMetadata.has(`${actor.assetId}@${actor.assetVersion}`) ? [assetMetadata.get(`${actor.assetId}@${actor.assetVersion}`)!] : [])
   const assetResults = Promise.allSettled(references.filter(actor => force || !assetMetadata.has(`${actor.assetId}@${actor.assetVersion}`)).map(actor => getAssetVersion(actor.assetId, actor.assetVersion, signal)))
@@ -165,17 +184,22 @@ async function resources(force = false) {
   const roadResult = road?.source === 'opendrive' && (force || previewSha !== nextSha) ? Promise.allSettled([loadSavedRoad(road.fileSha256, signal)]) : Promise.resolve([])
   const [assets, roads] = await Promise.all([assetResults, roadResult])
   if (closed || signal.aborted || current !== resourceRevision) return
-  if (roadTarget !== JSON.stringify(state.road) || referenceTarget !== [...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')) { resourceBusy.value = false; return }
+  if (roadTarget !== JSON.stringify(state.road) || sourceTarget !== state.provenance.sourceSha256 || referenceTarget !== [...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')) { resourceBusy.value = false; return }
   const issues: string[] = []
   for (const result of assets) if (result.status === 'fulfilled') { const asset = result.value; assetMetadata.set(`${asset.assetId}@${asset.version}`, asset); if (!ready(asset)) issues.push(`${asset.name}第${asset.version}版原件、坐标或制作包不可用，未加载替代模型`) } else issues.push(failure(result.reason))
   exactAssets.value = references.flatMap(actor => assetMetadata.has(`${actor.assetId}@${actor.assetVersion}`) ? [assetMetadata.get(`${actor.assetId}@${actor.assetVersion}`)!] : [])
   for (const result of roads) if (result.status === 'fulfilled') { roadPreview.value = result.value.preview; previewSha = nextSha } else issues.push(failure(result.reason))
   if (!nextSha) previewSha = ''
   resourceBusy.value = false
-  if (road?.source === 'carla-map') issues.push('内置 CARLA 地图几何未接入编辑器，本页不生成替代道路。')
+  if (road?.source === 'carla-map' && !nativeDocument(state)) issues.push('内置 CARLA 地图几何未接入编辑器，本页不生成替代道路。')
   if (issues.length) error.value = [...new Set(issues)].join('；')
 }
-watch(() => `${state.road?.source === 'opendrive' ? state.road.fileSha256 : state.road?.source ?? ''}|${[...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')}`, () => void resources())
+watch(() => `${state.road?.source === 'opendrive' ? state.road.fileSha256 : state.road?.source ?? ''}|${state.provenance.sourceSha256 ?? ''}|${[...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')}`, () => void resources())
+function useNativeRoad(value: { catalog: NativeAssetCatalog; roadMu: number }) {
+  if (roadBindingLocked.value) { if (inspectorPending.value) pendingProperties(); else error.value = '当前编排不可写，未绑定原生地图'; return }
+  perform(() => bindNativeRoad(state, value.catalog, value.roadMu), '已绑定当前原生地图及来源、天气；没有三维道路预览。 μ仅为设计字段，原生材料未读回/未应用，运行保持NATIVE_DEFAULTS。')
+  if (!error.value) { roadPreview.value = null; previewSha = ''; roadPicker.value = false; viewport.value?.fit() }
+}
 function bindRoad(binding: Awaited<ReturnType<typeof loadSavedRoad>>) {
   if (roadBindingLocked.value) { if (inspectorPending.value) pendingProperties(); else error.value = '当前场景只读或有未确认操作，未绑定道路。'; return }
   perform(() => migration.value ? setMigrationFields(state, { road: binding.road }) : setRoad(state, binding.road), '道路原件已核验并绑定，可撤销；保持原 ENU 坐标及现有参与者，未拼接地图。')
@@ -329,7 +353,7 @@ async function save(asNew = false) {
   if (pendingProperties()) return false
   if (busy.value || unresolvedWrite.value) { error.value = '当前写入未确认，请先核对主平台，禁止重复提交。'; return false }
   error.value = ''; busy.value = true
-  try { const result = asNew ? await saveComposerAsNew(state, { signal: controller.signal }) : await saveComposerDocument(state, { signal: controller.signal }); status.value = `场景已保存并从主平台独立读回。${result?.sha256 ? `摘要 ${result.sha256}` : ''}`; saveAsDialog.value = false; return true }
+  try { const result = asNew ? await saveComposerAsNew(state, { signal: controller.signal }) : await saveComposerDocument(state, { signal: controller.signal }); if (result?.versionId) publishedVersion.value = result.versionId; status.value = `场景已保存并从主平台独立读回。${result?.sha256 ? `摘要 ${result.sha256}` : ''}${nativeMaterialNote.value}`; saveAsDialog.value = false; return true }
   catch (e) { error.value = failure(e); status.value = '保存未确认，当前内容保留；结果未知时禁止自动重发。'; return false } finally { busy.value = false }
 }
 function beginPublish() {
@@ -350,7 +374,7 @@ async function publish() {
     if (closed) return
     if (!result.versionId) throw new Error('发布回执缺少不可变版本编号，请核对主平台')
     publishedVersion.value = result.versionId; publishConfirm.value = false
-    status.value = `不可变版本 ${result.version} 已发布并独立读回。下一步创建测试任务并完成原生运行预检。`
+    status.value = `不可变版本 ${result.version} 已发布并独立读回。下一步创建测试任务并完成原生运行预检。${nativeMaterialNote.value}`
   } catch (cause) { if (!closed) error.value = failure(cause) }
   finally { if (!closed) busy.value = false }
 }
@@ -396,7 +420,7 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
 <template>
   <main class="composer" :class="{ 'objects-collapsed': objectsCollapsed, 'timeline-expanded': timelineExpanded }" data-testid="scene-composer">
     <div class="viewport-drop-zone" :class="{ 'road-drag-active': roadDragActive||actorDragActive }" aria-label="道路拖入画布" @dragover="dragRoadOver" @dragleave="dragRoadLeave" @drop="dropRoad">
-      <SceneViewport ref="viewport" :actors="renderActors" :assets="exactAssets" :road="roadPreview" :script="state.script" :selected-ids="state.selectedIds" :readonly="readOnly||busy||unresolvedWrite" @select="choose" @poses="onPoses" @route="onRoute" @error="viewError=$event"/>
+      <SceneViewport ref="viewport" :actors="renderActors" :assets="exactAssets" :native-actor-ids="nativeActorIds" :road="roadPreview" :script="state.script" :selected-ids="state.selectedIds" :readonly="readOnly||busy||unresolvedWrite" @select="choose" @poses="onPoses" @route="onRoute" @error="viewError=$event"/>
       <div v-if="roadDragActive||actorDragActive||roadDropBusy||actorDropBusy" class="road-drop-status" role="status"><span>{{ actorDropBusy ? '正在独立读取 Actor 精确版本及原件…' : roadDropBusy ? '正在独立读取并核验道路…' : actorDragActive ? '松开以在画布 ENU 地平面放置 Actor' : '松开以绑定此道路 · 保持原 ENU 坐标' }}</span><button v-if="roadDropBusy" @click.stop="cancelRoadDrop">取消读取</button><button v-if="actorDropBusy" @click.stop="cancelActorDrop">取消读取</button></div>
     </div>
     <header class="bar floating">
@@ -404,7 +428,7 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
       <div class="scene-name">
         <h1 v-if="readOnly">{{ sceneTitle }}</h1>
         <input v-else :value="sceneTitle" aria-label="场景名称" :disabled="scriptLocked" maxlength="256" @change="perform(()=>editScene(state,{name:($event.target as HTMLInputElement).value}))"/>
-        <span>{{ readOnly?'只读':migration?'待解析副本':state.session.dirty?'有未保存修改':saveLabel }} · {{ state.session.versionId||publishedVersion||'草稿' }} · {{ state.script?scriptTemplates[state.script.template]:'待建立剧本' }} · {{ rows.length }} 个对象</span>
+        <span>{{ readOnly?'只读':migration?'待解析副本':state.session.dirty?'有未保存修改':saveLabel }} · {{ versionLabel }} · {{ state.script?scriptTemplates[state.script.template]:'待建立剧本' }} · {{ rows.length }} 个对象</span>
       </div>
       <nav aria-label="场景文件与发布">
         <div class="command-dropdown" data-command-menu>
@@ -449,7 +473,7 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
       <button @click="check">校验</button>
       <span class="capability-note">制作视图 · 不执行仿真</span>
     </section>
-    <aside class="objects floating" :class="{collapsed:objectsCollapsed}"><div class="objects-head"><button @click="objectsCollapsed=!objectsCollapsed" :aria-expanded="!objectsCollapsed">{{ objectsCollapsed?'展开对象':'场景对象' }}<span>{{ rows.length }}</span></button><span v-if="!objectsCollapsed">{{ state.selectedIds.length>1?`已选 ${state.selectedIds.length} 个`: `已选 ${state.selectedIds.length}` }}</span></div><template v-if="!objectsCollapsed"><section class="template-list"><label class="template-picker"><span>剧本模板</span><select aria-label="选择剧本模板" :disabled="scriptLocked" @change="chooseTemplate"><option value="">{{ state.script ? scriptTemplates[state.script.template] + " · 更换模板" : "选择模板建立剧本" }}</option><option v-for="(label,key) in scriptTemplates" :key="key" :value="key">{{ label }}</option></select></label><h3>道路</h3><p>{{ state.road?.source==='opendrive'?'已绑定真实 OpenDRIVE':state.road?'地图几何待接入':'尚未选择道路' }}</p><button @click="roadPicker=true" :disabled="readOnly||busy||unresolvedWrite">{{ state.road?'更换道路':'选择真实道路' }}</button><button class="library-toggle" aria-controls="scene-road-library" :aria-expanded="roadLibraryOpen" @click="roadLibraryOpen=!roadLibraryOpen"><span>已保存道路</span><small>拖入画布 <span aria-hidden="true">{{ roadLibraryOpen?'⌃':'⌄' }}</span></small></button><section v-if="roadLibraryOpen" id="scene-road-library" class="resource-library"><SceneRoadPicker :key="roadLibraryKey" inline :disabled="roadBindingLocked" @bind="bindRoad" @close="roadLibraryOpen=false"/></section><a href="/tools" @click.prevent="navigate('/tools')">制作道路 ↗</a><h3>参与者</h3><button @click="beginAdd" :disabled="scriptLocked">添加真实资产</button><button class="library-toggle" aria-controls="scene-actor-library" :aria-expanded="actorLibraryOpen" @click="actorLibraryOpen=!actorLibraryOpen"><span>Actor资源库</span><small>拖入画布 <span aria-hidden="true">{{ actorLibraryOpen?'⌃':'⌄' }}</span></small></button><section v-if="actorLibraryOpen" id="scene-actor-library" class="resource-library"><AssetSelectionDialog :key="roadLibraryKey" inline :assets="catalog.assets.value" :loading="catalog.loading.value" :error="catalog.error.value" :disabled="actorBindingLocked" @refresh="catalog.load()" @choose="useInlineAsset" @close="actorLibraryOpen=false"/></section><button @click="settings=true" :disabled="readOnly||busy||unresolvedWrite">场景与环境</button></section><input v-model="query" aria-label="搜索场景对象" placeholder="搜索对象名称"/><div class="object-list"><p v-if="!filtered.length" class="empty">{{ rows.length?'没有匹配对象':'选择已登记资产添加对象，未生成占位模型。' }}</p><button v-for="actor in filtered" :key="actor.id" class="object-row" :class="{selected:state.selectedIds.includes(actor.id)}" @click="chooseRow(actor.id,$event)" @dblclick="choose([actor.id]);editSelected()"><strong>{{ actor.name||'名称待补充' }}</strong><small>{{ roles[actor.role] }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本未绑定' }}</small><span v-if="!exactAssets.some(asset=>asset.assetId===actor.assetId&&asset.version===actor.assetVersion&&ready(asset))" class="unavailable">{{ resourceBusy?'核验中':'原件或坐标待处理' }}</span><span v-if="migration&&'behaviorsResolved' in actor&&!actor.behaviorsResolved" class="unavailable">原行为待复核</span></button></div><div v-if="selected" class="selected-actions"><button @click="editSelected">{{ readOnly?'查看对象':'编辑对象' }}</button><button @click="beginBinding" :disabled="readOnly||busy||unresolvedWrite">{{ migration?'明确绑定资产':'换绑资产版本' }}</button><button @click="viewport?.focus()">聚焦</button><button v-if="migration" @click="perform(()=>setMigrationActor(state,selected!.id,{behaviorsResolved:true}),'已明确复核当前对象的动作与触发。')">确认行为已复核</button></div></template></aside>
+    <aside class="objects floating" :class="{collapsed:objectsCollapsed}"><div class="objects-head"><button @click="objectsCollapsed=!objectsCollapsed" :aria-expanded="!objectsCollapsed">{{ objectsCollapsed?'展开对象':'场景对象' }}<span>{{ rows.length }}</span></button><span v-if="!objectsCollapsed">{{ state.selectedIds.length>1?`已选 ${state.selectedIds.length} 个`: `已选 ${state.selectedIds.length}` }}</span></div><template v-if="!objectsCollapsed"><section class="template-list"><label class="template-picker"><span>剧本模板</span><select aria-label="选择剧本模板" :disabled="scriptLocked" @change="chooseTemplate"><option value="">{{ state.script ? scriptTemplates[state.script.template] + " · 更换模板" : "选择模板建立剧本" }}</option><option v-for="(label,key) in scriptTemplates" :key="key" :value="key">{{ label }}</option></select></label><h3>道路</h3><p>{{ state.road?.source==='opendrive'?'已绑定真实 OpenDRIVE':state.road?'地图几何待接入':'尚未选择道路' }}</p><button @click="roadPicker=true" :disabled="readOnly||busy||unresolvedWrite">{{ state.road?'更换道路':'选择真实道路' }}</button><button class="library-toggle" aria-controls="scene-road-library" :aria-expanded="roadLibraryOpen" @click="roadLibraryOpen=!roadLibraryOpen"><span>已保存道路</span><small>拖入画布 <span aria-hidden="true">{{ roadLibraryOpen?'⌃':'⌄' }}</span></small></button><section v-if="roadLibraryOpen" id="scene-road-library" class="resource-library"><SceneRoadPicker :key="roadLibraryKey" inline :disabled="roadBindingLocked" @bind="bindRoad" @native="useNativeRoad" @close="roadLibraryOpen=false"/></section><a href="/tools" @click.prevent="navigate('/tools')">制作道路 ↗</a><p v-if="nativeDocument(state)" aria-label="原生来源绑定摘要">{{ state.road?.source==='carla-map'?state.road.mapName:'' }}<small>{{ state.provenance.source }} · {{ state.provenance.sourceSha256 }}</small><small>无三维道路预览。{{ nativeMaterialNote }}</small></p><h3>参与者</h3><button @click="beginAdd" :disabled="scriptLocked">添加真实资产</button><button class="library-toggle" aria-controls="scene-actor-library" :aria-expanded="actorLibraryOpen" @click="actorLibraryOpen=!actorLibraryOpen"><span>Actor资源库</span><small>拖入画布 <span aria-hidden="true">{{ actorLibraryOpen?'⌃':'⌄' }}</span></small></button><section v-if="actorLibraryOpen" id="scene-actor-library" class="resource-library"><AssetSelectionDialog :key="roadLibraryKey" inline :assets="catalog.assets.value" :loading="catalog.loading.value" :error="catalog.error.value" :disabled="actorBindingLocked" @refresh="catalog.load()" :native-disabled="migration" @choose="useInlineAsset" @native="useNativeAsset" @close="actorLibraryOpen=false"/></section><button @click="settings=true" :disabled="readOnly||busy||unresolvedWrite">场景与环境</button></section><input v-model="query" aria-label="搜索场景对象" placeholder="搜索对象名称"/><div class="object-list"><p v-if="!filtered.length" class="empty">{{ rows.length?'没有匹配对象':'选择已登记资产添加对象，未生成占位模型。' }}</p><button v-for="actor in filtered" :key="actor.id" class="object-row" :class="{selected:state.selectedIds.includes(actor.id)}" @click="chooseRow(actor.id,$event)" @dblclick="choose([actor.id]);editSelected()"><strong>{{ actor.name||'名称待补充' }}</strong><small>{{ roles[actor.role] }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本未绑定' }}</small><span v-if="!nativeActorIds.includes(actor.id)&&!exactAssets.some(asset=>asset.assetId===actor.assetId&&asset.version===actor.assetVersion&&ready(asset))" class="unavailable">{{ resourceBusy?'核验中':'原件或坐标待处理' }}</span><span v-if="nativeActorIds.includes(actor.id)" class="native-ref">原生位姿标记，无GLB模型预览</span><span v-if="migration&&'behaviorsResolved' in actor&&!actor.behaviorsResolved" class="unavailable">原行为待复核</span></button></div><div v-if="selected" class="selected-actions"><button @click="editSelected">{{ readOnly?'查看对象':'编辑对象' }}</button><button @click="beginBinding" :disabled="readOnly||busy||unresolvedWrite">{{ migration?'明确绑定资产':'换绑资产版本' }}</button><button @click="viewport?.focus()">聚焦</button><button v-if="migration" @click="perform(()=>setMigrationActor(state,selected!.id,{behaviorsResolved:true}),'已明确复核当前对象的动作与触发。')">确认行为已复核</button></div></template></aside>
     <section v-if="readOnly||migration" class="readonly-note floating"><b>{{ migration?'旧档案解析副本':state.session.mode==='history'?'历史版本只读':state.session.mode==='legacy'?'旧场景档案只读':'原生场景原件只读' }}</b><span>{{ migration?'逐对象明确绑定版本、复核行为；补道路、环境与时长后形成新场景。':'原始快照保持不变；编辑需另存为新场景。' }}</span><button @click="showOriginal=true">原始档案与待处理项</button><button v-if="state.session.mode==='legacy'" @click="perform(()=>beginLegacyMigration(state),'已建立待解析副本，未改写原始档案。')">建立解析副本</button><button v-if="migration" class="primary" @click="perform(()=>finishMigration(state),'解析完成，已成为新的制作场景；请保存并读回。')">完成解析为新场景</button></section>
     <div v-if="!migration" class="script-inspector"><ScriptProperties :actor="state.actors.find(a=>a.id===selected?.id)" :actors="state.actors" :script="state.script" :readonly="scriptLocked" :revision="state.revision+inspectorRevision" :event-id="eventSelection" @actor="applyInlineActor" @script="applyScript" @advanced="editSelected" @dirty="inspectorPending=$event"/></div>
     <section class="event-timeline" aria-label="事件时间轴">
@@ -457,11 +481,11 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
       <div id="scene-event-track" class="event-track" :hidden="!timelineExpanded"><p v-if="!state.script">从左侧模板建立剧本；每个条件、动作和判定随场景版本一起保存。</p><button v-for="(e,i) in state.script?.events" :key="e.id" :class="{active:eventSelection===e.id}" @click="chooseEvent(e.id)"><small>{{ String(i+1).padStart(2,'0') }} · {{ e.trigger.type==='time'?e.trigger.value+' s':'条件触发' }}</small><b>{{ e.name }}</b><span>{{ describeScriptTrigger(e.trigger,state.actors,state.script?.events) }}</span><small>{{ state.actors.find(a=>a.id===e.actorId)?.name }} · {{ e.action.type }} · {{ e.durationS }} s</small></button></div>
     </section>
     <ScriptTemplatePicker v-if="templatePicker" :template="templatePicker" :road="roadPreview" :assets="catalog.assets.value" :duration="state.durationS" :has-actors="!!state.actors.length" @close="templatePicker=null" @install="applyTemplate"/>
-    <footer class="status floating"><span>{{ visibleError||status }}</span><button v-if="error" @click="error=''" aria-label="关闭编排错误">×</button><small>制作编辑预览 · 未执行 CARLA · {{ state.road?(state.road.source==='opendrive'?'已绑定核验道路':'内置地图引用'):'道路未绑定' }}</small></footer>
+    <footer class="status floating"><span>{{ visibleError||status }}</span><button v-if="error" @click="error=''" aria-label="关闭编排错误">×</button><details v-if="state.session.scenarioId" class="storage-proof" aria-label="场景保存发布读回"><summary>保存与发布身份</summary><div><p>场景 ID：{{ state.session.scenarioId }}</p><p>已保存草稿摘要：{{ state.session.baseSha256 }}</p><p>{{ state.session.versionId?'只读打开的发布版本：':'最近确认发布读回：' }}{{ state.session.versionId||publishedVersion||'本页尚无已确认发布编号' }}</p><p v-if="state.session.dirty">当前有未保存修改，不能据最近发布版本声称本草稿已发布。</p><p>{{ nativeMaterialNote }}</p></div></details><small>制作编辑预览 · 未执行 CARLA · {{ state.road?(state.road.source==='opendrive'?'已绑定核验道路':'内置地图引用'):'道路未绑定' }}</small></footer>
     <ActorEditorDialog v-if="actorDialog" :actor="actorDialog" :actors="rows" :readonly="readOnly||unresolvedWrite" :error="actorError" @close="actorDialog=null" @apply="applyActor"/>
     <SceneSettingsDialog v-if="settings" :value="migration?{name:state.session.migrationDraft?.name,description:state.session.migrationDraft?.description,environment:state.session.migrationDraft?.environment,durationS:state.session.migrationDraft?.durationS}:{name:state.name,description:state.description,environment:state.environment,durationS:state.durationS}" :road="migration?state.session.migrationDraft?.road??null:state.road" :road-ids="roadPreview?.roads.map(road=>road.id)||[]" :readonly="readOnly||unresolvedWrite" :busy="busy" :error="settingsError" @close="settings=false;settingsError=''" @apply="applySettings"/>
-    <SceneRoadPicker v-if="roadPicker" @close="roadPicker=false" @bind="bindRoad"/>
-    <AssetSelectionDialog v-if="assetPicker" :assets="catalog.assets.value" :title="bindingTarget?'显式绑定资产版本':'添加场景对象'" :role="bindingTarget?selected?.role:undefined" :loading="catalog.loading.value" :error="assetError||catalog.error.value" @close="assetPicker=false" @refresh="catalog.load()" @choose="useAsset"/>
+    <SceneRoadPicker v-if="roadPicker" @close="roadPicker=false" @bind="bindRoad" @native="useNativeRoad"/>
+    <AssetSelectionDialog v-if="assetPicker" :assets="catalog.assets.value" :title="bindingTarget?'显式绑定资产版本':'添加场景对象'" :role="bindingTarget?selected?.role:undefined" :loading="catalog.loading.value" :error="assetError||catalog.error.value" @close="assetPicker=false" @refresh="catalog.load()" :native-disabled="migration" @choose="useAsset" @native="useNativeAsset"/>
     <OpenSceneDialog v-if="openPicker" @close="openPicker=false" @open="open"/>
     <RoadTransferDialog v-if="pendingRoadTransfer" :offer="pendingRoadTransfer" :busy="transferBusy" :error="transferError" @close="cancelRoadTransfer" @confirm="confirmRoadTransfer"/>
     <SourceModelLibrary v-if="sourceDialog" read-only @close="sourceDialog=false"/>
@@ -489,3 +513,5 @@ button,input,select,a{font:inherit;min-width:0;box-sizing:border-box}button{bord
 @media(max-width:900px){.composer{--header-height:108px;--operations-height:70px;--objects-width:200px;--inspector-width:250px}.bar{flex-wrap:wrap;gap:5px 12px;padding:8px 12px}.scene-name{min-width:0}.scene-name>input{font-size:14px}.bar nav{width:100%;justify-content:flex-end;gap:6px}.bar nav>button{font-size:11px}.operations{flex-wrap:wrap;align-content:center;gap:4px;padding:5px 8px}.operations button{font-size:10px;padding:6px}.separator{margin:0 2px}.status small,.event-timeline header small{display:none}.readonly-note{max-width:180px}}
 @media(max-width:650px){.composer{--objects-width:175px;--inspector-width:225px}.objects{padding:9px}.objects-head>span{display:none}.event-timeline{padding:0 9px}.event-timeline>header{gap:8px}.event-timeline header span{font-size:9px}.bar nav>button{padding:7px 8px}.tools-menu{right:-35px}.readonly-note{max-width:150px}}
 </style>
+
+<style scoped>.storage-proof{position:relative;flex-shrink:0;font-size:11px}.storage-proof summary{cursor:pointer;color:#7dd3fc}.storage-proof>div{position:absolute;bottom:24px;right:0;box-sizing:border-box;width:min(600px,85vw);max-height:30vh;overflow:auto;padding:12px;background:#111827;border:1px solid #334155;border-radius:5px;box-shadow:0 4px 20px #0005;overflow-wrap:anywhere}.storage-proof p{margin:5px 0}</style>

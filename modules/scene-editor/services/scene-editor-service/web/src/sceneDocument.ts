@@ -18,6 +18,7 @@ export interface SceneActor {
   id: string; role: ActorRole; kind: ActorKind; name: string; assetId: string; assetVersion: number; blueprintId?: string | null
   dynamicsProfile?: DynamicsProfileRef
   assetDigest?: string; evaluationRefs?: string[]
+  nativeBinding?: { schemaVersion: 'aw-hil.native-actor-binding/1'; nativeActorId: number; worldId: string; nativeMapName: string; opendriveSha256: string }
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]
 }
 export interface SceneOpenScenarioEnvironment {
@@ -41,7 +42,7 @@ export interface SceneEnvironment {
 export interface SceneProvenance { source: string; sourceSha256?: string; tool?: string; toolVersion?: string }
 export interface SceneCoordinates { type: 'ENU'; unit: 'm'; yawConvention: 'ccw-from-east'; yawUnit: 'deg'; speedUnit: 'm/s'; timeUnit: 's' }
 export type SceneRoadReference = RoadReference | {
-  schemaVersion: 'aw-hil.road-reference/1'; source: 'carla-map'; mapName: 'Town01' | 'Town03' | 'Town05'
+  schemaVersion: 'aw-hil.road-reference/1'; source: 'carla-map'; mapName: string
   roadMu: number; segments: FrictionSegment[]; fileSha256?: undefined; sourceFileId?: undefined; parameters?: undefined
 }
 export interface SceneDocument {
@@ -132,7 +133,7 @@ export function normalizeRoad(value: unknown): SceneRoadReference {
   })
   if (v.source === 'carla-map') {
     check(!present(v.fileSha256) && !present(v.sourceFileId) && !present(v.parameters), 'road', '内置地图不能同时绑定外部原件或生成参数')
-    return { schemaVersion: 'aw-hil.road-reference/1', source: 'carla-map', mapName: choice(v.mapName, ['Town01', 'Town03', 'Town05'], 'road.mapName'), roadMu, segments }
+    return { schemaVersion: 'aw-hil.road-reference/1', source: 'carla-map', mapName: text(v.mapName, 'road.mapName'), roadMu, segments }
   }
   check(v.source === 'opendrive' && !present(v.mapName), 'road.source', '外部道路来源或地图字段无效')
   const fileSha256 = sha(v.fileSha256, 'road.fileSha256')
@@ -212,7 +213,7 @@ export function normalizeBehaviorTrigger(behavior: SceneBehavior, type: TriggerT
   return result
 }
 export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
-  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs', 'pose', 'speedMps', 'route', 'behaviors'], field)
+  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs', 'nativeBinding', 'pose', 'speedMps', 'route', 'behaviors'], field)
   check(typeof v.assetVersion === 'number' && Number.isInteger(v.assetVersion) && v.assetVersion >= 1 && v.assetVersion <= 2 ** 31 - 1, field + '.assetVersion', '资产版本须为必填正整数')
   let dynamicsProfile: DynamicsProfileRef | undefined
   if (v.dynamicsProfile !== undefined) {
@@ -238,6 +239,13 @@ export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
   check(actor.speedMps <= limit && actor.behaviors.every(b => b.speedMps === undefined || b.speedMps <= limit), field + '.speedMps', `该对象速度不能超过${limit}米/秒`)
   if (present(v.assetDigest)) actor.assetDigest = sha(v.assetDigest, field + '.assetDigest')
   if (present(v.evaluationRefs)) actor.evaluationRefs = list(v.evaluationRefs, 256, field + '.evaluationRefs').map(ref => identifier(ref, field + '.evaluationRefs'))
+  if (present(v.nativeBinding)) {
+    const b = row(v.nativeBinding, ['schemaVersion', 'nativeActorId', 'worldId', 'nativeMapName', 'opendriveSha256'], field + '.nativeBinding')
+    check(actor.kind === 'traffic-light', field + '.nativeBinding', '只有交通灯可绑定当前地图原生对象')
+    check(b.schemaVersion === 'aw-hil.native-actor-binding/1' && Number.isSafeInteger(b.nativeActorId) && Number(b.nativeActorId) > 0, field + '.nativeBinding', '原生对象版本或编号无效')
+    check(typeof b.worldId === 'string' && /^[0-9]{1,32}$/.test(b.worldId), field + '.nativeBinding.worldId', '必须指定当前原生世界编号')
+    actor.nativeBinding = { schemaVersion: 'aw-hil.native-actor-binding/1', nativeActorId: Number(b.nativeActorId), worldId: String(b.worldId), nativeMapName: text(b.nativeMapName, field + '.nativeBinding.nativeMapName'), opendriveSha256: sha(b.opendriveSha256, field + '.nativeBinding.opendriveSha256') }
+  }
   return actor
 }
 function normalizeProvenance(value: unknown): SceneProvenance {

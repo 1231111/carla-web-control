@@ -145,7 +145,7 @@ def _verify_authoring_frame(snapshot, header, row, clock, previous_grip=None):
         validate_authoring_frame = _port_tasks_authoring_execution.validate_frame
         validate_authoring_frame(plan, header["authoringEvidence"]["authoringPreparation"], row.get("authoringFrame"),
             frame=clock["frame"], seconds=clock["simulationTime"], step=clock["frame"] - header["start"]["frame"],
-            previous_grip=previous_grip)
+            previous_grip=previous_grip, run_id=header["runId"])
     elif "authoringFrame" in row:
         raise ValueError("unbound authoring frame in replay")
 
@@ -482,7 +482,8 @@ class CarlaRunArchive:
             validate_authoring_frame = _port_tasks_authoring_execution.validate_frame
             validate_authoring_frame(self.authoring_plan, self.header["authoringEvidence"]["authoringPreparation"],
                 result.get("authoringFrame"), frame=last_step["frame"], seconds=last_step["simulationTime"],
-                step=last_step["frame"] - self.header["start"]["frame"], previous_grip=self.last_authoring_grip)
+                step=last_step["frame"] - self.header["start"]["frame"], previous_grip=self.last_authoring_grip,
+                run_id=self.header["runId"])
             self.last_authoring_grip = result["authoringFrame"].get("roadGripFrame")
         elif "authoringFrame" in result:
             raise ValueError("unbound native authoring frame")

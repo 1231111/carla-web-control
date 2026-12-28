@@ -1,0 +1,22 @@
+{
+  "contractVersion": "aw-hil.gateway-initial-speed-package/1",
+  "oldPackage": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\gateway.zip",
+  "oldPackageSha256": "61bb7cb1f6897c3888fcdedc9ae998977551fb033cad45f55411902932eef7c1",
+  "package": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\editor-formal-closure-20261228\\gateway-initial-speed-release-20261228.zip",
+  "packageSha256": "cd55d8bdd1f84f89a9cd68065f9233b3485fd6d65200a980945b678f1571a1f5",
+  "bytes": 565904,
+  "fileCount": 172,
+  "changedFromPreviouslyDeployedPackage": [
+    {
+      "path": "application/runtime/authoring_transaction.py",
+      "beforeSha256": "f16970be988c66f6dcdd091afabc7a55a35c7a9e2e372248314a01660636cc1f",
+      "afterSha256": "7974e9789b3f07a5efb1dd56e7ab466bb913cf9355b1397b55512e8b93fa3189"
+    }
+  ],
+  "runtimeFilesMatchWorkspace": true,
+  "includesTestsOrLiveData": false,
+  "serviceStarted": false,
+  "productionAccepted": false,
+  "verifiedWorkspaceInputs": 172,
+  "workspaceMismatchFiles": []
+}

@@ -1,0 +1,35 @@
+{
+  "contractVersion": "aw-hil.gap2-three-service-reload/1",
+  "at": "2026-12-27T15:53:46.259671+00:00",
+  "executed": true,
+  "worldId": "14285400470314357154",
+  "oldPids": {
+    "platform": 23176,
+    "gateway": 23792,
+    "archive": 34752
+  },
+  "newConsumerRevision": "0990d97171e6579f25b4fb3f49db19d55e773d4bb033a664f5bafbc630723325",
+  "oldArchiveInstanceId": "a2790e93-efff-4973-9039-f1ed0f7bfc5b",
+  "preservedRoles": [
+    "algorithm",
+    "cloud",
+    "hil"
+  ],
+  "productionAccepted": false,
+  "status": "three-services-ready",
+  "newPids": {
+    "platform": [
+      36116
+    ],
+    "gateway": [
+      10276
+    ],
+    "archive": [
+      24580
+    ]
+  },
+  "newArchiveInstanceId": "e26a78f3-0711-4a87-a8ff-e9bc9cb9b397",
+  "worldRetained": true,
+  "credentialsUnchanged": true,
+  "untouchedRoleRecordsUnchanged": true
+}

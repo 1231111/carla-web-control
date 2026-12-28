@@ -1,0 +1,238 @@
+{
+  "runId": "f87fbdae-7f76-49f4-9d75-0add4b8442ab",
+  "frozenSha256": "7cc63a4121dae08f687cda3d2afe88b36233e85a6c37556be6fdce8fc6cbf37d",
+  "allFrameHashesRecomputed": true,
+  "executionStatus": "completed",
+  "archivedFrames": 400,
+  "cleanupConfirmed": true,
+  "laneCompletionThreeConsecutiveFrames": [
+    {
+      "frameId": 1473367,
+      "simTimeSec": 259.2494766525924,
+      "action": {
+        "accelerationMps2": 1.0,
+        "speedMps": 2.0,
+        "targetLane": {
+          "laneId": 2,
+          "roadId": "5"
+        },
+        "type": "change-lane"
+      },
+      "actorId": "npc",
+      "applied": true,
+      "centreErrorM": 0.17877572121797522,
+      "completed": false,
+      "eventId": "native-lane-change",
+      "headingErrorDeg": 4.996437072753906,
+      "nativeActorId": 33,
+      "newlyCompleted": false,
+      "observedLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "stableFrames": 1,
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      }
+    },
+    {
+      "frameId": 1473368,
+      "simTimeSec": 259.2994766533375,
+      "action": {
+        "accelerationMps2": 1.0,
+        "speedMps": 2.0,
+        "targetLane": {
+          "laneId": 2,
+          "roadId": "5"
+        },
+        "type": "change-lane"
+      },
+      "actorId": "npc",
+      "applied": true,
+      "centreErrorM": 0.18654594298096436,
+      "completed": false,
+      "eventId": "native-lane-change",
+      "headingErrorDeg": 4.8294525146484375,
+      "nativeActorId": 33,
+      "newlyCompleted": false,
+      "observedLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "stableFrames": 2,
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      }
+    },
+    {
+      "frameId": 1473369,
+      "simTimeSec": 259.34947665408254,
+      "action": {
+        "accelerationMps2": 1.0,
+        "speedMps": 2.0,
+        "targetLane": {
+          "laneId": 2,
+          "roadId": "5"
+        },
+        "type": "change-lane"
+      },
+      "actorId": "npc",
+      "applied": true,
+      "centreErrorM": 0.19424610122197972,
+      "completed": true,
+      "eventId": "native-lane-change",
+      "headingErrorDeg": 4.6668548583984375,
+      "nativeActorId": 33,
+      "newlyCompleted": true,
+      "observedLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "stableFrames": 3,
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      }
+    }
+  ],
+  "laneCompletionEvent": {
+    "actorId": "npc",
+    "eventId": "native-lane-change",
+    "frame": 1473369,
+    "kind": "change-lane-complete",
+    "runId": "f87fbdae-7f76-49f4-9d75-0add4b8442ab",
+    "simulationTimeS": 259.34947665408254,
+    "state": "completed"
+  },
+  "transitionCorridorFrames": [
+    {
+      "actorId": "npc",
+      "candidateLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "completionClaimed": false,
+      "corridors": [
+        {
+          "halfWidthM": 1.75,
+          "headingErrorDeg": 25.247772216796875,
+          "inside": true,
+          "lane": {
+            "laneId": 1,
+            "roadId": "5"
+          },
+          "lateralDistanceM": 1.6908522078090664,
+          "longitudinalResidualM": 0.015946676448983253
+        },
+        {
+          "halfWidthM": 1.75,
+          "headingErrorDeg": 25.247772216796875,
+          "inside": false,
+          "lane": {
+            "laneId": 2,
+            "roadId": "5"
+          },
+          "lateralDistanceM": 1.8091503584909179,
+          "longitudinalResidualM": 0.01594688524843677
+        }
+      ],
+      "exactLaneMembership": false,
+      "frameId": 1473278,
+      "originLane": {
+        "laneId": 1,
+        "roadId": "5"
+      },
+      "simTimeSec": 254.79947658628225,
+      "source": "native-frozen-two-lane-union",
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      }
+    },
+    {
+      "actorId": "npc",
+      "candidateLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "completionClaimed": false,
+      "corridors": [
+        {
+          "halfWidthM": 1.75,
+          "headingErrorDeg": 25.427780151367188,
+          "inside": true,
+          "lane": {
+            "laneId": 1,
+            "roadId": "5"
+          },
+          "lateralDistanceM": 1.7356465457876848,
+          "longitudinalResidualM": 0.020331272881368337
+        },
+        {
+          "halfWidthM": 1.75,
+          "headingErrorDeg": 25.427780151367188,
+          "inside": false,
+          "lane": {
+            "laneId": 2,
+            "roadId": "5"
+          },
+          "lateralDistanceM": 1.764356225774559,
+          "longitudinalResidualM": 0.02032688674398967
+        }
+      ],
+      "exactLaneMembership": false,
+      "frameId": 1473279,
+      "originLane": {
+        "laneId": 1,
+        "roadId": "5"
+      },
+      "simTimeSec": 254.8494765870273,
+      "source": "native-frozen-two-lane-union",
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      }
+    }
+  ],
+  "postCompletionNativeTargetLaneRetained": true,
+  "postCompletionFrames": 229,
+  "lastLaneReadback": {
+    "frameId": 1473597,
+    "simTimeSec": 270.7494768239558,
+    "action": {
+      "accelerationMps2": 1.0,
+      "speedMps": 2.0,
+      "targetLane": {
+        "laneId": 2,
+        "roadId": "5"
+      },
+      "type": "change-lane"
+    },
+    "actorId": "npc",
+    "applied": true,
+    "centreErrorM": 0.190837146952069,
+    "completed": true,
+    "eventId": "native-lane-change",
+    "headingErrorDeg": 1.28369140625,
+    "nativeActorId": 33,
+    "newlyCompleted": false,
+    "observedLane": {
+      "laneId": 2,
+      "roadId": "5"
+    },
+    "stableFrames": 231,
+    "targetLane": {
+      "laneId": 2,
+      "roadId": "5"
+    }
+  },
+  "scriptCommandFrames": 172,
+  "noCommandFramesAfterCompletion": 228,
+  "actionExpirationSemantics": "change-lane is completed by native confirmation before its duration deadline; subsequent target lane controller stays active, original source route is not selected unless explicit follow-route action replaces it",
+  "overtakingCompletionEventCount": 0,
+  "maximumTestedEgoSpeedMps": 0.0,
+  "conclusion": "NPC native lane change and continued native target-lane control verified; tested-ego overtaking quality did not pass (ego remained stationary, no overtake completion)",
+  "productionAccepted": false
+}

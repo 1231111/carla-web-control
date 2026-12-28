@@ -387,7 +387,7 @@ class EngineGatewayClient:
             rows = await asyncio.shield(self._resolver)
             return list(dict.fromkeys((row[4][0], row[4][1]) for row in rows))
 
-    async def _read_body(self, reader, headers):
+    async def _read_body(self, reader, headers, limit=MAX_RESPONSE_BYTES):
         if "content-encoding" in headers and headers["content-encoding"].lower() != "identity":
             _invalid("compressed responses are unsupported")
         transfer = headers.get("transfer-encoding", "").lower()
@@ -406,7 +406,7 @@ class EngineGatewayClient:
                 if not re.fullmatch(rb"[0-9a-fA-F]{1,8}", token):
                     _invalid("invalid chunk size")
                 size = int(token, 16)
-                if len(body) + size > MAX_RESPONSE_BYTES:
+                if len(body) + size > limit:
                     _invalid("response exceeds 256 KiB")
                 if size == 0:
                     # No trailers are needed by this JSON contract. Reject
@@ -418,16 +418,16 @@ class EngineGatewayClient:
                 if await reader.readexactly(2) != b"\r\n":
                     _invalid("invalid chunk delimiter")
         if length is not None:
-            if not re.fullmatch(r"[0-9]{1,9}", length) or int(length) > MAX_RESPONSE_BYTES:
+            if not re.fullmatch(r"[0-9]{1,9}", length) or int(length) > limit:
                 _invalid("invalid content-length or response exceeds 256 KiB")
             return await reader.readexactly(int(length))
         body = bytearray()
         while True:
-            part = await reader.read(min(65536, MAX_RESPONSE_BYTES + 1 - len(body)))
+            part = await reader.read(min(65536, limit + 1 - len(body)))
             if not part:
                 return bytes(body)
             body.extend(part)
-            if len(body) > MAX_RESPONSE_BYTES:
+            if len(body) > limit:
                 _invalid("response exceeds 256 KiB")
 
     async def _request(self, scheme, host, port, *, method="GET", path="/api/engine/session", body=None,
@@ -508,7 +508,7 @@ class EngineGatewayClient:
                 headers[key] = value.strip()
             if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
                 _invalid("content-type must be application/json")
-            body = await self._read_body(reader, headers)
+            body = await self._read_body(reader, headers,4*1024*1024 if path=="/api/engine/exam/native-source" else MAX_RESPONSE_BYTES)
             try:
                 value = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
                     parse_constant=lambda _: _invalid("nonfinite JSON number"))
@@ -645,6 +645,21 @@ class EngineGatewayClient:
         """Observe native preparation handles without forging session.connected."""
         result = await self.execute_request("POST", AUTHORING_PREPARATION_PATH, {})
         return validate_preparation_source(result)
+
+    async def exam_request(self, method, run_id, action=None, payload=None):
+        """Exam commands share the fixed gateway origin and uncertain-write handling."""
+        if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", run_id):
+            raise EngineGatewayError("gateway_execution_route", "invalid exam Run identity")
+        if (method, action) not in {("GET", None), ("POST", "start"), ("POST", "stop"), ("POST", "shadow"), ("POST", "shadow-activate"), ("POST", "shadow-cancel")}:
+            raise EngineGatewayError("gateway_execution_route", "unsupported exam operation")
+        raw = None if method == "GET" else json.dumps(payload or {},sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+        if raw is not None and len(raw) > 4*1024*1024:
+            raise EngineGatewayError("gateway_execution_body", "exam plan exceeds 4 MiB")
+        path = "/api/engine/exam/runs/" + run_id + ("/" + action if action else "")
+        return await self._execution_request(method, path, raw)
+
+    async def exam_native_source(self):
+        return await self._execution_request("GET","/api/engine/exam/native-source",None)
 
     async def stage_authoring_input(self, lease_id, fence, sha256, kind, raw):
         try:

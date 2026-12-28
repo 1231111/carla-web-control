@@ -43,7 +43,21 @@ class AuthoringPID:
             self._failed=True
             raise
 
-    def _step(self,snapshot,speed,target):
+    def step_native_waypoint(self,snapshot,speed,waypoint,target_lane):
+        """Use an already verified native adjacent.next waypoint without reprojection."""
+        if self._closed or self._failed:
+            raise ExecutionError("authoring_pid_unavailable","交通PID已关闭或先前决策失败")
+        try:
+            if (waypoint is None or {"roadId":str(waypoint.road_id),"laneId":waypoint.lane_id} != target_lane
+                    or getattr(waypoint,"is_junction",True) is not False):
+                raise ExecutionError("authoring_pid_native_lane_identity","原生换道目标身份与本帧冻结邻道不同")
+            target={key:float(getattr(waypoint.transform.location,key)) for key in "xyz"}
+            return self._step(snapshot,speed,target,native_waypoint=waypoint)
+        except BaseException:
+            self._failed=True
+            raise
+
+    def _step(self,snapshot,speed,target,native_waypoint=None):
         if (not _number(speed) or not 0<=speed*3.6<=MAX_SPEED_KMH or type(target) is not dict
                 or set(target)!={"x","y","z"} or not all(_number(v) for v in target.values())):
             raise ExecutionError("authoring_pid_target_invalid","交通速度或显式路线目标无效")
@@ -52,8 +66,11 @@ class AuthoringPID:
                 or self.world.get_snapshot().frame!=frame or snapshot.find(self.actor.id) is None
                 or self._last_frame is not None and frame!=self._last_frame+1):
             raise ExecutionError("authoring_pid_frame_changed","交通PID必须使用当前唯一确认帧且不能重复决策")
-        location_type=type(self.actor.get_transform().location)
-        waypoint=self.world.get_map().get_waypoint(location_type(**target),project_to_road=False)
+        if native_waypoint is None:
+            location_type=type(self.actor.get_transform().location)
+            waypoint=self.world.get_map().get_waypoint(location_type(**target),project_to_road=False)
+        else:
+            waypoint=native_waypoint
         if waypoint is None:
             raise ExecutionError("authoring_pid_route_unavailable","显式路线目标不在可复读原生车道上")
         position=waypoint.transform.location

@@ -1,0 +1,126 @@
+{
+  "contractVersion": "aw-hil.preparation-failed-run-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T20:22:01.961237+00:00",
+  "result": "failed-run-correctly-rejected-sealed-and-released",
+  "runId": "650a0395-3c30-423c-8ee8-f9212c84c278",
+  "taskId": "d4eb8a61-0023-4474-92b1-9f97daa8e5cd",
+  "scenarioId": "b722dc70-c57e-4b0f-a93c-c3a2afb4ee2a",
+  "scenarioVersionId": "e6135ba9-d178-4963-81f5-49f6ccae6ade",
+  "platformUserId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+  "ownerRoleFromPriorIdentityEvidence": "operator",
+  "seed": 29001,
+  "formalFrames": 0,
+  "requestedFormalFrames": 100,
+  "runVerdict": "failed",
+  "pureEvaluatorVerdict": "inconclusive",
+  "missingTimelineReasonRetained": true,
+  "noZeroCollisionPass": true,
+  "frozenSha256": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977",
+  "sealSha256": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+  "evaluationRevisionSha256": "9b6c2db252f484bfbdf3254200d50b313f53cd451db0ac746198fc623126a7d2",
+  "preparationFrames": 20,
+  "preparationFrameRange": [
+    1667381547,
+    1667381566
+  ],
+  "lastThreeStableFrameIds": [
+    1667381564,
+    1667381565,
+    1667381566
+  ],
+  "initialSpeedToleranceMps": 0.05,
+  "nativeActorsDestroyed": [
+    189,
+    191
+  ],
+  "twoConsecutiveNativeCleanupChecks": [
+    {
+      "frame": 1667381572,
+      "inWorldRegistry": [],
+      "remaining": []
+    },
+    {
+      "frame": 1667381573,
+      "inWorldRegistry": [],
+      "remaining": []
+    }
+  ],
+  "cleanupAndWorldRestorationConfirmed": true,
+  "durableClaimSealReleaseBindingMatched": true,
+  "uiResponsesMatchedArchiveAndEvaluation": true,
+  "immutableOriginalsUnchanged": true,
+  "archivePath": "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278",
+  "physicalFileSha256": {
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\frozen.json": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\sealed.json": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\650a0395-3c30-423c-8ee8-f9212c84c278\\incidents\\d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\claims\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "52251942b5d606e0e8a5c9f6e25f364d78dd658daf868fbff80aba35b3a41eb7",
+    "modules\\data_storage\\services\\archive-service\\data\\exam\\.execution\\releases\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "ece4970dfd408d7905547e640935fdcc5f0c5875b0df568579b4188411709a78",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\tasks\\d4eb8a61-0023-4474-92b1-9f97daa8e5cd.json": "e727c1fb51337adc22bf145c5419d0692fd0996e9eead4f8ff2c9dbb338adaae",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\runs\\650a0395-3c30-423c-8ee8-f9212c84c278.json": "1a6dfa54152ba3b226bbfbdc6c931673458979a462f8b09e16211949e225a2a3",
+    "modules\\platform\\services\\platform-api\\data\\management\\exam\\evaluation-revisions\\650a0395-3c30-423c-8ee8-f9212c84c278\\9b6c2db252f484bfbdf3254200d50b313f53cd451db0ac746198fc623126a7d2.json": "94acfc1757a2e791e7b62335a54447af917a6989199f448b80b5f713ea7cac3e"
+  },
+  "diagnosticLimit": "Old failure has no observed speed/control sample for failure frame1667381567. Cleanup frame1667381568 is later evidence and cannot establish the precise failure-frame speed or brake state.",
+  "visibleFailedVerdictAndEmptyArchiveScreenshotsReviewed": [
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\28-preparation-failed-verdict-visible.png",
+      "sha256": "d32eb8993e38dda56867f89acd042ca073d3e55f2cdafb82f19d756dabc60898",
+      "manuallyViewed": true
+    },
+    {
+      "path": "docs\\verification\\editor-formal-closure-20261228\\browser\\29-preparation-failed-zero-frame-archive-visible.png",
+      "sha256": "e1cd1e0600134893536b7b97eeb5c05763045ba8d59b1f83da91abbe00bb327d",
+      "manuallyViewed": true
+    }
+  ],
+  "initialSpeedFixSourceReview": {
+    "result": "verified-for-controlled-deployment",
+    "sourceLockSha256": "3fffd112c66f9eb19d9dbb79af247a074b111527fa166cc3fbf024eb06fc00d5",
+    "packageSha256": "cd55d8bdd1f84f89a9cd68065f9233b3485fd6d65200a980945b678f1571a1f5",
+    "packageMemberCount": 172,
+    "crcVerified": true,
+    "onlyChangedPackageMember": "application/runtime/authoring_transaction.py",
+    "originalSpeedToleranceMps": 0.05,
+    "sourceOrAlgorithmThresholdsChanged": false,
+    "ownerTestArtifactsRead": [
+      {
+        "path": "docs\\verification\\editor-formal-closure-20261228\\initial-speed-before-fix.xml",
+        "sha256": "8cd273184d509d443f955cba2adf6f75036d6503963a8a871d7ea225b80a9ca4",
+        "junitCounts": {
+          "tests": 1,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "independentlyRerun": false
+      },
+      {
+        "path": "docs\\verification\\editor-formal-closure-20261228\\initial-speed-after-fix.xml",
+        "sha256": "c8c8bf86243b348e158a22b865d7420440f9b3d3fc022e39836aa901922f9864",
+        "junitCounts": {
+          "tests": 21,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "independentlyRerun": false
+      },
+      {
+        "path": "docs\\verification\\editor-formal-closure-20261228\\initial-speed-regression.xml",
+        "sha256": "f0c763df431fbe30a9f28b4fb2403991609b7481c74d4157f23205d36070c4dc",
+        "junitCounts": {
+          "tests": 149,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "independentlyRerun": false
+      }
+    ],
+    "boundary": "Preparation records do not increment timeline/formal count; after ready, the final prepared snapshot remains first algorithm input F under the existing design. No extra priming tick.",
+    "actualNewCarlaFixEffectVerified": false
+  },
+  "gap1Accepted": false,
+  "productionAccepted": false,
+  "errors": []
+}

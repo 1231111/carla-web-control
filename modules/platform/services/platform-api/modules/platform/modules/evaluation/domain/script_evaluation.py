@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from typing import Any, Mapping, Sequence
+from cluster_runtime.safety_observation import collision_receipt_complete
 
 
 SCRIPT_SCHEMA = "aw-hil.scene-script/1"
@@ -34,6 +35,7 @@ class EvidenceCheck:
     frames: tuple[Mapping[str, Any], ...]
     events: tuple[Mapping[str, Any], ...]
     errors: tuple[str, ...]
+    coverage: tuple[Mapping[str, Any], ...] = ()
 
     @property
     def valid(self) -> bool:
@@ -87,6 +89,8 @@ def validate_run_evidence(evidence: Mapping[str, Any]) -> EvidenceCheck:
     run_id = _text(evidence.get("runId"))
     if run_id is None:
         errors.append("runId is required")
+    if evidence.get("archiveRunId", run_id) != run_id:
+        errors.append("archive belongs to a different run")
     raw_frames = evidence.get("frames")
     raw_events = evidence.get("events")
     frames = tuple(row for row in raw_frames if isinstance(row, Mapping)) if isinstance(raw_frames, Sequence) and not isinstance(raw_frames, (str, bytes, bytearray)) else ()
@@ -140,7 +144,15 @@ def validate_run_evidence(evidence: Mapping[str, Any]) -> EvidenceCheck:
             errors.append(f"events[{index}] references a frame outside this Run")
         if _number(_event_value(event, "simulationTime")) is None:
             errors.append(f"events[{index}] has no valid simulationTime")
-    return EvidenceCheck(run_id, frames, events, tuple(dict.fromkeys(errors)))
+        elif event_frame in frame_set:
+            expected_stamp = next(_frame_time(row) for row in frames if _frame_number(row) == event_frame)
+            if not math.isclose(float(_event_value(event, "simulationTime")), expected_stamp, abs_tol=1e-8, rel_tol=0):
+                errors.append(f"events[{index}] time differs from its native frame")
+    raw_coverage = evidence.get("observationCoverage", [])
+    coverage = tuple(raw_coverage) if isinstance(raw_coverage, list) and all(isinstance(row, Mapping) for row in raw_coverage) else ()
+    if raw_coverage and not coverage:
+        errors.append("observation coverage must be a list of objects")
+    return EvidenceCheck(run_id, frames, events, tuple(dict.fromkeys(errors)), coverage)
 
 
 def _ref(run_id: str, frame: Mapping[str, Any]) -> dict[str, Any]:
@@ -218,6 +230,170 @@ def _event_matches(event: Mapping[str, Any], kind: set[str], rule: Mapping[str, 
     return stop_line is None or (event_stop_line is not None and str(event_stop_line) == str(stop_line))
 
 
+def _negative_event_coverage(rule: Mapping[str, Any], check: EvidenceCheck, *, red_light=False):
+    """Absence is a value only with continuous, identity-bound observations."""
+    rows = check.coverage
+    if len(rows) != len(check.frames):
+        return [], "missing continuous same-Run observation coverage"
+    by_frame = {}
+    for row in rows:
+        number = row.get("frameId")
+        if number in by_frame:
+            return [], "duplicate observation coverage frame"
+        by_frame[number] = row
+    refs, previous_identity, previous_lines = [], None, None
+    for frame in check.frames:
+        number, stamp = _frame_number(frame), _frame_time(frame)
+        row = by_frame.get(number)
+        if (not isinstance(row, Mapping) or row.get("runId") != check.run_id
+                or type(row.get("frameId")) is not int or row["frameId"] != number
+                or _number(row.get("simTimeSec")) != stamp):
+            return [], "observation coverage Run/frame/time mismatch"
+        if not red_light:
+            observed = row.get("collision")
+            if (not isinstance(observed, Mapping) or observed.get("status") != "observed"
+                    or observed.get("runId") != check.run_id or observed.get("frameId") != number
+                    or _number(observed.get("simTimeSec")) != stamp
+                    or observed.get("observer") != "carla-collision-sensor"
+                    or observed.get("actorId") != rule.get("actorId")
+                    or type(observed.get("nativeActorId")) is not int or observed["nativeActorId"] <= 0
+                    or type(observed.get("sensorId")) is not int or observed["sensorId"] <= 0
+                    or not _text(observed.get("source")) or observed.get("continuous") is not True
+                    or type(observed.get("droppedCount")) is not int or observed["droppedCount"] != 0
+                    or observed.get("reason") is not None):
+                return [], "collision observer lacks verified same-frame continuous coverage/watermark"
+            receipt = observed.get("receipt")
+            exact_frame = {"runId": check.run_id, "vehicleId": rule.get("actorId"), "frameId": number, "simTimeSec": stamp}
+            if not collision_receipt_complete(receipt, exact_frame, []):
+                return [], "collision zero requires a verified native versioned completion receipt"
+            identity = observed["source"], observed["nativeActorId"], observed["sensorId"]
+        else:
+            observations = row.get("redLights")
+            if not isinstance(observations, list):
+                return [], "missing stop-line and native signal observations"
+            observations = [item for item in observations if isinstance(item, Mapping)
+                            and item.get("actorId") == rule.get("actorId")
+                            and (rule.get("stopLineId") is None or item.get("stopLineId") == rule.get("stopLineId"))]
+            if not observations or len({item.get("stopLineId") for item in observations}) != len(observations):
+                return [], "missing or duplicate stop-line coverage"
+            identities = []
+            for item in observations:
+                if (item.get("frameId") != number or type(item.get("frameId")) is not int
+                        or _number(item.get("simTimeSec")) != stamp
+                        or item.get("observer") != "carla-stop-line-observation" or not _text(item.get("source"))
+                        or type(item.get("nativeActorId")) is not int or item["nativeActorId"] <= 0
+                        or type(item.get("nativeSignalActorId")) is not int or item["nativeSignalActorId"] <= 0
+                        or not _text(item.get("signalActorId")) or not _text(item.get("stopLineId"))
+                        or item.get("state") not in {"red", "yellow", "green", "off"}
+                        or item.get("continuous") is not True or item.get("healthy") is not True
+                        or item.get("reason") is not None or _number(item.get("signedDistanceM")) is None
+                        or item.get("violated") is not False):
+                    return [], "red-light observer lacks healthy same-frame continuous stop-line coverage"
+                identities.append((item["source"], item["nativeActorId"], item["stopLineId"], item["nativeSignalActorId"]))
+            identity = tuple(sorted(identities))
+            if previous_lines is not None and set(item[2] for item in identity) != previous_lines:
+                return [], "stop-line observation set changed during Run"
+            previous_lines = set(item[2] for item in identity)
+        if previous_identity is not None and identity != previous_identity:
+            return [], "native observation identity changed during Run"
+        previous_identity = identity
+        refs.append(_ref(check.run_id, frame))
+    return refs, None
+
+
+def _roundtrip_interval(rule, check, start, end, *, failed=False):
+    start_frame, end_frame = _frame_number(start), _frame_number(end)
+    if start_frame is None or end_frame is None or end_frame <= start_frame:
+        return [], "overtaking interval identity is invalid"
+    coverage_by_frame = {}
+    for coverage in check.coverage:
+        number = coverage.get("frameId")
+        if number in coverage_by_frame:
+            return [], "duplicate native overtaking coverage frame"
+        coverage_by_frame[number] = coverage
+    observed, identity = [], None
+    measured_length = None
+    origin = _event_value(start, "originLane")
+    target = rule["overtaking"]["targetLane"]
+    if not isinstance(origin, Mapping) or set(origin) != {"roadId", "laneId"} or origin == target:
+        return [], "native origin lane differs from required manoeuvre"
+    for frame in check.frames:
+        number, stamp = _frame_number(frame), _frame_time(frame)
+        if number is None or not start_frame <= number <= end_frame:
+            continue
+        coverage = coverage_by_frame.get(number, {})
+        rows = coverage.get("overtaking", []) if isinstance(coverage, Mapping) else []
+        candidates = [row for row in rows if isinstance(row, Mapping) and row.get("ruleId") == rule["id"]]
+        if len(candidates) != 1:
+            return [], "missing or duplicate overtaking rule coverage"
+        row = candidates[0]
+        current_identity = row.get("source"), row.get("nativeActorId"), row.get("nativeTargetActorId")
+        if (coverage.get("runId") != check.run_id or type(coverage.get("frameId")) is not int or coverage.get("simTimeSec") != stamp
+                or row.get("runId") != check.run_id or type(row.get("frameId")) is not int or row.get("frameId") != number or row.get("simTimeSec") != stamp
+                or row.get("actorId") != rule.get("actorId") or row.get("targetId") != rule.get("targetId")
+                or row.get("observer") != "native-overtaking-roundtrip/1" or row.get("healthy") is not True
+                or not _text(row.get("source")) or row.get("source") != frame.get("worldId")
+                or any(type(row.get(key)) is not int or row[key] <= 0 for key in ("nativeActorId", "nativeTargetActorId"))
+                or row["nativeActorId"] == row["nativeTargetActorId"]
+                or row.get("originLane") != origin or row.get("targetLane") != target
+                or not isinstance(row.get("lane"), Mapping) or set(row["lane"]) != {"roadId", "laneId"}
+                or row.get("phase") not in {"approaching", "passing", "returning", "completed", "aborted", "abandoned", "invalid"}
+                or row.get("startFrameId") != start_frame
+                or not all(_is_number(row.get(key)) for key in ("lateralDisplacementM", "longitudinalDistanceM", "netGapM", "combinedHalfLengthM"))
+                or row["combinedHalfLengthM"] <= 0
+                or measured_length is not None and row["combinedHalfLengthM"] != measured_length
+                or not math.isclose(row["netGapM"], row["longitudinalDistanceM"]-row["combinedHalfLengthM"], abs_tol=1e-6, rel_tol=0)
+                or type(row.get("centred")) is not bool
+                or any(type(row.get(key)) is not int or row[key] < 0 for key in ("targetStableFrames", "returnStableFrames"))
+                or identity is not None and identity != current_identity):
+            return [], "continuous native overtaking source/geometry observations are incomplete"
+        identity = current_identity
+        measured_length = row["combinedHalfLengthM"]
+        observed.append((frame, row))
+    if len(observed) != end_frame-start_frame+1:
+        return [], "overtaking confirmation interval is incomplete"
+    phases = [row["phase"] for _, row in observed]
+    final = observed[-1][1]
+    if failed:
+        expected = _event_kind(end).removeprefix("overtaking-")
+        if final.get("phase") != expected:
+            return [], "failure event does not match native observer phase"
+        if expected == "abandoned" and any(row.get("laneChangeStartFrameId") is not None for _, row in observed):
+            return [], "abandonment cannot follow an observed lane change"
+        return observed, None
+    if phases[0] != "approaching" or phases[-1] != "completed":
+        return [], "native manoeuvre phase sequence is incomplete"
+    phase_order = {"approaching": 0, "passing": 1, "returning": 2, "completed": 3}
+    if any(phase not in phase_order for phase in phases) or any(phase_order[b] < phase_order[a] for a, b in zip(phases, phases[1:])):
+        return [], "native manoeuvre phases moved backwards or contain failure"
+    stage_keys = ("laneChangeStartFrameId", "laneChangeEndFrameId", "passFrameId", "returnStartFrameId")
+    stage_frames = [final.get(key) for key in stage_keys]
+    if (any(type(value) is not int for value in stage_frames)
+            or not start_frame < stage_frames[0] <= stage_frames[1] <= stage_frames[2] < stage_frames[3] <= end_frame
+            or stage_frames[1]-stage_frames[0] < 2 or end_frame-stage_frames[3] < 2):
+        return [], "native lane-change/pass/return frame order is incomplete"
+    by_frame = {_frame_number(frame): row for frame, row in observed}
+    if by_frame[stage_frames[1]]["phase"] != "passing" or by_frame[stage_frames[2]]["phase"] != "returning":
+        return [], "native pass/return stage differs from observer phase"
+    for number in range(stage_frames[1]-2, stage_frames[1]+1):
+        sample = by_frame[number]
+        if sample["lane"] != target or not sample["centred"]:
+            return [], "target lane lacks three native stable frames"
+    if by_frame[stage_frames[1]]["targetStableFrames"] < 3 or not any(abs(row["lateralDisplacementM"]) > .1 for _, row in observed):
+        return [], "native lateral movement was not observed"
+    if by_frame[stage_frames[2]]["netGapM"] < rule["overtaking"]["completionGapM"]:
+        return [], "native target passing gap does not meet frozen rule"
+    for number in range(end_frame-2, end_frame+1):
+        sample = by_frame[number]
+        if sample["lane"] != origin or not sample["centred"] or sample["netGapM"] < rule["overtaking"]["completionGapM"]:
+            return [], "origin lane lacks three stable safe-gap return frames"
+    if final["returnStableFrames"] != 3:
+        return [], "native return stability count differs"
+    if _event_value(end, "startFrameId") != start_frame or any(_event_value(end, key) != final.get(key) for key in stage_keys[:3]):
+        return [], "completion event differs from native stage frames"
+    return observed, None
+
+
 def _compute(rule: Mapping[str, Any], check: EvidenceCheck) -> tuple[Any, list[dict[str, Any]], list[dict[str, Any]], str | None]:
     metric = rule.get("metric")
     run_id = check.run_id
@@ -230,18 +406,20 @@ def _compute(rule: Mapping[str, Any], check: EvidenceCheck) -> tuple[Any, list[d
         if rule.get("actorId") is not None and any((_event_value(e, "actorId") or _event_value(e, "vutId")) is None for e in candidates):
             return None, [], [], "collision event is missing actorId"
         matches = [e for e in candidates if _event_matches(e, {"collision", "collision-event", "carla-collision"}, rule)]
-        # Preserve the complete event stream as provenance when the count is
-        # zero; an empty reference list would look like an unobserved default.
-        refs = matches if matches else list(events)
-        return len(matches), [], [_event_ref(run_id, e) for e in refs], None
+        if matches:
+            return len(matches), [], [_event_ref(run_id, e) for e in matches], None
+        refs, error = _negative_event_coverage(rule, check)
+        return (None, [], [], error) if error else (0, refs, [], None)
     if metric == "red-light-violations":
         kinds = {"red-light-violation", "red_light_violation", "traffic-light-violation", "ran-red"}
         candidates = [e for e in events if _event_kind(e) in kinds]
         if rule.get("actorId") is not None and any((_event_value(e, "actorId") or _event_value(e, "vutId")) is None for e in candidates):
             return None, [], [], "red-light event is missing actorId"
         matches = [e for e in candidates if _event_matches(e, kinds, rule)]
-        refs = matches if matches else list(events)
-        return len(matches), [], [_event_ref(run_id, e) for e in refs], None
+        if matches:
+            return len(matches), [], [_event_ref(run_id, e) for e in matches], None
+        refs, error = _negative_event_coverage(rule, check, red_light=True)
+        return (None, [], [], error) if error else (0, refs, [], None)
     if metric == "stop-before-line":
         kinds = {"stop-before-line", "stop_before_line", "stop-at-line"}
         candidates = [e for e in events if _event_kind(e) in kinds]
@@ -302,7 +480,9 @@ def _compute(rule: Mapping[str, Any], check: EvidenceCheck) -> tuple[Any, list[d
         return value, [_ref(run_id, frame)], [], None
     if metric == "overtaking-time":
         actor_id, target_id = _text(rule.get("actorId")), _text(rule.get("targetId"))
+        roundtrip = isinstance(rule.get("overtaking"), Mapping) and rule["overtaking"].get("returnToOriginLane") is True
         starts, completes = [], []
+        failures = []
         for event in events:
             event_actor = _event_value(event, "actorId") or _event_value(event, "vutId")
             event_target = _event_value(event, "targetId")
@@ -311,13 +491,37 @@ def _compute(rule: Mapping[str, Any], check: EvidenceCheck) -> tuple[Any, list[d
             if target_id and (event_target is None or str(event_target) != target_id):
                 continue
             kind = _event_kind(event)
+            if roundtrip:
+                if _event_value(event, "ruleId") != rule.get("id") or _event_value(event, "proof") != "native-overtaking-roundtrip/1":
+                    continue
+                if kind in {"overtaking-aborted", "overtaking-abandoned", "overtaking-invalid"}:
+                    failures.append(event)
             if kind in {"overtaking-start", "overtaking_start", "overtake-start", "overtake_start"}:
                 starts.append(event)
             elif kind in {"overtaking-complete", "overtaking_complete", "overtake-complete", "overtake_complete"}:
                 completes.append(event)
+        if roundtrip and failures and starts:
+            failure = failures[0]
+            duration = _number(_event_value(failure, "durationS"))
+            if len(starts) != 1 or len(failures) != 1 or completes:
+                return None, [], [], "ambiguous native overtaking terminal events"
+            observed, error = _roundtrip_interval(rule, check, starts[0], failure, failed=True)
+            if error:
+                return None, [], [], error
+            if duration is None or duration < 0 or not math.isclose(duration, _frame_time(failure)-_frame_time(starts[0]), abs_tol=1e-6, rel_tol=0):
+                return None, [], [], "overtaking failure has no measured duration"
+            return duration, [_ref(run_id, frame) for frame, _ in observed], [_event_ref(run_id, starts[0]), _event_ref(run_id, failure)], None
         if not starts or not completes:
             return None, [], [], "overtaking start and completion events are required"
         start, end = starts[0], completes[0]
+        if roundtrip:
+            if len(starts) != 1 or len(completes) != 1 or failures:
+                return None, [], [], "ambiguous native overtaking terminal events"
+            if _event_value(end, "returnCompleted") is not True or _event_value(end, "stableFrames") != 3:
+                return None, [], [], "native stable return-to-origin-lane proof is required"
+            observed, error = _roundtrip_interval(rule, check, start, end)
+            if error:
+                return None, [], [], error
         start_time = _number(_event_value(start, "simulationTime"))
         end_time = _number(_event_value(end, "simulationTime"))
         duration = _number(_event_value(end, "durationS"))
@@ -327,7 +531,9 @@ def _compute(rule: Mapping[str, Any], check: EvidenceCheck) -> tuple[Any, list[d
             duration = end_time - start_time
         if duration is None or duration < 0:
             return None, [], [], "overtaking events have no valid duration"
-        return duration, [], [_event_ref(run_id, start), _event_ref(run_id, end)], None
+        if roundtrip and not math.isclose(duration, end_time-start_time, abs_tol=1e-6, rel_tol=0):
+            return None, [], [], "overtaking duration differs from native interval"
+        return duration, [_ref(run_id, frame) for frame, _ in observed] if roundtrip else [], [_event_ref(run_id, start), _event_ref(run_id, end)], None
     return None, [], [], f"unsupported metric: {metric!r}"
 
 
@@ -374,6 +580,19 @@ def evaluate_scene_script(script: Mapping[str, Any], evidence: Mapping[str, Any]
                 "reason": reason, "sourceFrameRefs": frame_refs, "sourceEventRefs": event_refs}
         if check.run_id:
             item["runId"] = check.run_id
+        if (rule.get("metric") == "overtaking-time" and isinstance(rule.get("overtaking"), Mapping)
+                and rule["overtaking"].get("returnToOriginLane") is True):
+            failures = [event for event in check.events
+                if _event_value(event, "ruleId") == rule.get("id")
+                and _event_value(event, "actorId") == rule.get("actorId")
+                and _event_value(event, "targetId") == rule.get("targetId")
+                and _event_value(event, "proof") == "native-overtaking-roundtrip/1"
+                and _event_kind(event) in {"overtaking-aborted", "overtaking-abandoned", "overtaking-invalid"}]
+            if failures and actual is not None:
+                item.update(passed=False, outcome=_event_kind(failures[0]),
+                            reason=_event_value(failures[0], "reason") or "candidate did not complete overtaking")
+            elif actual is not None:
+                item["outcome"] = "completed-and-returned"
         metrics.append(item)
     errors = tuple(dict.fromkeys([*script_errors, *check.errors]))
     blocked = bool(errors)

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "hil_gateway",
+  "kind": "backend",
+  "api": "services/hil-gateway/api",
+  "business": "services/hil-gateway/application",
+  "contracts": "services/hil-gateway/contracts",
+  "tests": "services/hil-gateway/tests",
+  "deploy": "services/hil-gateway/deploy",
+  "services": [
+    {"name":"hil-gateway","path":"services/hil-gateway","role":"hil-gateway"}
+  ],
+  "checkEntry":"services/hil-gateway/deploy/check.py",
+  "packageEntry":"services/hil-gateway/deploy/package.py",
+  "deploymentMode":"independent-services-owned-by-feature"
+}

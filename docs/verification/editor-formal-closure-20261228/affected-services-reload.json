@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-27T19:20:13.726452+00:00",
+  "operation": "same-editor-native-channel-reload",
+  "oldPids": {
+    "platform": 38892,
+    "gateway": 10284,
+    "editor": 6876
+  },
+  "preservedPorts": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "18101": [
+      28888
+    ],
+    "18102": [
+      18936
+    ],
+    "18106": [
+      30212
+    ],
+    "18107": [
+      39344
+    ],
+    "5173": [
+      25924
+    ]
+  },
+  "worldId": "14285400470314357154",
+  "productionAccepted": false,
+  "status": "three-affected-services-ready",
+  "newPids": {
+    "platform": [
+      2768
+    ],
+    "gateway": [
+      39044
+    ],
+    "editor": [
+      9460
+    ]
+  },
+  "configuredIdentities": 2,
+  "credentialsUnchanged": true,
+  "untouchedRoleRecordsUnchanged": true,
+  "existingDataFilesUnchanged": 326,
+  "worldRetained": true
+}

@@ -175,7 +175,8 @@ def pose(value):
 
 
 CARLA=NS(Location=NS,Rotation=NS,Vector3D=NS,Transform=lambda p,r:NS(location=p,rotation=r),
-         VehicleControl=lambda **kw:NS(**kw,hand_brake=False,reverse=False),WalkerControl=NS)
+         VehicleControl=lambda **kw:NS(**{"throttle":0.,"brake":0.,"steer":0.,"hand_brake":False,
+             "reverse":False,"manual_gear_shift":False,"gear":0,**kw}),WalkerControl=NS)
 
 
 def setup(plan=None,baseline=None):
@@ -459,6 +460,9 @@ def test_walker_direction_readback_mismatch_cannot_be_hidden_by_matching_speed()
     controls[0][0].control.direction.y=1.
     with pytest.raises(ExecutionError,match="方向"):
         tx.observe(world.advance(world.frame,world.elapsed))
+    mismatch=tx._control_mismatches[-1]
+    assert mismatch["actorId"]=="other" and mismatch["nativeActorId"]==101
+    assert mismatch["differences"]==[{"path":"$.direction.y","before":0.,"observed":1.}]
 
 
 def test_npc_vehicle_pure_controller_actions_are_returned_without_second_tick_or_write():

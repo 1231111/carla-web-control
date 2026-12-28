@@ -1,0 +1,933 @@
+{
+  "evaluatedAt": "2026-12-25T06:47:52.761599+00:00",
+  "sourceFiles": {
+    "modules/platform/services/platform-api/modules/platform/modules/evaluation/domain/exam_evaluation.py": "70f02bd3fb1d6a430e265ddf2086dbaacfc47b1f9bbf9bd38aa82dd63a19ee72",
+    "modules/platform/services/platform-api/modules/platform/modules/evaluation/domain/cloud_conflict_truth.py": "774b99fa38bf2452f075c0b4f2311454d833375f1c3cb113fca3442e365dc4bf",
+    "modules/platform/services/platform-api/modules/platform/modules/evaluation/domain/script_evaluation.py": "66eb9f44a0ce352b1e11271bd04dc6223f321b59e73d15b0af7db071a7acb538"
+  },
+  "scope": "completed native Runs reevaluated with final workspace scorer; current result does not replace frozen evidence or earlier evaluator reports",
+  "runs": [
+    {
+      "attempt": "cloud-four-01",
+      "runId": "89c38fd6-f1ea-439c-9cf7-f8a2eede8e44",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "e2ce584ed16d668c9479ae055670bd51c4424ad8a867f47c50d29c23a99eddf2",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "cloud_control": [
+          {
+            "algorithmId": "d13284f8-5f54-43bc-af51-6d94910fb25d",
+            "implementationVersion": "transparent-bsm-reference-1",
+            "configurationHash": "3af1d3176d12a6c1840f6cf5a607c5242aea5a59e5d9e832aab1316318627951",
+            "vehicleId": "VUT1",
+            "type": "cloud_control",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ],
+        "control": [
+          {
+            "algorithmId": "75af1da8-0fb1-4aac-942b-3d7902f3a100",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "de1796fad4084b2dc548572d143cb4d60a130200173f2ec04429ecf6f5162b2c",
+            "vehicleId": "VUT1",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          },
+          {
+            "algorithmId": "75af1da8-0fb1-4aac-942b-3d7902f3a100",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "de1796fad4084b2dc548572d143cb4d60a130200173f2ec04429ecf6f5162b2c",
+            "vehicleId": "VUT2",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          },
+          {
+            "algorithmId": "75af1da8-0fb1-4aac-942b-3d7902f3a100",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "de1796fad4084b2dc548572d143cb4d60a130200173f2ec04429ecf6f5162b2c",
+            "vehicleId": "VUT3",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          },
+          {
+            "algorithmId": "75af1da8-0fb1-4aac-942b-3d7902f3a100",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "de1796fad4084b2dc548572d143cb4d60a130200173f2ec04429ecf6f5162b2c",
+            "vehicleId": "VUT4",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\cloud-four-01.json",
+      "evaluationSha256": "7567c2938a8f3eaf82f6351cab2e94c23fd7475526859eccc9d08a2fd9229226",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "cloud-four-02",
+      "runId": "e606cbf2-95c1-4f87-895c-73119c40cc78",
+      "frames": 140,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "770e97ab816699799f2b9a330d4a0ffa039c3dcc9854819ff4213fb885b35a1d",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "cloud_control": [
+          {
+            "algorithmId": "70938a73-ae2b-47ca-bbcd-c408d9819bff",
+            "implementationVersion": "transparent-bsm-reference-1",
+            "configurationHash": "3af1d3176d12a6c1840f6cf5a607c5242aea5a59e5d9e832aab1316318627951",
+            "vehicleId": "VUT1",
+            "type": "cloud_control",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 140,
+            "expectedFrames": 140
+          }
+        ],
+        "control": [
+          {
+            "algorithmId": "59233482-6e2a-4395-a152-43ab99f5e0c1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "e918d5189512b82a1e33a89dd7e2682e43eb02f8acf08c5cb737f2747c1d90df",
+            "vehicleId": "VUT1",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 140,
+            "expectedFrames": 140
+          },
+          {
+            "algorithmId": "59233482-6e2a-4395-a152-43ab99f5e0c1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "e918d5189512b82a1e33a89dd7e2682e43eb02f8acf08c5cb737f2747c1d90df",
+            "vehicleId": "VUT2",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 140,
+            "expectedFrames": 140
+          },
+          {
+            "algorithmId": "59233482-6e2a-4395-a152-43ab99f5e0c1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "e918d5189512b82a1e33a89dd7e2682e43eb02f8acf08c5cb737f2747c1d90df",
+            "vehicleId": "VUT3",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 140,
+            "expectedFrames": 140
+          },
+          {
+            "algorithmId": "59233482-6e2a-4395-a152-43ab99f5e0c1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "e918d5189512b82a1e33a89dd7e2682e43eb02f8acf08c5cb737f2747c1d90df",
+            "vehicleId": "VUT4",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 140,
+            "expectedFrames": 140
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\cloud-four-02.json",
+      "evaluationSha256": "0753fedcff7622b4b10271b391c6b1ea1e345bad4f4341f4c20204015735a4da",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "control-01",
+      "runId": "3c1963f6-3a0a-46d9-b724-84e8d305fdd2",
+      "frames": 60,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "fe5c22bad82cec7663b51ef38834ad8aeeff820542ad44a33a2ee39fbbc78f9d",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "control": [
+          {
+            "algorithmId": "87ea54af-3c17-494d-8422-ddff285ea749",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "aa8925231817dc06f62786e9c5176df8d19d0d39b760e091dc55dfe0fb25ac76",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\control-01.json",
+      "evaluationSha256": "d685a502fd154b37036f8062b5636a24ac70fa62820c2fc4546b6040a224dad9",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "end-to-end-01",
+      "runId": "acd6e27f-b5a9-46dd-9560-c9eb9145be92",
+      "frames": 60,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "0f0e297caba4e911c078bd8b3a339a7be5ab611d917a106ecc9b1886e055e7d8",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "passed",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "end_to_end": [
+          {
+            "algorithmId": "903308f4-ade1-4fc3-8b30-c22277140be8",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "b869bae929a50fb99071f5d39286f95e169ea78054953ab462749ac2bd483cdc",
+            "vehicleId": "ego",
+            "type": "end_to_end",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\end-to-end-01.json",
+      "evaluationSha256": "9d4f10149f9fdf9959390cbe70dee95179757dec0629f9721bf70e91b40387a6",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "full-stack-01",
+      "runId": "e4178e80-5846-49a9-ab5d-3e1b9e1b3c99",
+      "frames": 60,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "70d2dba97a2a1c74cfeb5f66f6407cecaca489dd1afcad5c75e1e54a92bfb422",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "perception": [
+          {
+            "algorithmId": "f13c4e29-bd4c-407e-adf8-32960e1417e9",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "7903b1d68125eaf99bf1dc9dfd8051f846b51ede1eae71a7f5d2b0c34b5867f8",
+            "vehicleId": "ego",
+            "type": "perception",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "recall"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ],
+        "localization": [
+          {
+            "algorithmId": "7c855db2-c632-45fc-bdcb-f747578cbeb1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "42cb7d8b0eef027147bef362afbd6cb528aab00cb9436ffdc9921ca7806a061c",
+            "vehicleId": "ego",
+            "type": "localization",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "position_rmse_m"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ],
+        "planning": [
+          {
+            "algorithmId": "3ce730a4-5f67-4f1f-b8f6-eaaf307c7aee",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "41bd5b966a325d1cc43b69827eba342b7f3a4a0a47db68b7f4684788cedae5c4",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ],
+        "control": [
+          {
+            "algorithmId": "0efa701f-c93e-423d-ac9c-4b5d5fa468c4",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "ba525da89ba7a43b70b499baff22e1c3c7f0cf1e3f1ade59c13e9157b07be735",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\full-stack-01.json",
+      "evaluationSha256": "feca27715aa990e994ee6a6bc950e96beb695de802b588007a75b98a560a672e",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "full-stack-02",
+      "runId": "e074b241-b6a9-471e-81ac-aac5df017fb5",
+      "frames": 100,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "f1e7773321db4c0fa6d621502ed9d1995851eb618ca569c4d30599caffa0db5c",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "perception": [
+          {
+            "algorithmId": "a9580d55-ecdc-49fa-806d-694cb235a577",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "5ce473587e52ee7b543c4830a811435b15dc48b4f30996e39648121d96fd8adf",
+            "vehicleId": "ego",
+            "type": "perception",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "recall"
+            ],
+            "acceptedFrames": 100,
+            "expectedFrames": 100
+          }
+        ],
+        "localization": [
+          {
+            "algorithmId": "697f9f90-c8bb-48c7-aa20-fe52fc4d5fc6",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "4e9522e94e200ddc5705f0305fba89a616e36eef245a377ce536e9c6c5a7c40c",
+            "vehicleId": "ego",
+            "type": "localization",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "position_rmse_m"
+            ],
+            "acceptedFrames": 100,
+            "expectedFrames": 100
+          }
+        ],
+        "planning": [
+          {
+            "algorithmId": "fd0e0bbc-3f84-48e3-a090-cf9716632eec",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "71e6ef124df9c40223af65e87b537a0b123c88a970998309795a49f69a5e70b8",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 100,
+            "expectedFrames": 100
+          }
+        ],
+        "control": [
+          {
+            "algorithmId": "d36e58b8-a8e6-4c69-85fe-547611f8be8b",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "59aaa72a8961e2fb761ef97b1591d2009273a7e400f916ae5907228a6f50b2e8",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 100,
+            "expectedFrames": 100
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\full-stack-02.json",
+      "evaluationSha256": "b79971f65eebbca38777531dc6590fa11a4f0dd4cc005a47560599d105fb2b05",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "localization-01",
+      "runId": "f5817dfd-d3a6-4c83-b885-a1f8f3588fe3",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "15a6054de30c22deabac9d1f5f6024c776daab9cb66d595796f0cbada1dd07d8",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "localization": [
+          {
+            "algorithmId": "39dd023c-9fe4-4d86-bb52-70f7c4659555",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "12d2beb2e403fbbddfb0c0544fdec7574b5a3699c3ebc83617614f9ad51bea15",
+            "vehicleId": "ego",
+            "type": "localization",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "position_rmse_m"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\localization-01.json",
+      "evaluationSha256": "2038ad6fa19c8d7d46cb771dfa4d3ab4e04f13cae5f3f14f29b1c16958d06655",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "moving-red-02",
+      "runId": "1af6ec9f-f7b0-4e70-947b-257cdb72c46a",
+      "frames": 240,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "c555ecef3b888f0b86cb4aab648acee97e084a3ce8cf08932d35af85866f9286",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "inconclusive",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "planning": [
+          {
+            "algorithmId": "802f0b15-246d-40a7-a582-fc2bc01af1bf",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "af28852215b9d386b702374492add55ce10ab076d3591c65c95738d24fc84203",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 240,
+            "expectedFrames": 240
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\moving-red-02.json",
+      "evaluationSha256": "71adfd84c485718945e4362f93ecd62ccf9cbb13f7dc3934755f3d079946d015",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "moving-red-03",
+      "runId": "55df425c-15cd-4bf6-9910-902c3f70e0f3",
+      "frames": 240,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "169487702bc87eb45abdb35c00172376f25199251d8e6d61f2521661387e071a",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "failed",
+      "overallVerdict": "failed",
+      "types": {
+        "planning": [
+          {
+            "algorithmId": "b12502f3-bf7b-44bd-acfc-8757b2c42ea7",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "7ce966c591a1ed190385931aae0742072fc5c2bac7c7bc1f589dd1005db001dd",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 240,
+            "expectedFrames": 240
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\moving-red-03.json",
+      "evaluationSha256": "572b96abb3a12323947d33dce81cc2605c497d7529a4c58c35e646737616f8e5",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "moving-red-04",
+      "runId": "3af00e0e-3e7a-44c5-8801-a26028fd41a3",
+      "frames": 320,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "53744b049275ced5c8e9f615c87a111d07b01b105a81477793ba505107cf2451",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "inconclusive",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "planning": [
+          {
+            "algorithmId": "7e5440fc-126b-4a0b-b7f3-5df396252b0a",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "e714c44b68bb8e00bd7702eb78e69d7a265c2208d755ebc2c82f649cfb654a4d",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 320,
+            "expectedFrames": 320
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\moving-red-04.json",
+      "evaluationSha256": "1886eaf57a43a9796bc4a9ef394c4abcbb4c6f6d3985641d5e2266d21fc5b4d8",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "moving-red-06",
+      "runId": "d0036e8d-5616-403d-abd7-cd75ccff31b6",
+      "frames": 320,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "accb0ed88e35ded6f4649c062298f37db126a442a8bd68398027da511951c2c7",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "passed",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "planning": [
+          {
+            "algorithmId": "429d1741-6e6c-4abd-9530-661a676fc774",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "d4b9d84b6a7e266ae3b614a8a9a863aaeabb94b529d68294734fcc109b29d2f0",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 320,
+            "expectedFrames": 320
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\moving-red-06.json",
+      "evaluationSha256": "e4cf0cfe8eaf865f4e93a0049a652974d4b48109be441170307b9b76d5b05a0f",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "overtaking-02",
+      "runId": "d00e81cd-4bff-4c78-b02d-5790f9118731",
+      "frames": 240,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "059315358b411c16b65162fb50552e48832bed4df4c0b77cf98fbcd4c9b9f044",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "inconclusive",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "end_to_end": [
+          {
+            "algorithmId": "b6c643ec-73dd-493a-a09e-3a494394a7f1",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "d7a3a0b98c5bd950bbce6f34c221678142ade656525c77d967d3ca910b956fb2",
+            "vehicleId": "ego",
+            "type": "end_to_end",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 240,
+            "expectedFrames": 240
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\overtaking-02.json",
+      "evaluationSha256": "e386ea17b4f372e0fac9fb64cd3fd8056ea266e65c5518a3f7246a86c5aef621",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "overtaking-06",
+      "runId": "f87fbdae-7f76-49f4-9d75-0add4b8442ab",
+      "frames": 400,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "85199c31cef7b8da2022e5a67ede64160e7c994954c165fc996de4b84cb87ade",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "inconclusive",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "end_to_end": [
+          {
+            "algorithmId": "1b42e330-6134-4f62-bd66-5c755c9fcd58",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "5efe4b27d1ffcb882972aaf276b87a9cc0f0ccccc42ef9e508131a934b9653b8",
+            "vehicleId": "ego",
+            "type": "end_to_end",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 400,
+            "expectedFrames": 400
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\overtaking-06.json",
+      "evaluationSha256": "65a4af6f293d33b7bea2ec045e865b23d7048b23dcb47f9c41db1bc379c688ce",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "perception-12",
+      "runId": "0ab1564d-d0a0-4fae-a91c-a820a33ec0ec",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "22da2e3b6ad77f40d4a9d108ce4b9b72eaeac9c5af97346a86cc22b21fa6fb04",
+      "algorithmVerdict": "failed",
+      "sceneVerdict": "passed",
+      "overallVerdict": "failed",
+      "types": {
+        "perception": [
+          {
+            "algorithmId": "1e2c8265-3cfe-4b8b-a006-1d9569e7a18e",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "bbad120a642a599349fba93c0e8fcda244ddf53a974787ba1302e75808ffe0fd",
+            "vehicleId": "ego",
+            "type": "perception",
+            "verdict": "failed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "recall"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\perception-12.json",
+      "evaluationSha256": "7072d19d451b231a710de9cd79f4416a5e61aa65fd229bbd15d5f56baa28d149",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "perception-crossing-160",
+      "runId": "208204c1-4f30-454d-8255-4a5a784b55ba",
+      "frames": 160,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "28fc2e36a5c34677e5ddf97b65e07eaaf0dc0b41562c631dc81d138f92de739e",
+      "algorithmVerdict": "failed",
+      "sceneVerdict": "passed",
+      "overallVerdict": "failed",
+      "types": {
+        "perception": [
+          {
+            "algorithmId": "e2f206c6-3c7a-4aba-9f74-8c9834c7ff62",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "ea54808959496b8e7a1c1f80db23e7be0fc37ccc6d56845d74bfa80080d21909",
+            "vehicleId": "ego",
+            "type": "perception",
+            "verdict": "failed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "recall"
+            ],
+            "acceptedFrames": 160,
+            "expectedFrames": 160
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\perception-crossing-160.json",
+      "evaluationSha256": "44ace5b9ac3ce85a5da754a075138a4b44899a478e63057102092c31e841d98c",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "planning-01",
+      "runId": "b39e28d6-8465-4e65-96c0-767fcd368ae7",
+      "frames": 60,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "c3bd4d7cd9c03eb4dfd1d0d17f208e303cd9d1847cc5a1aae9c3eeef8bd0f888",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "inconclusive",
+      "types": {
+        "planning": [
+          {
+            "algorithmId": "163b2d39-068b-4171-97ef-823a15cd554c",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "9e9d8469879cc3e7b11b184397e921316cf1a1d59342d9eaf3ba8860c6e8119d",
+            "vehicleId": "ego",
+            "type": "planning",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 60,
+            "expectedFrames": 60
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\planning-01.json",
+      "evaluationSha256": "3783768be8fed769b66a0fabea1e94e191dc9181700b41629999d1212c4ad584",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "recovery-normal-01",
+      "runId": "84556def-f985-462e-afa4-42529b295880",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "9b2800dfd0a4799e531ae3b2a2de1346d471e772fa1310cb7f6cd3a0386335b6",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "control": [
+          {
+            "algorithmId": "db4ca5ec-47a9-44d3-979c-4bfd31202dd5",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "971121acb01dcdea049f17131eca517e1eed98e65458617b93c123ff76ee5e70",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\recovery-normal-01.json",
+      "evaluationSha256": "61a6ff547ccd7061fde858c675254fb2e5731b0fb9e2156c247b3993078726d4",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "red-light-01",
+      "runId": "0d2be279-530f-4072-ae06-d8f91e6c1300",
+      "frames": 120,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "4946fba901b973ef3c59dbb8dd5e4cb0dd816253cb8289219d970c4c402ab93d",
+      "algorithmVerdict": "inconclusive",
+      "sceneVerdict": "failed",
+      "overallVerdict": "failed",
+      "types": {
+        "end_to_end": [
+          {
+            "algorithmId": "cceed0ed-a343-4198-9eee-5159c285df0b",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "8562dc7db9e18c06470f6c6a76edbbafdfd9f7fa7ae58f4b8d13784e304af7d1",
+            "vehicleId": "ego",
+            "type": "end_to_end",
+            "verdict": "inconclusive",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms"
+            ],
+            "acceptedFrames": 120,
+            "expectedFrames": 120
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\red-light-01.json",
+      "evaluationSha256": "3dd5f0b51a2e75bae70bc8da81b00079eb27303390b264a431c2e2ba85c00340",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "shadow-control-01",
+      "runId": "4399150c-f701-4aeb-9499-240916cf2a8f",
+      "frames": 100,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "3ff695a71dfb285676e60291c860576f67de12ce247069b573ddd56febf7cac2",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "control": [
+          {
+            "algorithmId": "636d52ec-fda4-45e1-b325-5b80d39a3eb0",
+            "implementationVersion": "transparent-reference-1",
+            "configurationHash": "2d45224b76e861fc86d888c42ab318c57a98d8f6af1f8bd30943b3703880ff32",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 16,
+            "expectedFrames": 16
+          },
+          {
+            "algorithmId": "26db28f3-c5a9-4cdd-b2de-bf3038deaadb",
+            "implementationVersion": "transparent-reference-shadow-2",
+            "configurationHash": "9ae116e41b38305fdeed6db985e4dc9725419e5514e72486e6c09e0be7f3df40",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 84,
+            "expectedFrames": 84
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\shadow-control-01.json",
+      "evaluationSha256": "3d4e6e9c09515a77fe459cabc07a6cfc9b42214f7e3d9eb21eb9b8c5b632233b",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "version-comparison-base-01",
+      "runId": "ad5b35cc-99b9-47cd-8e6b-1c6a7907f896",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "fca0179640370962ae00dfd29f62c400cbd8197c578261e1b6ae2411e40e28a4",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "control": [
+          {
+            "algorithmId": "525ed0b2-e27d-4c32-9671-d237ec7e2555",
+            "implementationVersion": "comparison-reference-1",
+            "configurationHash": "04ab73f8634248153bb24fbac98990c5fdcf3ed8efa2029200a75c999dcbe430",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\version-comparison-base-01.json",
+      "evaluationSha256": "42d8497832a6492c2fc4bf76d605d96ac7318654e1e75d1c33df5f10eb4040a7",
+      "productionAccepted": false
+    },
+    {
+      "attempt": "version-comparison-candidate-01",
+      "runId": "446ffa35-9df3-4a62-b535-1a96d25e6f48",
+      "frames": 40,
+      "nativeStatus": "completed",
+      "cleanupConfirmed": true,
+      "archiveSha256": "24e5fee26faabfbb7d392b1d9e5d7677257708cdc02e7e34ea268294cc0c08f5",
+      "algorithmVerdict": "passed",
+      "sceneVerdict": "not-applicable",
+      "overallVerdict": "passed",
+      "types": {
+        "control": [
+          {
+            "algorithmId": "63ce6333-14bf-46b8-a093-c585c7f2efd6",
+            "implementationVersion": "comparison-reference-2",
+            "configurationHash": "df34613a6d1dd5b59ee6380e77320c820705d8d59a8082bd097e39f8423103b3",
+            "vehicleId": "ego",
+            "type": "control",
+            "verdict": "passed",
+            "metricIds": [
+              "response_rate",
+              "latency_p95_ms",
+              "speed_tracking_rmse_mps"
+            ],
+            "acceptedFrames": 40,
+            "expectedFrames": 40
+          }
+        ]
+      },
+      "evaluationPath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\final-evaluations\\version-comparison-candidate-01.json",
+      "evaluationSha256": "6b59a63d7a81e8a69357a004d8741cd1cfcb0bb4397509718cf856bfd61bc75b",
+      "productionAccepted": false
+    }
+  ],
+  "productionAccepted": false
+}

@@ -32,6 +32,7 @@ class ServicePackageTests(unittest.TestCase):
             "algorithm-runtime": ("api.braking", "domain.control.braking", "application.inference.braking"),
             "ingest": ("ingestion.application",), "archive": ("cold_archive.application",),
             "replay": ("replay.api",), "replicate": ("replication.application",),
+            "hil-gateway": ("api.devices", "application.devices", "infrastructure.can_transport"),
         }
         code = """
 import importlib, pathlib, sys, socket
@@ -107,7 +108,49 @@ if "bootstrap" in sys.modules:
         self.assertNotIn("application/runtime/execution_kernel.py", package.release_inputs("algorithm-runtime"))
         self.assertEqual({name for name in package.release_inputs("platform-api")
                           if name.startswith("cluster_runtime/")},
-                         {"cluster_runtime/__init__.py", "cluster_runtime/transport.py"})
+                         {"cluster_runtime/__init__.py", "cluster_runtime/transport.py",
+                          "cluster_runtime/exam_contracts.py", "cluster_runtime/input_catalog.py",
+                          "cluster_runtime/exam_transitions.py", "cluster_runtime/safety_observation.py"})
+
+    def test_cloud_release_contains_reservation_and_can_build_its_own_isolated_candidate(self):
+        path = package.build_package("cloud-control", self.tmp/"cloud.zip")
+        extracted = self.tmp/"standalone-cloud"
+        with ZipFile(path) as archive:
+            self.assertTrue({"aw_cloud_control/reservation.py", "tools/build_exam_candidate.py",
+                             "tools/fault_exam_cloud.py"} <= set(archive.namelist()))
+            archive.extractall(extracted)
+        code = """
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path.cwd()))
+import aw_cloud_control.policy as policy
+import aw_cloud_control.reservation as reservation
+assert policy.shared_reservation_commands is reservation.shared_reservation_commands
+for name, module in tuple(sys.modules.items()):
+    if name.startswith(('aw_cloud_control', 'cluster_runtime')):
+        assert pathlib.Path(module.__file__).is_relative_to(pathlib.Path.cwd()), module.__file__
+"""
+        imported = subprocess.run([sys.executable,"-I","-B","-c",code],cwd=extracted,
+                                  capture_output=True,text=True,timeout=15)
+        self.assertEqual(imported.returncode,0,imported.stderr)
+        bundle = self.tmp/"cloud-candidate.pyz"
+        built = subprocess.run([sys.executable,"-I","-S","-B","tools/build_exam_candidate.py",
+                                "--kind","cloud","--output",str(bundle)],cwd=extracted,
+                               capture_output=True,text=True,timeout=10)
+        self.assertEqual(built.returncode,0,built.stderr)
+        from cluster_runtime.input_catalog import fixed_check_frame
+        frame = fixed_check_frame('cloud_control',[{'inputId':'cloud_bsm','frequencyHz':20.,'required':True}])
+        output = subprocess.run([sys.executable,"-I","-S","-B",str(bundle),"--shared-reservation"],
+                                cwd=extracted,input=json.dumps(frame)+'\n',capture_output=True,text=True,timeout=10)
+        self.assertEqual(output.returncode,0,output.stderr)
+        response = json.loads(output.stdout)
+        self.assertEqual(response['runId'],'health-fixture')
+        self.assertTrue(all(command['action']=='stop' for command in response['commands']))
+        blocked = subprocess.run([sys.executable,"-I","-S","-B","tools/build_exam_candidate.py",
+                                  "--kind","control","--output",str(self.tmp/'control.pyz')],
+                                 cwd=extracted,capture_output=True,text=True,timeout=10)
+        self.assertNotEqual(blocked.returncode,0)
+        self.assertIn("independent cloud releases support --kind cloud only",blocked.stderr)
+        self.assertFalse((self.tmp/'control.pyz').exists())
 
     def test_manifest_cannot_package_private_files_or_sibling_code(self):
         role = "replay"

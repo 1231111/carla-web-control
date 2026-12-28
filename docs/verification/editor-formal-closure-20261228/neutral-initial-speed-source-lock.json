@@ -1,0 +1,106 @@
+{
+  "contractVersion": "aw-hil.neutral-initial-speed-source-lock/1",
+  "sourceLocked": true,
+  "businessSourceFilesChanged": [
+    "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py",
+    "modules/simulation/services/simulation-service/application/runtime/exam_runtime.py"
+  ],
+  "rows": [
+    {
+      "path": "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py",
+      "bytes": 81722,
+      "sha256": "28224f179fdbaa3eecdfcaf784ce1c99e3d1de0dd125d0a87f2eb9566a22502f"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/application/runtime/exam_runtime.py",
+      "bytes": 79305,
+      "sha256": "1590a434922ef0937135a826076ffc56ec4e4c08223ce7e43d0b57dc20fffad6"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_neutral_initial_speed.py",
+      "bytes": 10694,
+      "sha256": "b09efbfdbbf7c8ec6f31d85f80e2be8cfa2a6365ce9ecf6d145734bf8f7d787e"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_initial_velocity_release.py",
+      "bytes": 5772,
+      "sha256": "5266c46a8ef77a46703c59c22becd2a0502e870fabf5be0c4f2f0ba743abd8b8"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_authoring_transaction.py",
+      "bytes": 30183,
+      "sha256": "28608dc5dfd51c6c15048b6f4019518500e15bd04fe76489130c802fc5d077a1"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_exam_execution_lifecycle.py",
+      "bytes": 16514,
+      "sha256": "f87ae00049650b39d482522f18ed1b91570b484dc99f52c76381e2589d04fb4b"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_exam_script_integration.py",
+      "bytes": 19211,
+      "sha256": "d85cb7289a92d48f228db9219a23bf63542c76012196f97a919aa5ab878a4d68"
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_exam_switch_integration.py",
+      "bytes": 7026,
+      "sha256": "646c6599894be5c288a04b90e4dfc113ac267dc7cfbbc17c47089ee05611b0ec"
+    }
+  ],
+  "sceneDocumentOrAlgorithmChanged": false,
+  "initialSpeedToleranceMps": 0.05,
+  "velocityCompensation": false,
+  "physicsParametersWritten": false,
+  "constantVelocityOverride": false,
+  "lastPreparationInputMode": "native-neutral-for-nonzero-vehicles",
+  "firstFormalReadbackMode": "native-automatic-at-input-frame-plus-one",
+  "tests": {
+    "deduplicatedFiles": 23,
+    "passed": 348,
+    "passedSubtests": 74,
+    "junit": "neutral-initial-speed-final-regression.xml"
+  },
+  "previousLocksPreserved": [
+    "gap1-backend-source-lock.json",
+    "initial-speed-source-lock.json"
+  ],
+  "failedRunsPreserved": [
+    {
+      "runId": "650a0395-3c30-423c-8ee8-f9212c84c278",
+      "files": [
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/frozen.json",
+          "sha256": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/incidents/d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json",
+          "sha256": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/sealed.json",
+          "sha256": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532"
+        }
+      ]
+    },
+    {
+      "runId": "ee983772-57ad-485a-a563-917299097c24",
+      "files": [
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/frozen.json",
+          "sha256": "824850e32c8cf0b2625df1705fe2aed3343246e7a5eb015abd017c0d0aba393b"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/incidents/30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6.json",
+          "sha256": "30504340f82ba9f40f308db475f4d94c84c3c54c3da7633e3184251126a29ba6"
+        },
+        {
+          "path": "modules/data_storage/services/archive-service/data/exam/ee983772-57ad-485a-a563-917299097c24/sealed.json",
+          "sha256": "6f39b9ea26a7ea94292991f66ab12112778f9e7a4b6e807eec3aa689f3eec388"
+        }
+      ]
+    }
+  ],
+  "candidateNativeValidationPassed": false,
+  "servicesReloadedByChild": false,
+  "productionAccepted": false
+}

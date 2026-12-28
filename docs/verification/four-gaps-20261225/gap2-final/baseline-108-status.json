@@ -1,0 +1,1967 @@
+{
+  "runId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+  "taskId": "724b3cdc-5f79-4783-969b-d79086931a59",
+  "status": "completed",
+  "frozenSha256": "31b4f8315f98938d64302ae2da42aed03b732ba820d8b6a54c19dbd5e6685c7d",
+  "frames": 108,
+  "productionAccepted": false,
+  "sensorPreflight": {
+    "schemaVersion": "aw-hil.exam-sensor-preflight/1",
+    "sensors": [
+      {
+        "inputId": "collision",
+        "blueprintId": "sensor.other.collision",
+        "selected": false,
+        "evaluationOnly": true,
+        "source": "carla-native-event",
+        "algorithmInput": false,
+        "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+        "requestedAttributes": {},
+        "effectiveAttributes": {},
+        "mount": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "worldWritten": false
+      }
+    ],
+    "worldWritten": false,
+    "productionAccepted": false
+  },
+  "reason": null,
+  "evaluationSensorBindings": [
+    {
+      "vehicleId": "ego",
+      "nativeActorId": 161,
+      "sensorId": 162,
+      "sourceId": "collision:ego",
+      "blueprintId": "sensor.other.collision",
+      "algorithmInput": false,
+      "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec"
+    },
+    {
+      "vehicleId": "lead",
+      "nativeActorId": 163,
+      "sensorId": 164,
+      "sourceId": "collision:lead",
+      "blueprintId": "sensor.other.collision",
+      "algorithmInput": false
+    }
+  ],
+  "determinismEvidence": {
+    "contractVersion": "aw-hil.determinism-evidence/2",
+    "seed": 29001,
+    "requestedSha256": "55d93ecf23d87279f3326caee37689ed03c792fbdc9e0c78e0b25d83701c4f60",
+    "pythonVersion": "3.12.14",
+    "numpyVersion": "2.2.6",
+    "carlaVersion": "1.0",
+    "python": {
+      "method": "random.seed",
+      "seed": 29001,
+      "applied": true
+    },
+    "numpy": {
+      "method": "numpy.random.seed",
+      "seed": 29001,
+      "applied": true
+    },
+    "trafficManager": {
+      "reason": "formal-exam-does-not-use-traffic-manager",
+      "status": "not-applicable"
+    },
+    "clock": {
+      "synchronousMode": true,
+      "fixedDeltaSeconds": 0.05
+    }
+  },
+  "authoringPreparation": {
+    "schemaVersion": "aw-hil.official-scene-preparation/1",
+    "planHash": "236750c018789d649424d7ce4a08193617be6dd2e9731e6aea807d597f138043",
+    "frame": 1408740805,
+    "simulationTime": 192207.8122724183,
+    "actors": [
+      {
+        "actorId": "ego",
+        "nativeActorId": 161,
+        "blueprintId": "vehicle.tesla.model3",
+        "assetId": "official-tesla-model3",
+        "assetVersion": 1,
+        "officialManifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "sourceKind": "blueprint",
+        "x": 21.99997329711914,
+        "y": -2.0449081148399273e-06,
+        "z": 0.1553831845521927,
+        "yawDeg": -90.00005340576172,
+        "vx": 0.0,
+        "vy": 0.0,
+        "vz": 0.0,
+        "speedMps": 0.0
+      },
+      {
+        "actorId": "lead",
+        "nativeActorId": 163,
+        "blueprintId": "vehicle.tesla.model3",
+        "assetId": "official-tesla-model3",
+        "assetVersion": 1,
+        "officialManifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "sourceKind": "blueprint",
+        "x": 8.451904296875,
+        "y": 13.207594871520996,
+        "z": -0.09816692024469376,
+        "yawDeg": -179.84046936035156,
+        "vx": 0.0,
+        "vy": 0.0,
+        "vz": 0.0,
+        "speedMps": 0.0
+      }
+    ],
+    "placementReadback": {
+      "ego": {
+        "requestedCarlaPose": {
+          "x": 22.0,
+          "y": -0.0,
+          "z": 0.7,
+          "yaw": -90.0
+        },
+        "observedCarlaPose": {
+          "x": 22.0,
+          "y": -8.242985167755459e-17,
+          "z": 0.6857115030288696,
+          "yaw": -90.0
+        },
+        "nativeBoundingBox": {
+          "extent": {
+            "x": 2.3469998836517334,
+            "y": 1.0440000295639038,
+            "z": 0.7214999794960022
+          },
+          "location": {
+            "x": -0.06849999725818634,
+            "y": 0.0,
+            "z": 0.7214999794960022
+          },
+          "rotation": {
+            "pitch": 0.0,
+            "roll": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "nativeBoundingBoxSha256": "f0b88c3357d69b7dbe848f9198a1c68082e2be5d617471b49e76cf08fc2c57a5",
+        "manifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "matched": true,
+        "source": "official-native-blueprint",
+        "uploadedGeometryClaimed": false
+      },
+      "lead": {
+        "requestedCarlaPose": {
+          "x": 8.45273494720459,
+          "y": 13.207464218139648,
+          "z": 0.7,
+          "yaw": -179.84080505371094
+        },
+        "observedCarlaPose": {
+          "x": 8.45273494720459,
+          "y": 13.207464218139648,
+          "z": 0.6857115030288696,
+          "yaw": -179.84080505371094
+        },
+        "nativeBoundingBox": {
+          "extent": {
+            "x": 2.3469998836517334,
+            "y": 1.0440000295639038,
+            "z": 0.7214999794960022
+          },
+          "location": {
+            "x": -0.06849999725818634,
+            "y": 0.0,
+            "z": 0.7214999794960022
+          },
+          "rotation": {
+            "pitch": 0.0,
+            "roll": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "nativeBoundingBoxSha256": "f0b88c3357d69b7dbe848f9198a1c68082e2be5d617471b49e76cf08fc2c57a5",
+        "manifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "matched": true,
+        "source": "official-native-blueprint",
+        "uploadedGeometryClaimed": false
+      }
+    },
+    "registrationSnapshot": {
+      "schemaVersion": "aw-hil.native-registration-snapshot/1",
+      "worldId": "14285400470314357154",
+      "planHash": "236750c018789d649424d7ce4a08193617be6dd2e9731e6aea807d597f138043",
+      "frameId": 1408740784,
+      "simTimeSec": 192206.76227240264,
+      "actors": [
+        {
+          "actorId": "ego",
+          "nativeActorId": 161,
+          "blueprintId": "vehicle.tesla.model3",
+          "requestedPoseENU": {
+            "x": 22.0,
+            "y": 0.0,
+            "yawDeg": 90.0,
+            "z": 0.7
+          },
+          "observed": {
+            "x": 22.0,
+            "y": -8.242985167755459e-17,
+            "z": 0.6857115030288696,
+            "yawDeg": -90.0,
+            "vx": 1.401298464324817e-45,
+            "vy": -4.1728294467994486e-38,
+            "vz": -0.48985713720321655,
+            "speedMps": 0.48985713720321655
+          }
+        },
+        {
+          "actorId": "lead",
+          "nativeActorId": 163,
+          "blueprintId": "vehicle.tesla.model3",
+          "requestedPoseENU": {
+            "x": 8.45273494720459,
+            "y": -13.207464218139648,
+            "yawDeg": 179.84080505371094,
+            "z": 0.7
+          },
+          "observed": {
+            "x": 8.45273494720459,
+            "y": 13.207464218139648,
+            "z": 0.6857115030288696,
+            "yawDeg": -179.84080505371094,
+            "vx": 9.399060911821492e-39,
+            "vy": 2.611459818115729e-41,
+            "vz": -0.48985713720321655,
+            "speedMps": 0.48985713720321655
+          }
+        }
+      ],
+      "readbackTolerances": {
+        "positionM": 0.02,
+        "yawDeg": 0.1,
+        "initialSpeedMps": 0.05,
+        "weather": 0.0001
+      },
+      "source": "confirmed-native-registration-frame",
+      "requestedDocumentChanged": false,
+      "sha256": "6618df481408db18f7ca9cd712a334d0fe9d5ed797c89e9b590a11d84c143e8f"
+    },
+    "preparationSteps": [
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740785,
+        "simTimeSec": 192206.8122724034,
+        "speedMps": {
+          "ego": 0.979469358921051,
+          "lead": 0.979469358921051
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740786,
+        "simTimeSec": 192206.86227240413,
+        "speedMps": {
+          "ego": 1.468836784362793,
+          "lead": 1.468836784362793
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740787,
+        "simTimeSec": 192206.91227240488,
+        "speedMps": {
+          "ego": 1.957959532737732,
+          "lead": 1.957959532737732
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740788,
+        "simTimeSec": 192206.96227240562,
+        "speedMps": {
+          "ego": 2.446837902069092,
+          "lead": 2.446837902069092
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740789,
+        "simTimeSec": 192207.01227240637,
+        "speedMps": {
+          "ego": 2.935471773147583,
+          "lead": 2.935471773147583
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740790,
+        "simTimeSec": 192207.0622724071,
+        "speedMps": {
+          "ego": 1.8036227226257333,
+          "lead": 3.423861265182495
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740791,
+        "simTimeSec": 192207.11227240786,
+        "speedMps": {
+          "ego": 0.05513507889385985,
+          "lead": 2.9019450054893934
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740792,
+        "simTimeSec": 192207.1622724086,
+        "speedMps": {
+          "ego": 0.3179786505030144,
+          "lead": 0.08992837477629409
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740793,
+        "simTimeSec": 192207.21227240935,
+        "speedMps": {
+          "ego": 0.4025850893950383,
+          "lead": 0.3329747566069493
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740794,
+        "simTimeSec": 192207.2622724101,
+        "speedMps": {
+          "ego": 0.3689464033785178,
+          "lead": 0.4047067544001071
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740795,
+        "simTimeSec": 192207.31227241084,
+        "speedMps": {
+          "ego": 0.2750627100750597,
+          "lead": 0.36334379721929544
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740796,
+        "simTimeSec": 192207.36227241158,
+        "speedMps": {
+          "ego": 0.16604511439821792,
+          "lead": 0.2662212746452627
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740797,
+        "simTimeSec": 192207.41227241233,
+        "speedMps": {
+          "ego": 0.07054740191288324,
+          "lead": 0.15716096137727745
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740798,
+        "simTimeSec": 192207.46227241307,
+        "speedMps": {
+          "ego": 0.002080230935004064,
+          "lead": 0.06343948994278764
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740799,
+        "simTimeSec": 192207.51227241382,
+        "speedMps": {
+          "ego": 0.03717420622854048,
+          "lead": 0.002585389561999671
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": true,
+        "consecutiveStableFrames": 1,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740800,
+        "simTimeSec": 192207.56227241457,
+        "speedMps": {
+          "ego": 0.05190104246148262,
+          "lead": 0.03950399283264607
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740801,
+        "simTimeSec": 192207.6122724153,
+        "speedMps": {
+          "ego": 0.04973062500430929,
+          "lead": 0.0524370043678064
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": false,
+        "consecutiveStableFrames": 0,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740802,
+        "simTimeSec": 192207.66227241606,
+        "speedMps": {
+          "ego": 0.03841664269664311,
+          "lead": 0.04914035701249804
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": true,
+        "consecutiveStableFrames": 1,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740803,
+        "simTimeSec": 192207.7122724168,
+        "speedMps": {
+          "ego": 0.024210615084471747,
+          "lead": 0.03730709962331061
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": true,
+        "consecutiveStableFrames": 2,
+        "formalExamFrame": false
+      },
+      {
+        "phase": "native-defaults-braked-settling",
+        "frameId": 1408740804,
+        "simTimeSec": 192207.76227241755,
+        "speedMps": {
+          "ego": 0.01124458294440493,
+          "lead": 0.023031479471197155
+        },
+        "stopControlsConfirmed": true,
+        "withinStopTolerance": true,
+        "consecutiveStableFrames": 3,
+        "formalExamFrame": false
+      }
+    ],
+    "weather": {
+      "cloudiness": 10.0,
+      "dust_storm": 0.0,
+      "fog_density": 2.0,
+      "fog_distance": 0.75,
+      "fog_falloff": 0.10000000149011612,
+      "mie_scattering_scale": 0.029999999329447746,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "rayleigh_scattering_scale": 0.03310000151395798,
+      "scattering_intensity": 1.0,
+      "sun_altitude_angle": 30.0,
+      "sun_azimuth_angle": 320.0,
+      "wetness": 0.0,
+      "wind_intensity": 10.0
+    },
+    "dynamicsReceipts": {
+      "ego": {
+        "schemaVersion": "aw-hil.native-defaults-readback/1",
+        "nativeActorId": 161,
+        "blueprintId": "vehicle.tesla.model3",
+        "manifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "physics": {
+          "brake_effect": 0.05000000074505806,
+          "center_of_mass": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.3499999940395355
+          },
+          "change_down_rpm": 0.0,
+          "change_up_rpm": 18000.0,
+          "chassis_height": 140.0,
+          "chassis_width": 180.0,
+          "differential_type": 3,
+          "downforce_coefficient": 0.30000001192092896,
+          "drag_area": 25200.0,
+          "drag_coefficient": 0.30000001192092896,
+          "final_ratio": 9.0,
+          "forward_gear_ratios": [
+            1.0
+          ],
+          "front_rear_split": 0.5,
+          "gear_change_time": 0.4000000059604645,
+          "idle_rpm": 0.0,
+          "inertia_tensor_scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "mass": 1850.0,
+          "max_rpm": 18500.0,
+          "max_torque": 550.0,
+          "rev_down_rate": 600.0,
+          "rev_up_moi": 1.0,
+          "reverse_gear_ratios": [
+            1.0
+          ],
+          "sleep_slope_limit": 0.8659999966621399,
+          "sleep_threshold": 10.0,
+          "steering_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            }
+          ],
+          "torque_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 5500.0,
+              "y": 1.0
+            },
+            {
+              "x": 10000.0,
+              "y": 0.6499999761581421
+            },
+            {
+              "x": 15000.0,
+              "y": 0.4300000071525574
+            },
+            {
+              "x": 18500.0,
+              "y": 0.3199999928474426
+            }
+          ],
+          "transmission_efficiency": 0.8999999761581421,
+          "use_automatic_gears": true,
+          "use_sweep_wheel_collision": true,
+          "wheels": [
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            }
+          ]
+        },
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "fullNativePhysics": {
+          "brake_effect": 0.05000000074505806,
+          "center_of_mass": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.3499999940395355
+          },
+          "change_down_rpm": 0.0,
+          "change_up_rpm": 18000.0,
+          "chassis_height": 140.0,
+          "chassis_width": 180.0,
+          "differential_type": 3,
+          "downforce_coefficient": 0.30000001192092896,
+          "drag_area": 25200.0,
+          "drag_coefficient": 0.30000001192092896,
+          "final_ratio": 9.0,
+          "forward_gear_ratios": [
+            1.0
+          ],
+          "front_rear_split": 0.5,
+          "gear_change_time": 0.4000000059604645,
+          "idle_rpm": 0.0,
+          "inertia_tensor_scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "mass": 1850.0,
+          "max_rpm": 18500.0,
+          "max_torque": 550.0,
+          "rev_down_rate": 600.0,
+          "rev_up_moi": 1.0,
+          "reverse_gear_ratios": [
+            1.0
+          ],
+          "sleep_slope_limit": 0.8659999966621399,
+          "sleep_threshold": 10.0,
+          "steering_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            }
+          ],
+          "torque_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 5500.0,
+              "y": 1.0
+            },
+            {
+              "x": 10000.0,
+              "y": 0.6499999761581421
+            },
+            {
+              "x": 15000.0,
+              "y": 0.4300000071525574
+            },
+            {
+              "x": 18500.0,
+              "y": 0.3199999928474426
+            }
+          ],
+          "transmission_efficiency": 0.8999999761581421,
+          "use_automatic_gears": true,
+          "use_sweep_wheel_collision": true,
+          "wheels": [
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 21.209997177124023,
+                "y": -1.437501072883606,
+                "z": 0.48760947585105896
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 21.209997177124023,
+                "y": -1.4375011920928955,
+                "z": 0.4881858825683594
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": 3.991372068412602e-06,
+                "y": 1.1798681498476071e-06,
+                "z": -0.011528173461556435
+              },
+              "wheel_index": 0,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 22.789997100830078,
+                "y": -1.4375026226043701,
+                "z": 0.48764196038246155
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 22.789997100830078,
+                "y": -1.4375026226043701,
+                "z": 0.48819103837013245
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": 3.980145265813917e-06,
+                "y": -1.1863984354931745e-06,
+                "z": -0.010981999337673187
+              },
+              "wheel_index": 1,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 21.209999084472656,
+                "y": 1.4374988079071045,
+                "z": 0.4876110255718231
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 21.209999084472656,
+                "y": 1.437498688697815,
+                "z": 0.48818638920783997
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": 8.29611235531047e-06,
+                "y": 1.179852688437677e-06,
+                "z": -0.011507167480885983
+              },
+              "wheel_index": 2,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 22.78999900817871,
+                "y": 1.4374972581863403,
+                "z": 0.4876434803009033
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 22.78999900817871,
+                "y": 1.4374972581863403,
+                "z": 0.48819154500961304
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": 8.284885552711785e-06,
+                "y": -1.1864138969031046e-06,
+                "z": -0.010960993357002735
+              },
+              "wheel_index": 3,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            }
+          ]
+        },
+        "fullNativePhysicsSha256": "8a13e30733165964b97ca031af1b4e22b615cb2349e62c74b44eea4f322893db",
+        "nativeStateExcludedFromConfiguration": [
+          "wheels[].location",
+          "wheels[].position",
+          "wheels[].wheel_index",
+          "wheels[].old_location",
+          "wheels[].velocity"
+        ],
+        "physicsWritten": false,
+        "roadFrictionWritten": false,
+        "defaults": "carla-native-defaults"
+      },
+      "lead": {
+        "schemaVersion": "aw-hil.native-defaults-readback/1",
+        "nativeActorId": 163,
+        "blueprintId": "vehicle.tesla.model3",
+        "manifestSha256": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+        "physics": {
+          "brake_effect": 0.05000000074505806,
+          "center_of_mass": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.3499999940395355
+          },
+          "change_down_rpm": 0.0,
+          "change_up_rpm": 18000.0,
+          "chassis_height": 140.0,
+          "chassis_width": 180.0,
+          "differential_type": 3,
+          "downforce_coefficient": 0.30000001192092896,
+          "drag_area": 25200.0,
+          "drag_coefficient": 0.30000001192092896,
+          "final_ratio": 9.0,
+          "forward_gear_ratios": [
+            1.0
+          ],
+          "front_rear_split": 0.5,
+          "gear_change_time": 0.4000000059604645,
+          "idle_rpm": 0.0,
+          "inertia_tensor_scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "mass": 1850.0,
+          "max_rpm": 18500.0,
+          "max_torque": 550.0,
+          "rev_down_rate": 600.0,
+          "rev_up_moi": 1.0,
+          "reverse_gear_ratios": [
+            1.0
+          ],
+          "sleep_slope_limit": 0.8659999966621399,
+          "sleep_threshold": 10.0,
+          "steering_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            }
+          ],
+          "torque_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 5500.0,
+              "y": 1.0
+            },
+            {
+              "x": 10000.0,
+              "y": 0.6499999761581421
+            },
+            {
+              "x": 15000.0,
+              "y": 0.4300000071525574
+            },
+            {
+              "x": 18500.0,
+              "y": 0.3199999928474426
+            }
+          ],
+          "transmission_efficiency": 0.8999999761581421,
+          "use_automatic_gears": true,
+          "use_sweep_wheel_collision": true,
+          "wheels": [
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            }
+          ]
+        },
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc",
+        "fullNativePhysics": {
+          "brake_effect": 0.05000000074505806,
+          "center_of_mass": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.3499999940395355
+          },
+          "change_down_rpm": 0.0,
+          "change_up_rpm": 18000.0,
+          "chassis_height": 140.0,
+          "chassis_width": 180.0,
+          "differential_type": 3,
+          "downforce_coefficient": 0.30000001192092896,
+          "drag_area": 25200.0,
+          "drag_coefficient": 0.30000001192092896,
+          "final_ratio": 9.0,
+          "forward_gear_ratios": [
+            1.0
+          ],
+          "front_rear_split": 0.5,
+          "gear_change_time": 0.4000000059604645,
+          "idle_rpm": 0.0,
+          "inertia_tensor_scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "mass": 1850.0,
+          "max_rpm": 18500.0,
+          "max_torque": 550.0,
+          "rev_down_rate": 600.0,
+          "rev_up_moi": 1.0,
+          "reverse_gear_ratios": [
+            1.0
+          ],
+          "sleep_slope_limit": 0.8659999966621399,
+          "sleep_threshold": 10.0,
+          "steering_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 20.0,
+              "y": 0.800000011920929
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 60.0,
+              "y": 0.4000000059604645
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            },
+            {
+              "x": 120.0,
+              "y": 0.30000001192092896
+            }
+          ],
+          "torque_curve": [
+            {
+              "x": 0.0,
+              "y": 1.0
+            },
+            {
+              "x": 5500.0,
+              "y": 1.0
+            },
+            {
+              "x": 10000.0,
+              "y": 0.6499999761581421
+            },
+            {
+              "x": 15000.0,
+              "y": 0.4300000071525574
+            },
+            {
+              "x": 18500.0,
+              "y": 0.3199999928474426
+            }
+          ],
+          "transmission_efficiency": 0.8999999761581421,
+          "use_automatic_gears": true,
+          "use_sweep_wheel_collision": true,
+          "wheels": [
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 7.013150691986084,
+                "y": 13.991937637329102,
+                "z": 0.2414524257183075
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 7.013156414031982,
+                "y": 13.99193286895752,
+                "z": 0.24240168929100037
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": -0.00011423714022384956,
+                "y": 9.309003507951275e-05,
+                "z": -0.018985386937856674
+              },
+              "wheel_index": 0,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": false,
+              "affected_by_steering": true,
+              "axle_type": 1,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 7.017522811889648,
+                "y": 12.411972045898438,
+                "z": 0.23173518478870392
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 35.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 7.0175251960754395,
+                "y": 12.411965370178223,
+                "z": 0.23309627175331116
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": -4.713538510259241e-05,
+                "y": 0.00014393137826118618,
+                "z": -0.027221696451306343
+              },
+              "wheel_index": 1,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 9.888127326965332,
+                "y": 13.999944686889648,
+                "z": 0.2330477237701416
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 9.88813304901123,
+                "y": 13.999931335449219,
+                "z": 0.23398970067501068
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": -0.0001142710680142045,
+                "y": 0.0002583653840702027,
+                "z": -0.01883954368531704
+              },
+              "wheel_index": 2,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            },
+            {
+              "abs_enabled": false,
+              "affected_by_brake": true,
+              "affected_by_engine": true,
+              "affected_by_handbrake": true,
+              "affected_by_steering": false,
+              "axle_type": 2,
+              "cornering_stiffness": 1000.0,
+              "external_torque_combine_method": 0,
+              "friction_force_multiplier": 2.0,
+              "lateral_slip_graph": [],
+              "location": {
+                "x": 9.892501831054688,
+                "y": 12.419975280761719,
+                "z": 0.22422410547733307
+              },
+              "max_brake_torque": 1800.0,
+              "max_hand_brake_torque": 3000.0,
+              "max_steer_angle": 0.0,
+              "max_wheelspin_rotation": 30.0,
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "old_location": {
+                "x": 9.89250373840332,
+                "y": 12.419960021972656,
+                "z": 0.22557790577411652
+              },
+              "rollbar_scaling": 0.15000000596046448,
+              "side_slip_modifier": 1.0,
+              "skid_threshold": 20.0,
+              "slip_threshold": 20.0,
+              "spring_preload": 50.0,
+              "spring_rate": 250.0,
+              "suspension_axis": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+              },
+              "suspension_damping_ratio": 1.0,
+              "suspension_force_offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "suspension_max_drop": 9.0,
+              "suspension_max_raise": 7.0,
+              "suspension_smoothing": 0,
+              "sweep_shape": 1,
+              "sweep_type": 1,
+              "traction_control_enabled": false,
+              "velocity": {
+                "x": -4.7201487177517265e-05,
+                "y": 0.00030454836087301373,
+                "z": -0.0270758755505085
+              },
+              "wheel_index": 3,
+              "wheel_load_ratio": 0.5,
+              "wheel_mass": 20.0,
+              "wheel_radius": 33.625,
+              "wheel_width": 23.5
+            }
+          ]
+        },
+        "fullNativePhysicsSha256": "1b58f48ea018c5d464dc70fd8c63c9e303e2d4d4022364cdd975ed09ae645e0e",
+        "nativeStateExcludedFromConfiguration": [
+          "wheels[].location",
+          "wheels[].position",
+          "wheels[].wheel_index",
+          "wheels[].old_location",
+          "wheels[].velocity"
+        ],
+        "physicsWritten": false,
+        "roadFrictionWritten": false,
+        "defaults": "carla-native-defaults"
+      }
+    },
+    "environmentCoverage": {
+      "nativeReadbackFields": [
+        "cloudiness",
+        "dust_storm",
+        "fog_density",
+        "fog_distance",
+        "fog_falloff",
+        "mie_scattering_scale",
+        "precipitation",
+        "precipitation_deposits",
+        "rayleigh_scattering_scale",
+        "scattering_intensity",
+        "sun_altitude_angle",
+        "sun_azimuth_angle",
+        "wetness",
+        "wind_intensity"
+      ],
+      "exportOnlyFields": [],
+      "dateTimeOrIlluminanceApplied": false
+    },
+    "roadMuEquivalence": {},
+    "engineVerified": false,
+    "readbackTolerances": {
+      "positionM": 0.02,
+      "yawDeg": 0.1,
+      "initialSpeedMps": 0.05,
+      "weather": 0.0001
+    },
+    "controllerEvidence": {},
+    "visualAssetEquivalenceVerified": false,
+    "productionAccepted": false,
+    "officialSource": {
+      "schemaVersion": "aw-hil.official-scene-plan/1",
+      "nativeSourceSha256": "6bfc1562288b7aedefee29a349655d7421f6f040f9145956598ad066e3942304",
+      "nativeDefaults": true,
+      "weatherWritten": false,
+      "roadMu": {
+        "requested": 0.8,
+        "status": "unavailable",
+        "applied": false
+      }
+    }
+  },
+  "authoringCleanup": {
+    "restored": true,
+    "destroyedActorIds": [
+      163,
+      161
+    ],
+    "cleanupChecks": [
+      {
+        "frame": 1408740916,
+        "remaining": [],
+        "inWorldRegistry": []
+      },
+      {
+        "frame": 1408740917,
+        "remaining": [],
+        "inWorldRegistry": []
+      }
+    ],
+    "errors": [],
+    "brakeConfirmed": true,
+    "dynamicsRestored": {
+      "ego": {
+        "defaultsRetained": true,
+        "physicsWritten": false,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc"
+      },
+      "lead": {
+        "defaultsRetained": true,
+        "physicsWritten": false,
+        "physicsSha256": "ed97c5d97be110921182fd3d61a2ed3b8c88c38c7f00d54bbee464fdf370d0fc"
+      }
+    },
+    "weatherRestored": true,
+    "brakeSteps": [
+      {
+        "frameId": 1408740914,
+        "simTimeSec": 192213.2622724995,
+        "nativeControlReadbackConfirmed": true,
+        "dispatch": "acknowledged-batch-no-tick",
+        "speedMps": {
+          "ego": 0.3911897821492992,
+          "lead": 0.0
+        }
+      },
+      {
+        "frameId": 1408740915,
+        "simTimeSec": 192213.31227250025,
+        "nativeControlReadbackConfirmed": true,
+        "dispatch": "acknowledged-batch-no-tick",
+        "speedMps": {
+          "ego": 0.060476535792454794,
+          "lead": 0.0
+        }
+      }
+    ],
+    "frame": 1408740917,
+    "simulationTime": 192213.41227250174,
+    "unknownNativeWrite": false
+  },
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "contractVersion": "aw-hil.initial-speed-source-lock/1",
+  "sourceLocked": true,
+  "businessSourceFilesChanged": [
+    "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py"
+  ],
+  "sourceFiles": [
+    {
+      "path": "modules/simulation/services/simulation-service/application/runtime/authoring_transaction.py",
+      "sha256": "7974e9789b3f07a5efb1dd56e7ab466bb913cf9355b1397b55512e8b93fa3189",
+      "bytes": 77816
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_initial_velocity_release.py",
+      "sha256": "f2219c9b41bcfcb2c3b90376b05f2316c951d6fbbf7f69d8628e3a34806bc8f4",
+      "bytes": 5744
+    },
+    {
+      "path": "modules/simulation/services/simulation-service/tests/test_official_native_source.py",
+      "sha256": "c0e0d42b127d85ca3244e865caa76729f037cc2cfe2b6aeb626d351f052f7b37",
+      "bytes": 13189
+    }
+  ],
+  "failedRunId": "650a0395-3c30-423c-8ee8-f9212c84c278",
+  "failedRunFiles": [
+    {
+      "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/frozen.json",
+      "sha256": "2372f5600cb5d9aaff4287a4c3e655fb949e9b0bf5553e218307e3d323cd3977",
+      "bytes": 366464
+    },
+    {
+      "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/incidents/d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11.json",
+      "sha256": "d3401c854ba8eb1cccc5f8c65600dcf6cadcf13d6a570767535121ada4965c11",
+      "bytes": 189
+    },
+    {
+      "path": "modules/data_storage/services/archive-service/data/exam/650a0395-3c30-423c-8ee8-f9212c84c278/sealed.json",
+      "sha256": "4f64593a75310dbfef6d0f24fde858fa4b7a4c241666fec8581e98c15104c532",
+      "bytes": 14430
+    }
+  ],
+  "tests": {
+    "result": "149 passed",
+    "files": 10,
+    "junit": "initial-speed-regression.xml",
+    "beforeFixExpectedFailure": "initial-speed-before-fix.xml"
+  },
+  "sourceOrAlgorithmThresholdsChanged": false,
+  "sceneVersionChanged": false,
+  "servicesReloadedByChild": false,
+  "productionAccepted": false
+}

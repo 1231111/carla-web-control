@@ -10,9 +10,13 @@
     "camera_ipc",
     "camera_profiles",
     "camera_wire",
+    "exam_contracts",
+    "exam_transitions",
     "frame_channel_pb2",
     "frame_channel_pb2_grpc",
     "grpc_frame",
+    "hil_evidence",
+    "input_catalog",
     "transport"
   ],
   "clusterRuntime": {
@@ -25,10 +29,14 @@
       "camera_ipc": "f60e99f8082c9f4e5aa2a1e16c1d6acaf3c943ace55a2e202a6876ac128323d3",
       "camera_profiles": "6d2c5b52e3e4213dd06add588315478c801283cc5f7cfb2bfea4d09fc4cf8098",
       "camera_wire": "f8048bad1f47b5b3f2b82cdf2546f9b3b036030c86b45bb1cef75c82b098283b",
+      "exam_contracts": "651f99c7973ecc76837b3a116e4c6977b1f5334662557f05fa72ad54568d2f36",
+      "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
       "frame_channel_pb2": "825381d564b777127634fb28c98f0c8db99f80649014cd32406bcb732110d3a8",
       "frame_channel_pb2_grpc": "74fd17a1c76624dfb78d53b66d6a39e8def818ece139a268a9466d77fa7fd3bc",
       "grpc_frame": "1e919e8d9797f43c9bd077b04675604a3992b3a9122bf974b11e174800d2c5a3",
-      "transport": "7c02ef78e7e0e117cfec45b3fd047c6c109c4418d97584b0d470fbd1961bfc33"
+      "hil_evidence": "425bbf187483e35b11f5f287f1fcaf32ab11bb6a2ff7dd92ad4118601aaf2240",
+      "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+      "transport": "022344a0d76c77d5716b4499fac31b8c0ec801d230331b5700a4081774bd7911"
     }
   },
   "files": [
@@ -36,7 +44,10 @@
     "api/__init__.py",
     "api/braking.py",
     "api/camera.py",
+    "api/exam.py",
     "application/__init__.py",
+    "application/exam_registry.py",
+    "application/exam_switching.py",
     "application/inference/__init__.py",
     "application/inference/braking.py",
     "application/inference/camera.py",
@@ -54,9 +65,12 @@
     "domain/perception/yolox.py",
     "infrastructure/__init__.py",
     "infrastructure/camera_process.py",
+    "infrastructure/exam_adapters.py",
+    "infrastructure/process_limits.py",
     "main.py",
     "module.json",
     "requirements.txt",
-    "source_layout.py"
+    "source_layout.py",
+    "tools/reference_exam.py"
   ]
 }

@@ -1,0 +1,410 @@
+{
+  "runId": "d0036e8d-5616-403d-abd7-cd75ccff31b6",
+  "frozenSha256": "6bfb1d0adbba79e3114c65f9b9b9601e60591de016918722167b356dd444dd08",
+  "allFrameHashesRecomputed": true,
+  "executionStatus": "completed",
+  "archivedFrames": 320,
+  "maximumEgoSpeedMps": 1.675155670889649,
+  "triggerConfirmed": {
+    "event": {
+      "actorId": "signal",
+      "eventId": "moving-red",
+      "frame": 7006951,
+      "kind": "script-action-confirmed",
+      "runId": "d0036e8d-5616-403d-abd7-cd75ccff31b6",
+      "simulationTimeS": 1202.9629163742065,
+      "state": "applied"
+    },
+    "inputFrameId": 7006950,
+    "nativeInputSpeedMps": 0.8283722017938844,
+    "firstPlanningNativeRedFrameId": 7006951,
+    "planningObservedSignalState": "red"
+  },
+  "nativeStopEvent": {
+    "actorId": "ego",
+    "distanceM": 1.8551508604360123,
+    "eventId": "stop-before",
+    "frame": 7007057,
+    "kind": "stop-before-line",
+    "runId": "d0036e8d-5616-403d-abd7-cd75ccff31b6",
+    "simulationTimeS": 1208.2629164531827,
+    "state": "observed",
+    "stopLineId": "native-stop-line"
+  },
+  "frozenStopDistanceThresholdM": 8.0,
+  "stopDistanceThresholdMet": true,
+  "lastNativeStopLine": {
+    "actorId": "ego",
+    "continuous": true,
+    "frameId": 7007250,
+    "healthy": true,
+    "nativeActorId": 43,
+    "nativeSignalActorId": 11,
+    "observer": "carla-stop-line-observation",
+    "reason": null,
+    "signalActorId": "signal",
+    "signedDistanceM": -1.8531214972202505,
+    "simTimeSec": 1217.912916596979,
+    "source": "14285400470314357154",
+    "state": "red",
+    "stopLineId": "native-stop-line",
+    "violated": false
+  },
+  "signalTimingPreparation": {
+    "before": {
+      "group": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "openDriveId": "959",
+      "poleIndex": 2
+    },
+    "elapsedPhaseRestorable": false,
+    "freezeWritten": false,
+    "plannedRuntimeTimingWrites": true,
+    "preparationHorizon": {
+      "actual": {
+        "elapsedTimeS": 0.0,
+        "frozen": false,
+        "nativeActorId": 11,
+        "observedState": "red",
+        "requestedState": null,
+        "timings": {
+          "green": 30.100000381469727,
+          "red": 30.100000381469727,
+          "yellow": 30.100000381469727
+        }
+      },
+      "actualElapsedBeforeS": 0.0,
+      "confirmed": true,
+      "elapsedPhaseRestored": false,
+      "freezeWritten": false,
+      "groupTimingReadback": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 30.100000381469727,
+            "red": 30.100000381469727,
+            "yellow": 30.100000381469727
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "nativeActorId": 11,
+      "otherGroupStatesWritten": false,
+      "plannedSceneDurationS": 30.0,
+      "readbackFrameId": 7006930,
+      "requestedHorizonS": 30.1,
+      "requestedTimings": {
+        "green": 30.1,
+        "red": 30.1,
+        "yellow": 30.1
+      },
+      "schemaVersion": "aw-hil.native-signal-timing-preparation/1",
+      "timingWritten": true
+    },
+    "timingWritten": true
+  },
+  "holdReadbacks": {
+    "count": 301,
+    "redCount": 300,
+    "firstRed": {
+      "actual": {
+        "elapsedTimeS": 0.0,
+        "frozen": false,
+        "nativeActorId": 11,
+        "observedState": "red",
+        "requestedState": "red",
+        "timings": {
+          "green": 30.100000381469727,
+          "red": 30.100000381469727,
+          "yellow": 30.100000381469727
+        }
+      },
+      "confirmed": true,
+      "elapsedBeforeS": 0.0,
+      "eventId": "moving-red",
+      "expectedReadbackFrameId": 7006951,
+      "freezeWritten": false,
+      "groupTimingReadback": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 30.100000381469727,
+            "red": 30.100000381469727,
+            "yellow": 30.100000381469727
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "holdHorizonS": 20.1,
+      "inputFrameId": 7006950,
+      "nativeActorId": 11,
+      "nativePhaseResetClaimed": false,
+      "otherGroupStatesWritten": false,
+      "readbackFrameId": 7006951,
+      "remainingS": 20.0,
+      "requestedState": "red",
+      "requestedTimings": {
+        "green": 30.1,
+        "red": 30.1,
+        "yellow": 30.1
+      },
+      "schemaVersion": "aw-hil.native-signal-hold/1",
+      "simTimeSec": 1202.9629163742065,
+      "timingWritten": false
+    },
+    "lastRed": {
+      "actual": {
+        "elapsedTimeS": 0.0,
+        "frozen": false,
+        "nativeActorId": 11,
+        "observedState": "red",
+        "requestedState": "red",
+        "timings": {
+          "green": 30.100000381469727,
+          "red": 30.100000381469727,
+          "yellow": 30.100000381469727
+        }
+      },
+      "confirmed": true,
+      "elapsedBeforeS": 0.0,
+      "eventId": "moving-red",
+      "expectedReadbackFrameId": 7007250,
+      "freezeWritten": false,
+      "groupTimingReadback": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 30.100000381469727,
+            "red": 30.100000381469727,
+            "yellow": 30.100000381469727
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "holdHorizonS": 5.14999977722764,
+      "inputFrameId": 7007249,
+      "nativeActorId": 11,
+      "nativePhaseResetClaimed": false,
+      "otherGroupStatesWritten": false,
+      "readbackFrameId": 7007250,
+      "remainingS": 5.04999977722764,
+      "requestedState": "red",
+      "requestedTimings": {
+        "green": 30.1,
+        "red": 30.1,
+        "yellow": 30.1
+      },
+      "schemaVersion": "aw-hil.native-signal-hold/1",
+      "simTimeSec": 1217.912916596979,
+      "timingWritten": false
+    },
+    "allConfirmedNextNativeFrame": true,
+    "otherGroupTimingsUnchangedInEveryReadback": true
+  },
+  "signalTimingCleanup": {
+    "before": {
+      "group": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "openDriveId": "959",
+      "poleIndex": 2
+    },
+    "elapsedPhaseRestored": false,
+    "freezeWritten": false,
+    "nativeActorId": 11,
+    "nativeRestoreFrame": 7007254,
+    "otherGroupStatesWritten": false,
+    "phaseRestorationReason": "native SDK exposes no elapsed-phase setter; elapsed state was not fabricated",
+    "restored": {
+      "group": [
+        {
+          "nativeActorId": 11,
+          "openDriveId": "959",
+          "poleIndex": 2,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 14,
+          "openDriveId": "958",
+          "poleIndex": 1,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        },
+        {
+          "nativeActorId": 15,
+          "openDriveId": "957",
+          "poleIndex": 0,
+          "timings": {
+            "green": 10.0,
+            "red": 2.0,
+            "yellow": 3.0
+          }
+        }
+      ],
+      "openDriveId": "959",
+      "poleIndex": 2
+    },
+    "schemaVersion": "aw-hil.native-signal-timing-custody/1",
+    "timingWritten": true,
+    "timingsRestored": true
+  },
+  "borrowedSignalCleanup": {
+    "alive": true,
+    "beforeFrozen": false,
+    "beforeState": "red",
+    "binding": {
+      "nativeActorId": 11,
+      "nativeMapName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+      "schemaVersion": "aw-hil.native-actor-binding/1",
+      "worldId": "14285400470314357154"
+    },
+    "destroyAllowed": false,
+    "destroyed": false,
+    "freezeWritten": false,
+    "frozenRestored": true,
+    "ownership": "borrowed-map-actor",
+    "poseENU": {
+      "x": 115.4498291015625,
+      "y": -35.044944763183594,
+      "yawDeg": -90.0001220703125,
+      "z": 0.222725972533226
+    },
+    "readbackState": "red",
+    "schemaVersion": "aw-hil.native-signal-custody/1",
+    "stateRestored": true
+  },
+  "cleanupConfirmed": true,
+  "collisionCoverage": "unavailable-event-stream-no-native-drain-watermark",
+  "conclusion": "actual moving-speed red trigger, selected native signal observation, planning/control braking, stop within frozen 8m, full native hold horizon and timing/state cleanup verified; native elapsed phase is explicitly not restorable and collision completeness is unavailable; production acceptance remains false",
+  "productionAccepted": false
+}

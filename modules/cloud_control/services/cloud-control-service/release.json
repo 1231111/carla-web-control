@@ -4,13 +4,17 @@
   "entry": "main.py",
   "shared": [
     "__init__",
+    "exam_contracts",
+    "input_catalog",
     "transport"
   ],
   "clusterRuntime": {
     "version": "aw-hil.cluster/1",
     "sha256": {
       "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
-      "transport": "7c02ef78e7e0e117cfec45b3fd047c6c109c4418d97584b0d470fbd1961bfc33"
+      "exam_contracts": "651f99c7973ecc76837b3a116e4c6977b1f5334662557f05fa72ad54568d2f36",
+      "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+      "transport": "022344a0d76c77d5716b4499fac31b8c0ec801d230331b5700a4081774bd7911"
     }
   },
   "files": [
@@ -18,17 +22,24 @@
     "aw_cloud_control/__init__.py",
     "aw_cloud_control/api.py",
     "aw_cloud_control/cluster_api.py",
+    "aw_cloud_control/exam.py",
+    "aw_cloud_control/exam_api.py",
     "aw_cloud_control/journal.py",
     "aw_cloud_control/policy.py",
     "aw_cloud_control/protocol.py",
+    "aw_cloud_control/reservation.py",
     "aw_cloud_control/service.py",
     "config/service.env.example",
     "contracts/__init__.py",
+    "contracts/exam.md",
     "deploy/check.py",
     "deploy/package.py",
     "main.py",
     "module.json",
     "requirements.txt",
-    "source_layout.py"
+    "source_layout.py",
+    "tools/build_exam_candidate.py",
+    "tools/fault_exam_cloud.py",
+    "tools/reference_exam_cloud.py"
   ]
 }

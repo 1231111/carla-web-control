@@ -1,0 +1,40 @@
+{
+  "status": 200,
+  "body": {
+    "code": 0,
+    "message": "success",
+    "data": {
+      "runId": "d109f83c-44cd-4dad-8aac-f086e8dc3612",
+      "taskId": "724b3cdc-5f79-4783-969b-d79086931a59",
+      "status": "preparing",
+      "frozenSha256": "31b4f8315f98938d64302ae2da42aed03b732ba820d8b6a54c19dbd5e6685c7d",
+      "frames": 0,
+      "productionAccepted": false,
+      "sensorPreflight": {
+        "schemaVersion": "aw-hil.exam-sensor-preflight/1",
+        "sensors": [
+          {
+            "inputId": "collision",
+            "blueprintId": "sensor.other.collision",
+            "selected": false,
+            "evaluationOnly": true,
+            "source": "carla-native-event",
+            "algorithmInput": false,
+            "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+            "requestedAttributes": {},
+            "effectiveAttributes": {},
+            "mount": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "worldWritten": false
+          }
+        ],
+        "worldWritten": false,
+        "productionAccepted": false
+      }
+    },
+    "traceId": "ee6092a3-148f-4873-9be2-0c4a7704d8e0"
+  }
+}

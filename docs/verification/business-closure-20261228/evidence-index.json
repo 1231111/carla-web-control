@@ -1,0 +1,384 @@
+{
+  "contractVersion": "aw-hil.business-closure-index/1",
+  "productionAccepted": false,
+  "gap2Accepted": true,
+  "stage": "gap2-accepted-next-gap1",
+  "ordinaryUserId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+  "platformRole": "operator",
+  "runs": [
+    {
+      "kind": "zero80",
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "taskId": "35b54a29-3aa2-46ad-a86c-e1c77329f096",
+      "ownerId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+      "verdict": "passed",
+      "sceneVerdict": "passed",
+      "seal": "0ac1079341d06435f33ffa13a555f016774072b684b15955c20cb0f18f48bd15",
+      "scenarioId": "0f8dc46c-da58-4d6f-a747-50a8edf1337a",
+      "scenarioVersionId": "d0ea51f2-8768-4621-ad27-90f0b6e60347",
+      "configurationHash": "ed391d17c48c26b372114f22f1114d67b52353a84b855d6603f9a7397e51e8dd",
+      "frameCount": 80,
+      "seed": 29001,
+      "observationFault": null,
+      "evaluationReference": {
+        "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+        "revisionId": "fbdb990f8a84b8286608d27d7451b3ff5749ae5eb558fdd0a3ae7b508d123ec5",
+        "sha256": "fbdb990f8a84b8286608d27d7451b3ff5749ae5eb558fdd0a3ae7b508d123ec5",
+        "source": "immutable-evaluation-revision"
+      },
+      "safetyObservation": {
+        "contractVersion": "aw-hil.safety-evaluation/2",
+        "vehicles": [
+          {
+            "vehicleId": "ego",
+            "complete": true,
+            "geometryComplete": true,
+            "eventPathClean": true,
+            "eventDrainRequired": false,
+            "collisionCount": 0,
+            "observedEventCount": 0,
+            "geometryOverlapCount": 0,
+            "status": "passed",
+            "pathAgreement": true,
+            "reasons": [],
+            "eventDiagnostics": {
+              "late": 0,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 0,
+              "graceExceeded": 0
+            },
+            "eventDelivery": {
+              "beyondGrace": "fail-and-insufficient",
+              "conflictingDuplicates": "insufficient",
+              "contractVersion": "aw-hil.safety-event-delivery/1",
+              "droppedEvents": "insufficient",
+              "graceFrames": 2,
+              "identicalDuplicates": "deduplicate"
+            },
+            "geometryOverlapRefs": [],
+            "observedEventRefs": []
+          }
+        ],
+        "complete": true,
+        "eventDrainRequired": false
+      },
+      "safetyVerdictTransitions": [],
+      "archivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "uiEvaluationPath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\zero-evaluation-ui.json",
+      "uiArchivePath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\zero-archive-ui.json",
+      "visualReplayAccepted": true,
+      "visualReplayObservations": [
+        "29-zero-visual-initial",
+        "30-zero-visual-play-pause",
+        "31-zero-visual-seek-end",
+        "32-zero-visual-step",
+        "43-switch-zero-restored",
+        "44-zero-visual-full-playback"
+      ],
+      "continuousPlayback": {
+        "start": {
+          "at": "2026-12-27T18:05:56.742Z",
+          "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+          "index": 0,
+          "traceStart": 120
+        },
+        "end": {
+          "at": "2026-12-27T18:06:03.531Z",
+          "index": 79,
+          "playing": false
+        },
+        "offsets": [
+          0,
+          8,
+          16,
+          24,
+          32,
+          40,
+          48,
+          56,
+          64,
+          72
+        ],
+        "expectedFrameCount": 80
+      }
+    },
+    {
+      "kind": "known-drop108",
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "taskId": "b87140f3-8ea6-4fe5-88ce-e32cc3f6679b",
+      "ownerId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+      "verdict": "inconclusive",
+      "sceneVerdict": "blocked",
+      "seal": "69886e12bcf56151c2c402d9464fc65d633436684ca9bed56c288417f075198e",
+      "scenarioId": "0f8dc46c-da58-4d6f-a747-50a8edf1337a",
+      "scenarioVersionId": "d0ea51f2-8768-4621-ad27-90f0b6e60347",
+      "configurationHash": "5a39a7c98c8e6f2f33386f37fdb1806ab6603ff0ae1b158d22a5287046651019",
+      "frameCount": 108,
+      "seed": 29001,
+      "observationFault": {
+        "kind": "drop",
+        "participantId": "ego",
+        "occurrence": "all"
+      },
+      "evaluationReference": {
+        "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+        "revisionId": "01c2fdd01572409edd50ac06a3b82405ca4cbf629f3192250880606e37179692",
+        "sha256": "01c2fdd01572409edd50ac06a3b82405ca4cbf629f3192250880606e37179692",
+        "source": "immutable-evaluation-revision"
+      },
+      "safetyObservation": {
+        "contractVersion": "aw-hil.safety-evaluation/2",
+        "vehicles": [
+          {
+            "vehicleId": "ego",
+            "complete": false,
+            "geometryComplete": true,
+            "eventPathClean": false,
+            "eventDrainRequired": false,
+            "collisionCount": 0,
+            "observedEventCount": 0,
+            "geometryOverlapCount": 0,
+            "status": "inconclusive",
+            "pathAgreement": true,
+            "reasons": [
+              "native event source/diagnostic evidence unavailable or anomalous",
+              "event delivery integrity insufficient"
+            ],
+            "eventDiagnostics": {
+              "late": 0,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 1,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 0,
+              "graceExceeded": 0
+            },
+            "eventDelivery": {
+              "beyondGrace": "fail-and-insufficient",
+              "conflictingDuplicates": "insufficient",
+              "contractVersion": "aw-hil.safety-event-delivery/1",
+              "droppedEvents": "insufficient",
+              "graceFrames": 2,
+              "identicalDuplicates": "deduplicate"
+            },
+            "geometryOverlapRefs": [],
+            "observedEventRefs": []
+          }
+        ],
+        "complete": false,
+        "eventDrainRequired": false
+      },
+      "safetyVerdictTransitions": [],
+      "archivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\c275e34e-689f-4e37-8742-625b22e026b3",
+      "uiEvaluationPath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\drop-evaluation-ui.json",
+      "uiArchivePath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\drop-archive-ui.json",
+      "visualReplayAccepted": true,
+      "visualReplayObservations": [
+        "33-drop-visual-initial",
+        "34-drop-visual-play-pause",
+        "35-drop-visual-diagnostic",
+        "36-drop-visual-seek-end",
+        "45-drop-visual-full-playback"
+      ],
+      "continuousPlayback": {
+        "start": {
+          "at": "2026-12-27T18:06:04.248Z",
+          "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+          "index": 0,
+          "traceStart": 131
+        },
+        "end": {
+          "at": "2026-12-27T18:06:13.537Z",
+          "index": 107,
+          "playing": false
+        },
+        "offsets": [
+          0,
+          8,
+          16,
+          24,
+          32,
+          40,
+          48,
+          56,
+          64,
+          72,
+          80,
+          88,
+          96,
+          104
+        ],
+        "expectedFrameCount": 108
+      }
+    },
+    {
+      "kind": "within-grace-late108",
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "taskId": "7d832dc0-35f7-4150-bde1-defbdbe46e42",
+      "ownerId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+      "verdict": "failed",
+      "sceneVerdict": "failed",
+      "seal": "5c53e75005e3cf8031af37e0fed538c940a37f430aa3e04ac25729982e28fbf7",
+      "scenarioId": "0f8dc46c-da58-4d6f-a747-50a8edf1337a",
+      "scenarioVersionId": "d0ea51f2-8768-4621-ad27-90f0b6e60347",
+      "configurationHash": "52663a2b8fc82645283d2146586ce0dbb1284b3a725e6115b54997cc839c150a",
+      "frameCount": 108,
+      "seed": 29001,
+      "observationFault": {
+        "kind": "late",
+        "participantId": "ego",
+        "delayFrames": 1,
+        "occurrence": "all"
+      },
+      "evaluationReference": {
+        "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+        "revisionId": "52bdb2c8f28e3c660b82d49fdbb3975fe55c6b905fd060bc4cc32845e7a437aa",
+        "sha256": "52bdb2c8f28e3c660b82d49fdbb3975fe55c6b905fd060bc4cc32845e7a437aa",
+        "source": "immutable-evaluation-revision"
+      },
+      "safetyObservation": {
+        "contractVersion": "aw-hil.safety-evaluation/2",
+        "vehicles": [
+          {
+            "vehicleId": "ego",
+            "complete": false,
+            "geometryComplete": true,
+            "eventPathClean": true,
+            "eventDrainRequired": false,
+            "collisionCount": 1,
+            "observedEventCount": 1,
+            "geometryOverlapCount": 0,
+            "status": "failed",
+            "pathAgreement": false,
+            "reasons": [
+              "geometry/event contact occurrence differs"
+            ],
+            "eventDiagnostics": {
+              "late": 1,
+              "duplicate": 0,
+              "invalid": 0,
+              "overflow": 0,
+              "missing": 0,
+              "identicalDuplicates": 0,
+              "conflictingDuplicates": 0,
+              "withinGrace": 1,
+              "graceExceeded": 0
+            },
+            "eventDelivery": {
+              "beyondGrace": "fail-and-insufficient",
+              "conflictingDuplicates": "insufficient",
+              "contractVersion": "aw-hil.safety-event-delivery/1",
+              "droppedEvents": "insufficient",
+              "graceFrames": 2,
+              "identicalDuplicates": "deduplicate"
+            },
+            "geometryOverlapRefs": [],
+            "observedEventRefs": [
+              {
+                "frameId": 1603136657,
+                "sourceId": "collision:ego",
+                "otherActorId": "0",
+                "sequence": 1
+              }
+            ]
+          }
+        ],
+        "complete": false,
+        "eventDrainRequired": false
+      },
+      "safetyVerdictTransitions": [
+        {
+          "vehicleId": "ego",
+          "from": "no-collision-observed",
+          "to": "failed",
+          "frameId": 1603136658,
+          "simTimeSec": 215498.7160923034,
+          "eventRefs": [
+            {
+              "sourceId": "collision:ego",
+              "sequence": 1,
+              "actorId": "185",
+              "otherActorId": "0",
+              "eventFrameId": 1603136657,
+              "eventSimTimeSec": 215498.66609230265,
+              "windowStartFrameId": 1603136657,
+              "windowStartSimTimeSec": 215498.66609230265,
+              "graceThroughFrameId": 1603136659,
+              "graceThroughSimTimeSec": 215498.76609230266,
+              "receivedAtFrameId": 1603136658,
+              "receivedAtSimTimeSec": 215498.7160923034,
+              "withinGrace": true
+            }
+          ],
+          "geometryRefs": []
+        }
+      ],
+      "archivePath": "D:\\AI-STAR v1\\carla-web-control\\modules\\data_storage\\services\\archive-service\\data\\exam\\0077dc5e-3c65-4803-b730-837dc43fc114",
+      "uiEvaluationPath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\late-evaluation-ui.json",
+      "uiArchivePath": "D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\late-archive-ui.json",
+      "visualReplayAccepted": true,
+      "visualReplayObservations": [
+        "37-late-visual-initial",
+        "38-late-visual-play-pause",
+        "39-late-visual-arrival-flip",
+        "40-late-visual-before-arrival",
+        "41-late-visual-seek-end",
+        "46-late-visual-full-playback"
+      ],
+      "continuousPlayback": {
+        "start": {
+          "at": "2026-12-27T18:06:14.516Z",
+          "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+          "index": 0,
+          "traceStart": 146
+        },
+        "end": {
+          "at": "2026-12-27T18:06:23.302Z",
+          "index": 107,
+          "playing": false
+        },
+        "offsets": [
+          0,
+          8,
+          16,
+          24,
+          32,
+          40,
+          48,
+          56,
+          64,
+          72,
+          80,
+          88,
+          96,
+          104
+        ],
+        "expectedFrameCount": 108
+      }
+    }
+  ],
+  "browserMethod": "installed Playwright drives real Chromium normal UI; passive own response recording only; no token/storage/request injection",
+  "screenshots": "browser/screenshot-index.json",
+  "ordinaryAccountReview": "identity-setup-review.json",
+  "pending": [],
+  "subsequentGaps": "gap1 next; gap3/gap4 remain blocked by dependency order",
+  "submitted": false,
+  "pushed": false,
+  "acceptedAt": "2026-12-27T18:13:08.511696+00:00",
+  "independentReviews": [
+    "operator-three-run-independent-review.json",
+    "visual-playback-independent-review.json",
+    "replay-source-independent-review.md"
+  ],
+  "visualReplayAccepted": true,
+  "regression": "backend-final-regression.json",
+  "implementationReport": "implementation-report.md",
+  "acceptanceReport": "business-closure-report.md"
+}

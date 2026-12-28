@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-27T17:36:32.582727+00:00",
+  "operation": "management-only-official-import-budget-reload",
+  "oldPid": 8564,
+  "newPids": [
+    38892
+  ],
+  "configuredIdentities": 2,
+  "adminCredentialUnchanged": true,
+  "preservedPorts": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "8001": [
+      10284
+    ],
+    "18101": [
+      28888
+    ],
+    "18102": [
+      18936
+    ],
+    "18106": [
+      30212
+    ],
+    "18107": [
+      39344
+    ],
+    "8010": [
+      6876
+    ],
+    "5173": [
+      25924
+    ]
+  },
+  "worldRetained": true,
+  "productionAccepted": false
+}

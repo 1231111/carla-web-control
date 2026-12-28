@@ -15,6 +15,7 @@ export interface ScriptAction {
 export interface ScriptEvent { id: string; name: string; actorId: string; trigger: ScriptTrigger; action: ScriptAction; durationS: number }
 export interface OvertakingGoal {
   triggerDistanceM: number; earliestLaneChangeS: number; targetLane: ScriptLane; maxAccelerationMps2: number; completionGapM: number
+  returnToOriginLane?: boolean
 }
 export type ScriptMetric = 'collision-count' | 'red-light-violations' | 'stop-before-line' | 'minimum-gap' | 'maximum-deceleration' | 'overtaking-time'
 export interface ScriptEvaluation {
@@ -93,8 +94,12 @@ export function normalizeSceneScript(value: unknown): SceneScript {
       if (r.targetId != null) rule.targetId = id(r.targetId)
       if (r.stopLineId != null) rule.stopLineId = id(r.stopLineId)
       if (r.overtaking != null) {
-        const g = obj(r.overtaking, ['triggerDistanceM', 'earliestLaneChangeS', 'targetLane', 'maxAccelerationMps2', 'completionGapM'])
+        const g = obj(r.overtaking, ['triggerDistanceM', 'earliestLaneChangeS', 'targetLane', 'maxAccelerationMps2', 'completionGapM', 'returnToOriginLane'])
         rule.overtaking = { triggerDistanceM: num(g.triggerDistanceM, Number.MIN_VALUE, 1000), earliestLaneChangeS: num(g.earliestLaneChangeS, 0, 86400), targetLane: lane(g.targetLane), maxAccelerationMps2: num(g.maxAccelerationMps2, Number.MIN_VALUE, 30), completionGapM: num(g.completionGapM, Number.MIN_VALUE, 100) }
+        if (g.returnToOriginLane !== undefined) {
+          need(typeof g.returnToOriginLane === 'boolean', '回原车道判定须为布尔值')
+          rule.overtaking.returnToOriginLane = g.returnToOriginLane
+        }
       }
       return rule
     }) }

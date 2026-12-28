@@ -1,0 +1,9 @@
+{
+  "packagePath": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\business-closure-20261228\\platform-api.zip",
+  "packageSha256": "e2570697c429ed1097210566cc5c643fa938110faa8dfea286dadfa6faf9cd82",
+  "officialPublishEndpointSourceSha256": "76dfc7acb74deae0271d0b0025a5c8d51503ffe2605d3ba29fae19320401b634",
+  "archiveEntry": "modules/platform/modules/tasks/api/exam.py",
+  "sourceMatches": true,
+  "processLoadedFrom": "checkout management service after guarded reload, not claimed running from ZIP",
+  "productionAccepted": false
+}

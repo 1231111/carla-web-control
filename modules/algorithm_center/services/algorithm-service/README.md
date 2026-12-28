@@ -67,3 +67,129 @@ python deploy/package.py --output ../../release/algorithm-service.zip
 
 
 本工程归属功能模块 `modules/algorithm_center`，作为独立进程保留自己的API、业务、契约、测试和部署入口。旧 `services/algorithm-service/data` 若已有本机数据仍保持原位置；源码迁移不会自动启动进程或迁移数据。
+
+
+## Six-object examination service
+
+Authenticated mTLS routes under `/internal/v1/exam` provide `input-catalog`,
+`algorithms`, `algorithms/{id}`, `algorithms/{id}/check`, `compositions`,
+`slots/lease`, `slots/{leaseId}/frame`, and `slots/{leaseId}/release`.
+The existing cluster version header and service credential are required;
+public user requests are authenticated by the platform Redis session proxy.
+
+Registration freezes type, `type/1` contract, implementation version, selected
+inputs and frequency/required flags, timeout, resource budget, transport and
+output mode. Only selected, same-frame, truth-free observations reach an
+algorithm. Registry defaults to a 20 Hz input capability; a binding can provide
+actual lower capabilities and is checked again. Ground-truth catalogue entries
+are never selectable, including nested truth metadata. Bulk data uses immutable
+URI/byte-count/SHA-256/encoding references.
+
+Fixed protocol fixtures check frames 1 and 2, close the adapter, then verify
+frame 3 after restart. They are explicitly marked fixtures and never accepted
+as a CARLA Run or hardware test. Only checked registrations lease execution
+slots. A lease owns workers, immutable configuration hashes and same-frame
+receipts. Full-stack, end-to-end and cloud/four-vehicle compositions route typed
+outputs; cloud commands never directly carry throttle or brake. Timeouts,
+crashes, malformed output, stale frame or unavailable required inputs reject
+the frame, release owned workers and return a separate runtime safe-stop
+receipt. No stale output is reused.
+
+Process workers use bounded NDJSON without a shell; Windows jobs enforce
+kill-on-close, job memory and CPU limits; POSIX applies address-space/file
+limits, CPU affinity and process-group cleanup. Container workers use immutable
+already-installed images, no network, read-only filesystems and resource
+limits. gRPC requires explicit mTLS/token files and the versioned
+`/aw_hil.exam.v1.Algorithm/Infer` unary JSON-byte contract. Missing daemon,
+image, credentials, endpoint or real HIL gateway is reported blocked/offline;
+there is no fallback candidate. `productionAccepted` remains false.
+
+### Exam gRPC candidate contract and local verification
+
+The candidate owns its gRPC server. Register `transport.kind=grpc` with an
+explicit `host:port` target and absolute `caFile`, `certFile`, `keyFile`, and
+`tokenFile` paths. The server must expose the unary method
+`/aw_hil.exam.v1.Algorithm/Infer` (service `aw_hil.exam.v1.Algorithm`, method
+`Infer`), accept and return strict UTF-8 JSON bytes rather than a protobuf
+message, and require a trusted client certificate. Each call carries
+`authorization: Bearer <token>` and `x-aw-exam-version: aw-hil.exam/1`.
+
+The request is the selected-input `type/1` frame defined by
+`cluster_runtime/exam_contracts.py` and `cluster_runtime/input_catalog.py`.
+The reply must echo its contract, Run, vehicle, frame, simulation time and
+deadline, with the registered type's output payload. Messages are bounded to
+256 KiB. The RPC deadline is the remaining shared frame deadline; an expired
+call rejects that frame, closes the owned channel and returns a separate
+runtime safe-stop receipt. The registry does not start or terminate the remote
+candidate server. This unary contract is separate from the older
+`aw_hil.frame.v1.FrameChannel/Exchange` protobuf stream above.
+
+Run `python -B -m pytest modules/algorithm_center/services/algorithm-service/tests/test_exam_grpc.py -q`
+from the repository root. This test starts an actual ephemeral TCP mTLS server
+with one-day local test certificates, then exercises registration, three-frame
+check with channel restart, lease warmup, same-frame exchange, exact version and
+frame rejection, deadline cancellation, owned channel close, and rejection of
+missing client certificates, bad Bearer tokens and bad exam version headers.
+On 2026-12-25 it passed 3 tests and 6 subtests using the existing environment.
+No channel is mocked. These are fixed protocol fixtures on one Windows host;
+they do not measure production network latency, third-party model quality,
+CARLA behavior or physical HIL operation. Its missing-environment rejection is
+covered separately by `tests/test_exam_registry.py`.
+
+### Installed-container protocol verification
+
+`tests/test_exam_container.py` opts in only when
+`AW_HIL_EXAM_CONTAINER_IMAGE` selects an already installed immutable
+`repository@sha256:<digest>` image with `/bin/sh` and BusyBox `awk`. With no
+selection these environment-dependent tests skip; an explicit selection must
+work, so an absent daemon or image fails. The test never pulls or builds an
+image. Set `AW_HIL_EXAM_CONTAINER_EVIDENCE` to a local directory to retain raw
+registry receipts, actual `docker container inspect` and cleanup checks.
+
+On 2026-12-25 the local installed Redis Alpine image
+`redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe`
+ran a transparent awk control/1 NDJSON brake fixture via the real
+ContainerAdapter. The script reads only the registry's fixed ASCII fixture
+header tokens and emits one bounded JSON line; it is not a general JSON
+parser, Python worker, product model or driving algorithm. Registration,
+three-frame check, worker restart, lease warmup, subsequent protocol exchange,
+two simultaneous leases of one registration, wrong-frame rejection, timeout,
+safe-stop receipt and container release were
+checked against actual Docker. This subsequent protocol frame is not a CARLA
+Run. No adapter or registry was replaced by a fake.
+
+Actual inspect checks network `none`, a read-only root filesystem, one CPU,
+128 MiB memory, 64 PID limit, all capabilities dropped,
+`no-new-privileges`, no privileged mode and no host bind mounts. Redis declares
+an image `VOLUME /data`: Docker creates a writable anonymous volume even with
+the root filesystem read-only. The test records this limitation explicitly
+and verifies the container and its anonymous volume disappear after release.
+The actual check exposed missing anonymous-volume cleanup on failure and
+overlapping adapter names. The adapter now names each instance uniquely and
+removes its own container with `docker rm -f -v`; four actual Docker tests
+passed without skips, including parallel Run/frame isolation and both normal
+and timeout resource cleanup. The initial discovery evidence remains in the
+verification directory. The image-declared volume remains writable during
+execution; only the root filesystem is read-only.
+This does not qualify arbitrary images, hostile candidates,
+production model performance or deployment across hosts.
+
+Controller shadow and frame-boundary switching additionally requires a separate
+`AW_HIL_EXAM_SHADOW_TOKEN_FILE`. Its value must differ from the management
+credential. Only the simulation runtime receives this secret; the browser and
+platform facade never receive it. Without the file, shadow endpoints are not
+registered. Calls require the normal mTLS/version/Bearer gates and the additional
+`X-AW-Exam-Runtime` credential.
+
+`POST slots/{activeLeaseId}/shadow` freezes the exact checked candidate version,
+vehicle, identical inputs/deadline, consecutive stability window and control
+difference bounds. `.../shadow/{shadowId}/frame` compares the actual completed
+active input/output with a candidate on the same frame and original shared
+deadline. Its receipt is explicitly shadow-only. A stable window authorizes only
+the next exact frame; that frame must pass another comparison before
+`.../commit` consumes the one-use token. The runtime records an immutable
+`aw-hil.exam-controller-switch/1` event before the old lease is released and
+archives the candidate's actual identity and output at the effect frame. Failed
+candidates are released without replacing the active controller. Physical HIL
+shadows are blocked until isolated hardware channels are qualified. These
+protocol and process tests do not constitute native CARLA or HIL acceptance.

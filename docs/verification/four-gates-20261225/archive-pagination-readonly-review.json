@@ -1,0 +1,25 @@
+{
+  "contractVersion": "aw-hil.archive-paged-local-review/1",
+  "observedAt": "2026-12-26T10:48:26.786585+00:00",
+  "runId": "0384c5f3-68b2-4ef4-9abf-936b43e6fcd7",
+  "method": "read-only in-process production archive classes over real already sealed files; NOT HTTP or a new Run",
+  "frameCount": 1600,
+  "firstFrameId": 811235035,
+  "lastFrameId": 811236634,
+  "timelineCanonicalBytes": 73778633,
+  "requests": 51,
+  "largestPageLimit": 8388608,
+  "allFrameHashesMatchOriginalSeal": true,
+  "immutableFilesBefore": {
+    "frozen.json": "75056879887bd0dcc76d90d38c4213a0ee406dab6a44723ad1a2fd3bb0eeb5f0",
+    "sealed.json": "12eb9e4572b1f4ff243eb8a0430d86af0ce66a9c71eb463a4f455d7b29856b6e"
+  },
+  "immutableFilesAfter": {
+    "frozen.json": "75056879887bd0dcc76d90d38c4213a0ee406dab6a44723ad1a2fd3bb0eeb5f0",
+    "sealed.json": "12eb9e4572b1f4ff243eb8a0430d86af0ce66a9c71eb463a4f455d7b29856b6e"
+  },
+  "immutableBytesUnchanged": true,
+  "elapsedSec": 16.7118904000381,
+  "archiveResult": "completed",
+  "productionAccepted": false
+}

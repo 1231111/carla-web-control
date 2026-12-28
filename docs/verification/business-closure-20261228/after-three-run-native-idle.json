@@ -1,0 +1,9 @@
+{
+  "worldId": "14285400470314357154",
+  "serverVersion": "1.0",
+  "synchronousMode": false,
+  "fixedDeltaSeconds": null,
+  "participants": [],
+  "purpose": "read-only native idle audit after three ordinary-operator UI Runs",
+  "productionAccepted": false
+}

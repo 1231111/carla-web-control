@@ -1,0 +1,336 @@
+{
+  "kind": "independent-read-only-gap2-formal-zero-repeat-review",
+  "runs": [
+    {
+      "label": "zero-01",
+      "runId": "7e6563ec-7ef8-4218-94af-d4b8d26fd2ec",
+      "taskId": "680f62c8-11d7-439e-95ea-f298a3eeace6",
+      "frameCount": 80,
+      "firstFrameId": 999853635,
+      "lastFrameId": 999853714,
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "fileSha256": {
+        "task": "0f9f17beaf246c105753b5780bc76db382bc6c0e118898f5d6eee3b8304fc3ad",
+        "archive": "ec8af5d8d8fba3d9a831caebe54bd53fc23674eb8a5a5b42c59d5f3df0e84dc5",
+        "replay": "185ef4c70fca96db02fc7cd34fe4f2f2e01ecde6fc700382db515f649bfd5f0a",
+        "evaluation": "2615244aaea46f9a10af9226329d46002daba46b5a08d6ec9a408d5f5d48eca3"
+      },
+      "sealSha256": "9dcfef3b0b8fdda1b4ffb051d885ebe38949825858952724acca76ea3e98aff5",
+      "frozenSha256": "f8cef5546aec51fd76400f2c7c73b728a275ac7b978ec3163e16c86ecbdc2f56",
+      "frozenMatchesTaskAndLocal": true,
+      "allFrameHashesMatchSeal": true,
+      "apiSealFieldsEqualLocal": true,
+      "allApiFramesEqualLocal": true,
+      "replaySameRunAndFrozen": true,
+      "replayFramesExactlyEqualArchive": true,
+      "exactPoint05Continuity": true,
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "determinismEvidence": {
+        "carlaVersion": "1.0",
+        "clock": {
+          "fixedDeltaSeconds": 0.05,
+          "synchronousMode": true
+        },
+        "contractVersion": "aw-hil.determinism-evidence/2",
+        "numpy": {
+          "applied": true,
+          "method": "numpy.random.seed",
+          "seed": 29001
+        },
+        "numpyVersion": "2.2.6",
+        "python": {
+          "applied": true,
+          "method": "random.seed",
+          "seed": 29001
+        },
+        "pythonVersion": "3.12.14",
+        "requestedSha256": "55d93ecf23d87279f3326caee37689ed03c792fbdc9e0c78e0b25d83701c4f60",
+        "seed": 29001,
+        "trafficManager": {
+          "reason": "formal-exam-does-not-use-traffic-manager",
+          "status": "not-applicable"
+        }
+      },
+      "determinismRequestedHashMatches": true,
+      "counts": {
+        "vehicleFrames": 80,
+        "completeFrameReceipts": 80,
+        "reportedReceivedSources": 240,
+        "completeGeometryFrames": 80,
+        "sourceReceipts": 160,
+        "callbackEvents": 0,
+        "incompleteEventDrainReceipts": 160,
+        "cleanSourceReceipts": 160,
+        "satPairsRecomputed": 80,
+        "independentSatOverlaps": 0,
+        "candidateExchanges": 80,
+        "noGroundTruthExchanges": 80,
+        "matchingNativeControlReadbacks": 80
+      },
+      "expectedReceiptSourcesPerFrame": [
+        "collision:ego",
+        "collision:lead",
+        "geometry:ego:lead"
+      ],
+      "sensorBindings": [
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 109,
+          "sensorId": 110,
+          "sourceId": "collision:ego",
+          "vehicleId": "ego"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "nativeActorId": 111,
+          "sensorId": 112,
+          "sourceId": "collision:lead",
+          "vehicleId": "lead"
+        }
+      ],
+      "nativeBoxesAxesMaxError": 2.220446049250313e-16,
+      "independentSatSignedGapMaxErrorM": 0.0,
+      "minimumIndependentSatGapM": 7.3047481623070665,
+      "evaluation": {
+        "status": "complete",
+        "verdict": "passed",
+        "algorithmVerdict": "passed",
+        "sceneVerdict": "passed",
+        "gaps": [],
+        "safetyObservation": {
+          "contractVersion": "aw-hil.safety-evaluation/2",
+          "vehicles": [
+            {
+              "vehicleId": "ego",
+              "complete": true,
+              "geometryComplete": true,
+              "eventPathClean": true,
+              "eventDrainRequired": false,
+              "collisionCount": 0,
+              "observedEventCount": 0,
+              "geometryOverlapCount": 0,
+              "status": "passed",
+              "pathAgreement": true,
+              "reasons": [],
+              "eventDiagnostics": {
+                "late": 0,
+                "duplicate": 0,
+                "invalid": 0,
+                "overflow": 0,
+                "missing": 0
+              },
+              "geometryOverlapRefs": [],
+              "observedEventRefs": []
+            }
+          ],
+          "complete": true,
+          "eventDrainRequired": false
+        }
+      },
+      "scriptMetrics": [
+        {
+          "id": "collision-zero",
+          "metric": "collision-count",
+          "actual": 0,
+          "passed": true,
+          "observationComplete": true,
+          "eventDrainRequired": false,
+          "semantics": "continuous-plan-bound-native-obb-and-clean-events",
+          "safetyEvidenceGaps": []
+        }
+      ],
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "sourceErrors": [],
+      "productionAccepted": false
+    },
+    {
+      "label": "zero-02",
+      "runId": "fad56c5a-d780-4ff8-a93d-5aa5bb526152",
+      "taskId": "36e6e49c-5649-49cf-a415-38c6e145eecf",
+      "frameCount": 80,
+      "firstFrameId": 1000754329,
+      "lastFrameId": 1000754408,
+      "apiStatus": {
+        "archive": 200,
+        "replay": 200,
+        "evaluation": 200
+      },
+      "fileSha256": {
+        "task": "1a73a75ee2c03943ae6b11e1c7c57c96bd1eba38bb4849514eb3869ea66e57d9",
+        "archive": "45f752ac35ef4b0bb9bce9fceed963821a4dfe51ef088ff526c1a734c2422b9d",
+        "replay": "134d209f6fc69707270bf6b663456643478f5c72362b81f151205f268b9447af",
+        "evaluation": "aac41b0b255cfe2c918528321c9ac27b95e2565741d662ff3a9fe1ad9c2fdbd1"
+      },
+      "sealSha256": "a029a8876fca699383b59d21bca2a209e142ab78d420b2ac5a69125c592f5599",
+      "frozenSha256": "215d6c4ec91d2026fbeff3d6c54cffb85edaa68f0ae083301f094678f286748c",
+      "frozenMatchesTaskAndLocal": true,
+      "allFrameHashesMatchSeal": true,
+      "apiSealFieldsEqualLocal": true,
+      "allApiFramesEqualLocal": true,
+      "replaySameRunAndFrozen": true,
+      "replayFramesExactlyEqualArchive": true,
+      "exactPoint05Continuity": true,
+      "maxDeltaSecondsError": 7.450580569168253e-10,
+      "seed": 29001,
+      "determinismEvidence": {
+        "carlaVersion": "1.0",
+        "clock": {
+          "fixedDeltaSeconds": 0.05,
+          "synchronousMode": true
+        },
+        "contractVersion": "aw-hil.determinism-evidence/2",
+        "numpy": {
+          "applied": true,
+          "method": "numpy.random.seed",
+          "seed": 29001
+        },
+        "numpyVersion": "2.2.6",
+        "python": {
+          "applied": true,
+          "method": "random.seed",
+          "seed": 29001
+        },
+        "pythonVersion": "3.12.14",
+        "requestedSha256": "55d93ecf23d87279f3326caee37689ed03c792fbdc9e0c78e0b25d83701c4f60",
+        "seed": 29001,
+        "trafficManager": {
+          "reason": "formal-exam-does-not-use-traffic-manager",
+          "status": "not-applicable"
+        }
+      },
+      "determinismRequestedHashMatches": true,
+      "counts": {
+        "vehicleFrames": 80,
+        "completeFrameReceipts": 80,
+        "reportedReceivedSources": 240,
+        "completeGeometryFrames": 80,
+        "sourceReceipts": 160,
+        "callbackEvents": 0,
+        "incompleteEventDrainReceipts": 160,
+        "cleanSourceReceipts": 160,
+        "satPairsRecomputed": 80,
+        "independentSatOverlaps": 0,
+        "candidateExchanges": 80,
+        "noGroundTruthExchanges": 80,
+        "matchingNativeControlReadbacks": 80
+      },
+      "expectedReceiptSourcesPerFrame": [
+        "collision:ego",
+        "collision:lead",
+        "geometry:ego:lead"
+      ],
+      "sensorBindings": [
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "manifestSha256": "e1cb3a67580763f11ce4f6d2b5d3c1b3afe7a3dc872e2438eff0b06c1edc0cec",
+          "nativeActorId": 113,
+          "sensorId": 114,
+          "sourceId": "collision:ego",
+          "vehicleId": "ego"
+        },
+        {
+          "algorithmInput": false,
+          "blueprintId": "sensor.other.collision",
+          "nativeActorId": 115,
+          "sensorId": 116,
+          "sourceId": "collision:lead",
+          "vehicleId": "lead"
+        }
+      ],
+      "nativeBoxesAxesMaxError": 2.220446049250313e-16,
+      "independentSatSignedGapMaxErrorM": 0.0,
+      "minimumIndependentSatGapM": 7.3047481623070665,
+      "evaluation": {
+        "status": "complete",
+        "verdict": "passed",
+        "algorithmVerdict": "passed",
+        "sceneVerdict": "passed",
+        "gaps": [],
+        "safetyObservation": {
+          "contractVersion": "aw-hil.safety-evaluation/2",
+          "vehicles": [
+            {
+              "vehicleId": "ego",
+              "complete": true,
+              "geometryComplete": true,
+              "eventPathClean": true,
+              "eventDrainRequired": false,
+              "collisionCount": 0,
+              "observedEventCount": 0,
+              "geometryOverlapCount": 0,
+              "status": "passed",
+              "pathAgreement": true,
+              "reasons": [],
+              "eventDiagnostics": {
+                "late": 0,
+                "duplicate": 0,
+                "invalid": 0,
+                "overflow": 0,
+                "missing": 0
+              },
+              "geometryOverlapRefs": [],
+              "observedEventRefs": []
+            }
+          ],
+          "complete": true,
+          "eventDrainRequired": false
+        }
+      },
+      "scriptMetrics": [
+        {
+          "id": "collision-zero",
+          "metric": "collision-count",
+          "actual": 0,
+          "passed": true,
+          "observationComplete": true,
+          "eventDrainRequired": false,
+          "semantics": "continuous-plan-bound-native-obb-and-clean-events",
+          "safetyEvidenceGaps": []
+        }
+      ],
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "sourceErrors": [],
+      "productionAccepted": false
+    }
+  ],
+  "repeat": {
+    "onlyRunAndTaskIdentityRemoved": true,
+    "exactFrozenConditionCanonicalSha256": [
+      "8854279418105acb71ab947a222e41326e4a6cdcfff835ded6710fade53954df",
+      "8854279418105acb71ab947a222e41326e4a6cdcfff835ded6710fade53954df"
+    ],
+    "sameFrozenConditionBytesExceptRunTask": true,
+    "frozenDifferences": [],
+    "sameSeed29001": true,
+    "sameFrameCount": true,
+    "sameLogicalActorRoster": true,
+    "maxRawObbCenterCoordinateDeltaM": 0.0,
+    "maxRawObbAxesComponentDelta": 0.0,
+    "maxNativeEgoPositionCoordinateDeltaM": 0.0,
+    "maxNativeVelocityCoordinateDeltaMps": 0.0,
+    "maxControlValueDelta": 0.0,
+    "nativeActorAndSensorIdsExpectedToDifferAcrossSpawns": true
+  },
+  "interpretation": "Under latest dual-route rule: complete plan-bound native OBB snapshot per frame, exact source/frame receipts and clean silent native callback path prove zero for the frozen actor roster; native callback drain watermark is not required.",
+  "limits": [
+    "This proves the archived 80-frame two-vehicle geometry/event safety scope only, not swept-volume between samples or all map/static geometry outside frozen roster.",
+    "No external world/service/source/history write performed; only this derived review was added.",
+    "Same-seed replay agreement is scoped to these native frames, unchanged candidate and frozen conditions, not general simulator determinism or production acceptance."
+  ],
+  "productionAccepted": false
+}

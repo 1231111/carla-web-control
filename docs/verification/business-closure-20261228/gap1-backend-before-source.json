@@ -1,0 +1,658 @@
+{
+  "contractVersion": "aw-hil.gap1-before-source-comparison/1",
+  "packageSha256": "e2570697c429ed1097210566cc5c643fa938110faa8dfea286dadfa6faf9cd82",
+  "packagedFileCount": 393,
+  "packagedBytesVerifiedBeforeTests": true,
+  "onlyUnchangedTestsAdded": false,
+  "testNodes": [
+    "modules/platform/modules/scenarios/tests/test_authoring_contract.py::AuthoringContractTests::test_script_projection_cannot_silently_bypass_native_event_admission",
+    "modules/platform/modules/scenarios/tests/test_authoring_contract.py::AuthoringExecutionTests::test_direct_run_without_mode_cannot_execute_compatibility_projection",
+    "modules/platform/modules/scenarios/tests/test_authoring_contract.py::AuthoringExecutionTests::test_initialize_rechecks_an_existing_created_run_before_lease"
+  ],
+  "testsCopied": [
+    {
+      "file": "test_actor_assets.py",
+      "sha256": "2ff6bc696be5dfcb8c4ff2e3758dfb53526f896d00e35531981631e9b11febee"
+    },
+    {
+      "file": "test_actor_asset_bundles.py",
+      "sha256": "494a4ec19b249e470e1d0c3f56255109a33360c281c4e6a3cb490046d7c96006"
+    },
+    {
+      "file": "test_actor_asset_cache.py",
+      "sha256": "d3d31131aa6a8069172ddb323cbe232fbe8940699c15aa7c96d9dd91b0ca05a0"
+    },
+    {
+      "file": "test_actor_asset_frames.py",
+      "sha256": "77cfbca3e4e4c2807f0050ec980e275c8f71285e4289e8a3641ece2f4b37a00b"
+    },
+    {
+      "file": "test_actor_asset_integration.py",
+      "sha256": "55f10c63983ec409755c9c50e1ddaa7c79e1f92812f339e14c46ee761c6dc71d"
+    },
+    {
+      "file": "test_actor_asset_restart.py",
+      "sha256": "be970d88fb84cbfc7e14c3b733eb5f31d49e85fc2bbbac7544cd3d33d93e3d34"
+    },
+    {
+      "file": "test_actor_asset_reviews.py",
+      "sha256": "3a15fa18c96c36fed5fb16a5b396590df1a773e4281118678ab01dc7fc4a1343"
+    },
+    {
+      "file": "test_actor_vehicle_dynamics.py",
+      "sha256": "f5bf41f38891eae188f3a5a50699e63c397106220779d2da5aa72c15fd9cbbef"
+    },
+    {
+      "file": "test_authoring_contract.py",
+      "sha256": "601cc772b24e91b13fb6a1e7a4b248c67ae748efcf980b14316563eac010b62a"
+    },
+    {
+      "file": "test_authoring_execution.py",
+      "sha256": "e73d832df6f6bda833bb156cf399e9211d39e46e683884916fc48f83285ffa54"
+    },
+    {
+      "file": "test_authoring_gateway.py",
+      "sha256": "ee56daa190ef945e76e076b1eccd5b8d4370b36a1980889495c5afd29bdba1ab"
+    },
+    {
+      "file": "test_authoring_lifecycle.py",
+      "sha256": "f5415edf981e4b8ba57f7edc88addb903f3904585e20b6c7b7dc0c47313d52bf"
+    },
+    {
+      "file": "test_authoring_run_contract_v2.py",
+      "sha256": "306a97fa5427d3c8ed914ed2566b4d812ee3713233b452e84fc29ec71720e8e1"
+    },
+    {
+      "file": "test_auth_sessions.py",
+      "sha256": "68771dbbc1fec4740362a4ce143a2aa4816660f1edd38dfca830eda5f1d931e3"
+    },
+    {
+      "file": "test_baseline_loop.py",
+      "sha256": "ab36016fd8a495e96b29458b1c7a934f2832f364fc3cf20726e945327d8297fc"
+    },
+    {
+      "file": "test_body_velocity.py",
+      "sha256": "7e41531d6ecb5dd743b780d17623973a1ace7c4eb634d4bada553e92d0274614"
+    },
+    {
+      "file": "test_brake_outcome.py",
+      "sha256": "d28c0427fdccf4a0edf33381ec0061df977be7698388944b38f43eadc8e9f1b9"
+    },
+    {
+      "file": "test_braking_plugin_contract.py",
+      "sha256": "45ccca662dd6f9ae84a54bbe780cb41026267c06f7b92cca638983124ff9df9c"
+    },
+    {
+      "file": "test_business_loop.py",
+      "sha256": "83cdc2f128f38e243011b514b357bdd190d631d937623fab8fb3a4dabeac2da4"
+    },
+    {
+      "file": "test_capability_registry.py",
+      "sha256": "41630f1636eaf4e146adcafa3ad788198b03b2e3d1029e03c66a4711c39a5901"
+    },
+    {
+      "file": "test_carla_adapter.py",
+      "sha256": "47522711c6fd38102dc2cfdb181e23b44d41aa4aa2c8cf46d2548c6e79d0adc0"
+    },
+    {
+      "file": "test_carla_run_archive.py",
+      "sha256": "65bda5471c60ed12c3648991f223aa4c4448c3ff727721d9d816de09866ad0b5"
+    },
+    {
+      "file": "test_carla_versions.py",
+      "sha256": "6c02e2bd9d4dcdff84431a3d11750c57c385c8fb6ca48c69bfb0989598c19194"
+    },
+    {
+      "file": "test_carla_wal.py",
+      "sha256": "16b3dc8eda54e7c3449e2616069e6fdfd3514b52138de0cba0e299bcb4a592b0"
+    },
+    {
+      "file": "test_data_center.py",
+      "sha256": "a6983e98c1835ede2919c5b2940d203202aa569e6b63325decd8725c1e503b90"
+    },
+    {
+      "file": "test_data_plane.py",
+      "sha256": "005dd344e5e305d5f21d9e733352e195979534f18424bb1f592cef3865b813d6"
+    },
+    {
+      "file": "test_dynamics_binding.py",
+      "sha256": "2a89082e15d3748a925633aa8e6feb62541b0181bfaa56d8b4a250711800c848"
+    },
+    {
+      "file": "test_dynamics_evidence.py",
+      "sha256": "7915c12519405bce8d8a32830f1d7770e6ff153798f0b4c93f3aa22d39fa2a50"
+    },
+    {
+      "file": "test_dynamics_receipt.py",
+      "sha256": "50e539b2a1636c05d80addea6bf93b8af260c3c08913a8629fc72c4441dd6278"
+    },
+    {
+      "file": "test_engine_gateway.py",
+      "sha256": "50f124cef7d180d0551ffd869a5dd4859e5a80719d67379eca13f5847779d2c1"
+    },
+    {
+      "file": "test_environment.py",
+      "sha256": "8e62ba22e9c1ecb2f0586331aefd0031542b61f7c9b1a64abb41514e052c97e1"
+    },
+    {
+      "file": "test_evaluation.py",
+      "sha256": "2e9f805f795fe6a31374e225a36ff18b4828fc45220d212caffc08b997112a2a"
+    },
+    {
+      "file": "test_execution_preflight.py",
+      "sha256": "bca952f369df3d208eca7c5846ef496e3a65e27006c0e5a7cddb87439a3ea768"
+    },
+    {
+      "file": "test_fleet_runs.py",
+      "sha256": "ffa76a36a3ff5ee9a38a0da6535a4000eb67a8cf3a2fc290f42151896774eee4"
+    },
+    {
+      "file": "test_gateway_execution.py",
+      "sha256": "3b8a43b513b47664ac56a22f457611fa17f063a47781c7294c4b7dcafd768674"
+    },
+    {
+      "file": "test_gateway_execution_chain.py",
+      "sha256": "b986be4ac030dbe906967e92e84cfef28c72a9095683c0b9220c3ef1a0e30bb6"
+    },
+    {
+      "file": "test_lidar_binary.py",
+      "sha256": "b247c42ddae242f18f196b38f551d4c7da18968981d7a0bf6366c1a2fb14e1f8"
+    },
+    {
+      "file": "test_lidar_ws_integration.py",
+      "sha256": "7935589452e254a23cd1b1fa3e3fcf2c3d936b79c2b3163adb4380982ac3454c"
+    },
+    {
+      "file": "test_management.py",
+      "sha256": "79459920f19cfff6e9d88de50f945fa6b53e9b7dff89069a28e241e1d6bf29b2"
+    },
+    {
+      "file": "test_model_studio.py",
+      "sha256": "aa8ecd6bdd00e43bb39a58acd33859a1aeed8f1a470a08e105fdadb5ca0f31a3"
+    },
+    {
+      "file": "test_native_mass.py",
+      "sha256": "8cda90d4fb5e42f990bd5556b12ac5e8326e7cdf2e884439dad4ac6b26e5920d"
+    },
+    {
+      "file": "test_native_precision_report.py",
+      "sha256": "1b47f9b5d87156e11c2e8b912e10333c5f9eea7b6225bc75e5b694151aec3575"
+    },
+    {
+      "file": "test_native_scene_models.py",
+      "sha256": "6849b870862b7b8a4a8b7745a063c9afd395335f9ce1a7b279b47666ed1cdd8a"
+    },
+    {
+      "file": "test_participants.py",
+      "sha256": "daa0c6fb369539908c8a61711941ab8a64ed4433970b3645c6b314a863bf15b6"
+    },
+    {
+      "file": "test_realtime_monitoring.py",
+      "sha256": "144fe9c5cdcaaac6e0fa8991e61ae6c60399210828d0f186486cc0b2815b7d71"
+    },
+    {
+      "file": "test_replay.py",
+      "sha256": "5e152551b91e35da7291d85867104a1785bb1ac32d00736d4ed63810f1202e48"
+    },
+    {
+      "file": "test_run_access.py",
+      "sha256": "f88a06eaa4789ec6df4fc791cea9a19a4b4382195b0b0c49d4cb706498ff2ee3"
+    },
+    {
+      "file": "test_run_catalog.py",
+      "sha256": "27105541bb26aef5315155b582bc56ab216fa8c0a789f6d4aa23369e1944d4a4"
+    },
+    {
+      "file": "test_run_control.py",
+      "sha256": "63e6a48196257b799d483fba9a0bc02107defce1f1b17d7ef57ac30af0b9d10d"
+    },
+    {
+      "file": "test_run_repository.py",
+      "sha256": "86aec352613c40784bd83ad959ab95be1672aa7537a25673ada415adf2fa5249"
+    },
+    {
+      "file": "test_run_traffic.py",
+      "sha256": "d4cd41ad67779c5c22251926640baeb1722b0017b865a8dcd835a7cb2c9b4c6d"
+    },
+    {
+      "file": "test_scenario_persistence.py",
+      "sha256": "d6220a50eb99c526130ec9c3a2c7ffd33b850b60afc0bfb95e577d94f121e793"
+    },
+    {
+      "file": "test_scene_identity.py",
+      "sha256": "a6d64b698c0d1a4cfdfea8a7a84f2858c2638c4f537a976db29ea7144cb51542"
+    },
+    {
+      "file": "test_scene_model.py",
+      "sha256": "9d89653ed442575045c5f5a5a4939fdc908e8bfe55c3429e042f519e0cc240fe"
+    },
+    {
+      "file": "test_script_evaluation.py",
+      "sha256": "8d91d842cea67611561cbd515ebf8cdbd0ef72a7b304356d9e26990fa8235e68"
+    },
+    {
+      "file": "test_script_evaluation_integration.py",
+      "sha256": "f0659ea544e8e15e6b694cfa6dfb433fa9cbe9e3272b66e9bfa9d8c6010f974d"
+    },
+    {
+      "file": "test_sensors_p11.py",
+      "sha256": "06782a2f03456c145c3831fafe23ee666c33daf88efc340739947767036b68ac"
+    },
+    {
+      "file": "test_sensor_fault_contract.py",
+      "sha256": "5c9b8f744e76fa42100dc3db1a4606bbe2de9b70935ae4602bc6442e5572475f"
+    },
+    {
+      "file": "test_sensor_fault_evidence.py",
+      "sha256": "ecf4f82a5c6134f4ffb56223ce62404401d9f9e6d48a699ffc7606160ff597b4"
+    },
+    {
+      "file": "test_sensor_objects.py",
+      "sha256": "92e1585f809caac26f59479bb079d3eba8403ff8d5333dd7fbfdfb309344881a"
+    },
+    {
+      "file": "test_simulation_snapshot.py",
+      "sha256": "981d89fdd0a0f61287858677771d9073a6583e4b00f675314844f58284d1b2ba"
+    },
+    {
+      "file": "test_standalone_entry.py",
+      "sha256": "ea8a1a4c716bb842365ab6f078febcad294756f5e60667494af7db38244c3541"
+    },
+    {
+      "file": "test_standard_scene_files.py",
+      "sha256": "9ac026f62bd2725f69315b49450e7b3989c76915086914d9c2686cceb2f3bc72"
+    },
+    {
+      "file": "test_system_telemetry.py",
+      "sha256": "edd208e2bc9a39f3de2a51a8b2f622314f93730095a9baf5cb4d26a9e4028689"
+    },
+    {
+      "file": "test_traffic_main_contract.py",
+      "sha256": "31e7170616ae4472851a767281a5be3895d26aa3f76399baedac8ef9795a5f21"
+    },
+    {
+      "file": "test_vehicle_physics.py",
+      "sha256": "4f0956cdfa417b3d85ef4875c8eb9ae0566509a331b5c0329206696e88c8de5d"
+    },
+    {
+      "file": "test_workstation_bridge.py",
+      "sha256": "1f8e7fe965d29d92ed49f7493dc19b500573ff3b0dcbc350f77aa21431418a05"
+    },
+    {
+      "file": "modules/algorithm_center/tests/test_catalog.py",
+      "sha256": "4a87d5bc47bd61aba2b651da5112a01d9d407f235dcc62519a9ccc7651309704"
+    },
+    {
+      "file": "modules/algorithm_center/tests/test_credentials.py",
+      "sha256": "185fa9f18374eda46234d762b9a3ac1ed954f0016a244e4fc08e7eac6fec080c"
+    },
+    {
+      "file": "modules/data_storage/tests/test_module_tree.py",
+      "sha256": "6fd41e6930ebe7564a2d7ff9555d40f0cee3a60e9021aaf38eb5949f1a3a2c7a"
+    },
+    {
+      "file": "modules/data_storage/modules/data_center/tests/test_carla_wal.py",
+      "sha256": "3837cfcf3717498c04b1ac7afebeff2f107afc86335e87a681e1f9b3d1cf69e3"
+    },
+    {
+      "file": "modules/data_storage/modules/data_center/tests/test_data_center.py",
+      "sha256": "65bdae8bd7204ad3c612ce7b07d18d9ca1c9f8278871289160d07ddfd102b915"
+    },
+    {
+      "file": "modules/data_storage/modules/data_center/tests/test_data_plane.py",
+      "sha256": "5f9500a156711a68175517a739ba3a392e520b64c462f73c6708742310b2a0f9"
+    },
+    {
+      "file": "modules/data_storage/modules/replay/tests/test_body_velocity.py",
+      "sha256": "3cd97f70dc0036f5da99cc7607faf28c42c5bfa76a95c20d989bd9daeb1acb41"
+    },
+    {
+      "file": "modules/data_storage/modules/replay/tests/test_carla_run_archive.py",
+      "sha256": "0fb714ac2111b1d78529fb4156f66530a6a678a5eb9582db78c26f9c94c1cbcf"
+    },
+    {
+      "file": "modules/data_storage/modules/replay/tests/test_replay.py",
+      "sha256": "5144c393817e10d9e75d917bd7f0f1723805031ae28574a839e3c365af8804ad"
+    },
+    {
+      "file": "modules/platform/tests/test_module_tree.py",
+      "sha256": "61e5b0540f4a4b6fea1c26bf3ddf687b81e4e615ee9b50a5b89bf4c890074609"
+    },
+    {
+      "file": "modules/platform/modules/business_loop/tests/test_business_loop.py",
+      "sha256": "e14aa12372bc372e376df53fe2f73908f18777a46e255b2c07870a2fdc2f3a1e"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_brake_outcome.py",
+      "sha256": "120e3d13fdccc1668256ae907a9802d1a80bfcbf044f210428b49e3baa1cddbb"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_cloud_conflict_truth.py",
+      "sha256": "78312e02e609a685dd1ab9e637f4f79cfcdf4929373615d6f5e88545204dbb5f"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_evaluation.py",
+      "sha256": "bb6e5d7259f229b7f56b2925b0cc2028db3e21f349f6e305d40bec0342fb1fe6"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_exam_collision_script.py",
+      "sha256": "bea679134bb2d6b7cc575f46f76e4e55651611db6ca6f2767ef8572ce210e774"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_exam_comparison.py",
+      "sha256": "02c323b0795f950c3edbe56f65311588a622a1d660dd0555238bf48f731c5e71"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_exam_evaluation.py",
+      "sha256": "8a2475bc5c6c370d7d07d3a02d1f3422d08c2342c7787468da5edb8e41182ced"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_native_precision_report.py",
+      "sha256": "ef26741a4f8fc69dab14e8bf47ced772bff8b7655c45841356f6cb4f12aad441"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_overtaking_roundtrip.py",
+      "sha256": "e6de6484edbf6bcc37b797977a3402fb01e7519f5058f4e5470792fe4209d36a"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_safety_event_delivery.py",
+      "sha256": "2f007599682b8f9ab82a582b10d8d03fb52f8bc755d63b1b2a771da714f955fb"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_safety_geometry_v2.py",
+      "sha256": "915a0dc053d1a31e5ba24afb66547352ce04e4f0c17118e4fc421e9f531731f7"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_safety_verdict_trace.py",
+      "sha256": "fe2fc7558ae454421aa51820ea7515ab2860349366a6362f9d9f01a9bd9a40d3"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_script_evaluation.py",
+      "sha256": "498f21b6bed6870698ddf985f94f962c6f6de2912840281597a0b15ba12affdf"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_script_evaluation_integration.py",
+      "sha256": "da27ca651ab750590dea04374cd66ebcf4a9b6aad39db6548477e9f773c62def"
+    },
+    {
+      "file": "modules/platform/modules/evaluation/tests/test_script_evidence_pipeline.py",
+      "sha256": "a8777ac5bbffc0032377d9d8fc88afbb0fc1a5b6eec400dc2432a0c6602407b0"
+    },
+    {
+      "file": "modules/platform/modules/projects/tests/test_management.py",
+      "sha256": "f99aae8a0987c5a51b6643f12b4bc55640ed98f207e0f3aac4945bcd25a340ee"
+    },
+    {
+      "file": "modules/platform/modules/projects/tests/test_router_factory.py",
+      "sha256": "94fb95be5f9c3c7be1e3f2ab3984d0a7605a251133c92a726c243c04cfa07cf4"
+    },
+    {
+      "file": "modules/platform/modules/requirements/tests/test_router_factory.py",
+      "sha256": "c45ca60aba845f75b46a7165993eb51f31f7c8e33b67a55faaff89a12d6d4664"
+    },
+    {
+      "file": "modules/platform/modules/resources/tests/test_monitoring_factory.py",
+      "sha256": "f2ddf8e2806342bb67f4ab291cfedaaba63af2bf8cd1a4f077598b1ef22a95a5"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_assets.py",
+      "sha256": "4e5a46b855c88e064a38accd1d08d880cedb6013e7cbb1ec1f99c0bc6f87f06d"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_bundles.py",
+      "sha256": "c6faf8dbd770abffbc007a5540e6346d3fd28e769f29559338701d537689ff02"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_cache.py",
+      "sha256": "c2a84c56691f2749a1c6b9ad1a6b5133d9b40b4ca11e666abe5bf104207434ab"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_frames.py",
+      "sha256": "cb13ee73fd3c6df83404452e207a7221c6287a43c11a8b56c93377bf4f79d744"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_integration.py",
+      "sha256": "2ac505b8cb2c88eebee320778813fbd8a8203f3d65dae7597db686d6f4d8f1f9"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_restart.py",
+      "sha256": "10ce50b6e2858ba236becceb04906a9509e3d6df4c099c55d9322ea2dcaa27fd"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_asset_reviews.py",
+      "sha256": "215a1a0491afdfb2918befe0cbcbc4e7263b48fa0e13b94edb867fb4256b38ed"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_actor_vehicle_dynamics.py",
+      "sha256": "91dba616101509d7f48235d3ab7d98dfd51523d2f7c004bad8e7351d6d070e07"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_model_studio.py",
+      "sha256": "2127062781bd5b9bf51474a5d6a0ce6f388e38845ba0984835368b2dab2ab537"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_sensors_p11.py",
+      "sha256": "51f00142e0604a8e7c45b8bef678211f3bfad8cf5fabcaf58ae683c5f6c9957e"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_sensor_objects.py",
+      "sha256": "3d3b3462012667a97e0f9d6782cdec0c18c67388f23c204ea7f33c8cb3140be5"
+    },
+    {
+      "file": "modules/platform/modules/resource_library/tests/test_vehicle_physics.py",
+      "sha256": "d2ac9c2d3727d4a18d536e09df272b41edb656bf6100fd11c1001f234e21f849"
+    },
+    {
+      "file": "modules/platform/modules/scenarios/tests/test_authoring_contract.py",
+      "sha256": "0babb5516e866fec741d547b6f4bbc0b963047856fe416239a0725192490c024"
+    },
+    {
+      "file": "modules/platform/modules/scenarios/tests/test_native_scene_models.py",
+      "sha256": "93381d987abf848e488a0c482e50e8d6276fca620b9322784c1294be3a54019c"
+    },
+    {
+      "file": "modules/platform/modules/scenarios/tests/test_scenario_persistence.py",
+      "sha256": "642cee01e0b420fb239ef290a28c3c0317abf0e53e949dab39876406695e6b75"
+    },
+    {
+      "file": "modules/platform/modules/scenarios/tests/test_scene_model.py",
+      "sha256": "a072a661bacf04a7097656b5eb22f7654ccda07a14e71db5ee1fc2c6bdffd91c"
+    },
+    {
+      "file": "modules/platform/modules/scenarios/tests/test_standard_scene_files.py",
+      "sha256": "b75563a2d363f75cda7464ccf08c6babda24216a864a2a3e9c46c82d66567806"
+    },
+    {
+      "file": "modules/platform/modules/system/tests/test_auth_sessions.py",
+      "sha256": "aaa30ec0a51ab5d0860c283bb1dc0ef8e4c68bdac933ef782d67475a12fdebb6"
+    },
+    {
+      "file": "modules/platform/modules/system/tests/test_module_composition.py",
+      "sha256": "e5ed171933f4cb23b9280ee6720b7f7b3bbdf4669291495ef36366fcd2443cfa"
+    },
+    {
+      "file": "modules/platform/modules/system/tests/test_run_access.py",
+      "sha256": "57e19285f649a3e202ef4a9dd43fe9e0f68a1a5151dd5523891d5228c62e48d0"
+    },
+    {
+      "file": "modules/platform/modules/system/tests/test_scene_identity.py",
+      "sha256": "957e5187648c142bff07d0dbf53848ac3fa0c3c038721d01d54ffec4f4753aeb"
+    },
+    {
+      "file": "modules/platform/modules/system/tests/test_standalone_entry.py",
+      "sha256": "0834745dc9e5a9d43ed09d6e05486421cbf66cea3252c3bc90562ba2d6c0d6aa"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_authoring_execution.py",
+      "sha256": "7bd3613fa817442e071140c96d4e4c9b2069224068557fce7786b507d74d04f8"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_authoring_lifecycle.py",
+      "sha256": "5a88a14c2d0c565b5a79041b74b069efd73ccb056d50fbeb6f91c4429f45ee8e"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_authoring_run_contract_v2.py",
+      "sha256": "9b28d4c90d3d6d51fab0406f2a953e1e3ee997d4aa7db864e606f518bb696880"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_braking_plugin_contract.py",
+      "sha256": "7b0191beba13329c340038c9635eb45eaa392ab800ccc64c3e8e26865f4bc399"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_dynamics_binding.py",
+      "sha256": "1ccdd85bf94ffafe5aa2b1b4ca54d86d7a83e196d2671209bec43cef71007ddd"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_editor_native_execution.py",
+      "sha256": "0902650f2accde25eda455240271de36091f131f646df4fa9bc5de3695336289"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_exam_archive_reader.py",
+      "sha256": "3513e34e7ddf1fd60afda09eec1bc3af2064cb698dcf01dca5c21eb10791551c"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_exam_execution_status.py",
+      "sha256": "87d0bf11103a5335996eab7017d4e94e8cbd9cb3b9863e25d89de4c266ce7b68"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_exam_facade_boundaries.py",
+      "sha256": "5d32a79a21e2c0e0503c26979152d27985f6fbbbdd6349a76b716514030ab177"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_exam_tasks.py",
+      "sha256": "617b9b0d77fc76e43eb3cb0e66725992a537df39aa1e1070092b6ae007fc0151"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_execution_preflight.py",
+      "sha256": "6012523d33476246aaef30327235d85c52c20879fa32c17c7706f6c65ec6a35d"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_fleet_runs.py",
+      "sha256": "72e1c9446145268e48d0fc49e2b5b5576953e707d83118462ed22a52b1e55797"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_official_publish_budget.py",
+      "sha256": "51eefc5a8c7df11a11491ba299b6219647595299b3538e83606338215542c73d"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_run_repository.py",
+      "sha256": "0999ac683847fd44ae5008422cf1a00de6a9e821e54d3a99453d2a3c94fcf2a0"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+      "sha256": "3edd18a3de890af9746bcc9bd9d4b1c35dfee60a2bb826aa9791f27288fa6afa"
+    },
+    {
+      "file": "modules/platform/modules/tasks/tests/test_simulation_snapshot.py",
+      "sha256": "c5c0bdc6e42c57c9f407505f47122f4f576da68c8e22220dbdf9921e333ed947"
+    },
+    {
+      "file": "modules/simulation/tests/test_capability_registry.py",
+      "sha256": "db5564792470ee0e250ed170fd4e24388039f8c2e0b75e06173fea06c171afd7"
+    },
+    {
+      "file": "modules/simulation/tests/test_dynamics_evidence.py",
+      "sha256": "ba559332cdde3d82e93099025095413782122dce3abd1176ce9a03d8e691050c"
+    },
+    {
+      "file": "modules/simulation/tests/test_dynamics_receipt.py",
+      "sha256": "6be2e65fd07a5a6e4df9c19a2e5f21d9d87dee3bc924e0e10546db17dbd874b2"
+    },
+    {
+      "file": "modules/simulation/tests/test_environment.py",
+      "sha256": "1370dd1525611c0786eed33a6e9c8c4c2e8a51c9ac30be6bb66eb5b6c4b3559f"
+    },
+    {
+      "file": "modules/simulation/tests/test_participants.py",
+      "sha256": "3cb61306537e386fc55211e96b101a8111ec13dae95d932aeba40c6a24d9c2d6"
+    },
+    {
+      "file": "modules/simulation/tests/test_realtime_monitoring.py",
+      "sha256": "7fbda6a33fbfcd6c54d7da940707d903ecbb0c9457d292d3363f02bfbb052f32"
+    },
+    {
+      "file": "modules/simulation/tests/test_run_control.py",
+      "sha256": "060770d0be18690d72014f466e7fd98bc387aa68e12d348da4cdd99cb9add1c3"
+    },
+    {
+      "file": "modules/simulation/tests/test_run_traffic.py",
+      "sha256": "e61d3708174af9380bb93dbe4bdce9c49462b95ffbaf5eac45c26165fcd2443f"
+    },
+    {
+      "file": "modules/simulation/tests/test_sensor_fault_contract.py",
+      "sha256": "912d45696a90a8cf36a9f052178528e2a5ca42dfd6309260aa6fc1bdc240a154"
+    },
+    {
+      "file": "modules/simulation/tests/test_sensor_fault_evidence.py",
+      "sha256": "c4201d4ce41b8d03ad11bfecbc2e1663e1d4225fa99ee4d333d3b15bf0c1afe7"
+    },
+    {
+      "file": "modules/simulation/tests/test_traffic_main_contract.py",
+      "sha256": "61b0f0e86da6303ef9426d783fa5cdc7d582494291f65d89da065dec007a8598"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_authoring_gateway.py",
+      "sha256": "79ffe979c26ca91ead21a4d1898e180923bc76695c7f76d226628e3c405451ee"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_baseline_loop.py",
+      "sha256": "96c4b41a01891d1ac0ff20807b0fd7d6057824551eae94b2d76331c407c0c9f2"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_carla_adapter.py",
+      "sha256": "be06dd64d111ffda963877caee89fd9be8f3ed8d4ddb4831cb1152999de165be"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_carla_versions.py",
+      "sha256": "21b1e6e669eb96e84427a48f22df21fae72fbf10328125000c7385e1018b4355"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_engine_gateway.py",
+      "sha256": "985f165d2c55485efd2d8258936a9c4ee14982ac4c53e6b6b1f8c30d75c0c26b"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_gateway_execution.py",
+      "sha256": "407ea4b21c07396597a8b1132ad57200884d32ef5027d9628b4c002f8247f998"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_gateway_execution_chain.py",
+      "sha256": "7a5fbd750a0f027a7d03987a7b35df069458c47eee006e7b647fa86aad6a7b67"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_lidar_binary.py",
+      "sha256": "4f04105614fa2394fc58dc7ca64d5c9186d829e8bfb26fbab4bdcc06c2c9fb6c"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_lidar_ws_integration.py",
+      "sha256": "e39e9d547a51c60d3c2a657de9499bf8c56146aba48f3d174463fad0bf7d434a"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_native_mass.py",
+      "sha256": "a5480ad92ca727df04eef21fd058201220efa2176f61adcc8892b72f1b8edd58"
+    },
+    {
+      "file": "modules/simulation/modules/live_engine/tests/test_system_telemetry.py",
+      "sha256": "f1e40fbeeefac998a02d081dd0de450bc0779df99a327dc4970976027af74c3c"
+    },
+    {
+      "file": "modules/simulation/modules/workstation/tests/test_run_catalog.py",
+      "sha256": "901cf0d11c0f6d2114a996ec65264086caa90fe7d84c4d24b7713575ec949b71"
+    },
+    {
+      "file": "modules/simulation/modules/workstation/tests/test_workstation_bridge.py",
+      "sha256": "c95fa7d58ae1e3e111688f29daedf142c8cc5322761ee1a578daedb284e57611"
+    }
+  ],
+  "exitCode": 1,
+  "sourceDirectory": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-gap1-before-source-zsp2zzqd\\modules\\platform\\services\\platform-api",
+  "businessSourceReadFromPackage": true,
+  "productionAccepted": false,
+  "testLocationAnchor": {
+    "file": "run.sh",
+    "sha256": "f2a1d95765f182b3bfae90c0036f9c819e83c735659bfe9e06873cebb932b893",
+    "executed": false,
+    "reason": "unchanged legacy tests identify their repository root using this deployment-path sentinel"
+  },
+  "onlyUnchangedTestsAndNonexecutedLocationAnchorAdded": true,
+  "firstCollectionIssue": "packaged Windows release omits run.sh legacy-test location sentinel; collection only, no behavior checked"
+}

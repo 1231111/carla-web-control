@@ -1,0 +1,190 @@
+{
+  "contractVersion": "aw-hil.visual-playback-independent-review/1",
+  "reviewedAtUtc": "2026-12-27T18:10:53.382479+00:00",
+  "result": "verified",
+  "visualPlaybackAccepted": true,
+  "productionAccepted": false,
+  "scope": "Independent second-stage review of the three ordinary-operator Runs; does not modify the historical stage-one report or the overall gap2 acceptance index.",
+  "platformUserId": "06cadef7-d9c3-4ee1-99dc-3c30e00c5a56",
+  "platformRole": "operator",
+  "runIds": [
+    "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+    "c275e34e-689f-4e37-8742-625b22e026b3",
+    "0077dc5e-3c65-4803-b730-837dc43fc114"
+  ],
+  "capturedDomObservations": 17,
+  "screenshotsIndexedAndHashed": 63,
+  "manualScreenshotReview": [
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\29-zero-visual-initial-panel.png",
+      "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\34-drop-visual-play-pause-panel.png",
+      "sha256": "912fa0663028ad7cfd8f90acd97655db179e72c511c9b28cbfb1355101b3c816",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\35-drop-visual-diagnostic-panel.png",
+      "sha256": "a8028f81b78d7a13ef9288a2c4774b2cb60136133c28f24f61d31600ead11d86",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\38-late-visual-play-pause-panel.png",
+      "sha256": "624d229f2773d53865bf845d34920f5a4eb69fea94dd6ed9761dd8db40ee1c8c",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\39-late-visual-arrival-flip-panel.png",
+      "sha256": "647e527eb13c61803c3dbc9996264efac2d5a076b31e5acbb80d43362cb64d6a",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\40-late-visual-before-arrival-panel.png",
+      "sha256": "633b57148854670159676909806c700b00dea3ab27713fa2df31e234be7c6a79",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\41-late-visual-seek-end-panel.png",
+      "sha256": "a1f9baf936b6d1dcdefb6fa89204c3a91db161b986128985a8b4ce81805fa6c0",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\42-switch-playing-run-cleared.png",
+      "sha256": "917a39326165cdb6f4fb6fdd5f8d975e192102e705d30e968c26ab262753116b",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\43-switch-zero-restored-panel.png",
+      "sha256": "9fc7cdc8013dcc7fa5bd1bd503674fdf400bec433d3548e52b1e64d7af271610",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\44-zero-visual-full-playback-panel.png",
+      "sha256": "cfdba51caa46e825c4b6acb8a8766e5c5c634afc3849b045264ff1972119c467",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\45-drop-visual-full-playback-panel.png",
+      "sha256": "ce1c77dbf8eeba73ffd43829d9cf8709fa6cffb9217025114ae0c08f8046439f",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    },
+    {
+      "path": "docs\\verification\\business-closure-20261228\\browser\\46-late-visual-full-playback-panel.png",
+      "sha256": "0f80eb993722a9876449a9f31b081904701607643258e04ccafb41d11104c012",
+      "result": "visible identity, native frame/OBB and displayed evidence consistent with captured DOM and sealed originals"
+    }
+  ],
+  "numericAudit": {
+    "path": "docs\\verification\\business-closure-20261228\\visual-playback-dom-review.json",
+    "sha256": "248357ad09ada0f036f9314265f2503ce13be299b961fea56cde5efc4b2f58e9",
+    "result": "captured-dom-matches-sealed-native-frames",
+    "maxProjectedHullVertexErrorM": 3.972054645195637e-15,
+    "auditCoordinateComparisonToleranceM": 1e-09,
+    "gameplayGeometryThresholdChanged": false
+  },
+  "continuousPlayback": [
+    {
+      "runId": "79ab1942-53ae-46e6-990b-54dc0e83afaa",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72
+      ],
+      "pageCount": 10,
+      "framesMatchedByteShaAndContent": 80,
+      "startIndex": 0,
+      "endIndex": 79,
+      "automaticallyPaused": true,
+      "elapsedMs": 6789,
+      "nativeSimDurationMs": 3950
+    },
+    {
+      "runId": "c275e34e-689f-4e37-8742-625b22e026b3",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72,
+        80,
+        88,
+        96,
+        104
+      ],
+      "pageCount": 14,
+      "framesMatchedByteShaAndContent": 108,
+      "startIndex": 0,
+      "endIndex": 107,
+      "automaticallyPaused": true,
+      "elapsedMs": 9289,
+      "nativeSimDurationMs": 5350
+    },
+    {
+      "runId": "0077dc5e-3c65-4803-b730-837dc43fc114",
+      "offsets": [
+        0,
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64,
+        72,
+        80,
+        88,
+        96,
+        104
+      ],
+      "pageCount": 14,
+      "framesMatchedByteShaAndContent": 108,
+      "startIndex": 0,
+      "endIndex": 107,
+      "automaticallyPaused": true,
+      "elapsedMs": 8786,
+      "nativeSimDurationMs": 5350
+    }
+  ],
+  "sameFramePauseChecks": 9,
+  "pauseAfter515msSameFrame": true,
+  "playingRunSwitchClearedAndOldPlaybackNotRestored": true,
+  "dropDiagnosticAtFrame1602340855": "undelivered, observed event count0, insufficient; not elevated to delivered positive",
+  "lateAtFrame1603136657": "no-collision-observed/provisional-complete, final=false",
+  "lateDeliveryFrame1603136658": "original event frame1603136657 delivered late, observed count1, failed/insufficient, checkpoint transition final=false",
+  "stageOnePhysicalEvidenceUnchanged": {
+    "fileCount": 318,
+    "allSha256Match": true
+  },
+  "sealedPageFramesCompared": 296,
+  "errors": [],
+  "limitations": [
+    "2D archived native ENU OBB/trajectory replay only; not video or a full 3D map.",
+    "Static native otherActorId0 contacts have no invented geometry or building display; geometry coverage remains frozen participant pairs.",
+    "No fresh malformed-seal browser injection in this review; parser/source and negative unit coverage are reviewed separately.",
+    "No acceptance claim for edited-scene gate, ego overtaking, four-vehicle shared intersection or real HIL."
+  ],
+  "nativeIdleAfterPlayback": {
+    "path": "docs\\verification\\business-closure-20261228\\after-visual-playback-native-idle.json",
+    "sha256": "77d9d4d4459ebc5b35a709c7471ed27e52f4e9d634816ad6e23e5b3bdba899cd",
+    "worldId": "14285400470314357154",
+    "synchronousMode": false,
+    "fixedDeltaSeconds": null,
+    "participants": [],
+    "verified": true
+  }
+}

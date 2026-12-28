@@ -626,7 +626,8 @@ app.include_router(create_version_router(ok, _require_perm, _run_blocks_version_
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    revision = os.getenv("AW_HIL_LOCAL_EXAM_REVISION")
+    return {"status": "ok", **({"examConfigurationRevision": revision} if revision else {})}
 
 
 @app.get("/")
@@ -1020,3 +1021,7 @@ app.include_router(_build_simulation_router(_runtime))
 
 from modules.data_storage.api.router import build_router as _build_data_storage_router
 app.include_router(_build_data_storage_router(_runtime))
+from modules.platform.modules.tasks.api.exam import build_exam_router as _build_exam_router
+app.include_router(_build_exam_router(_runtime))
+from modules.platform.modules.tasks.api.hil import build_hil_router as _build_hil_router
+app.include_router(_build_hil_router(_runtime))

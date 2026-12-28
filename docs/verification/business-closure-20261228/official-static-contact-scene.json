@@ -1,0 +1,106 @@
+{
+  "actors": [
+    {
+      "assetDigest": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "assetId": "official-tesla-model3",
+      "assetVersion": 1,
+      "behaviors": [],
+      "blueprintId": "vehicle.tesla.model3",
+      "evaluationRefs": [
+        "collision-zero"
+      ],
+      "id": "ego",
+      "kind": "vehicle",
+      "name": "ego",
+      "pose": {
+        "x": 22.0,
+        "y": 0.0,
+        "z": 0.7,
+        "yawDeg": 90.0
+      },
+      "role": "ego",
+      "route": [],
+      "speedMps": 0.0
+    },
+    {
+      "assetDigest": "33ee2235d7efbcbbf78d769d4660c1d30d6c1ef8bfaa49a696769bd444d0df61",
+      "assetId": "official-tesla-model3",
+      "assetVersion": 1,
+      "behaviors": [],
+      "blueprintId": "vehicle.tesla.model3",
+      "evaluationRefs": [],
+      "id": "lead",
+      "kind": "vehicle",
+      "name": "lead",
+      "pose": {
+        "x": 8.45273494720459,
+        "y": -13.207464218139648,
+        "yawDeg": 179.84080505371094,
+        "z": 0.7
+      },
+      "role": "traffic",
+      "route": [],
+      "speedMps": 0.0
+    }
+  ],
+  "coordinateSystem": {
+    "speedUnit": "m/s",
+    "timeUnit": "s",
+    "type": "ENU",
+    "unit": "m",
+    "yawConvention": "ccw-from-east",
+    "yawUnit": "deg"
+  },
+  "durationS": 30.0,
+  "environment": {
+    "nativeWeather": {
+      "parameters": {
+        "cloudiness": 10.0,
+        "dust_storm": 0.0,
+        "fog_density": 2.0,
+        "fog_distance": 0.75,
+        "fog_falloff": 0.10000000149011612,
+        "mie_scattering_scale": 0.029999999329447746,
+        "precipitation": 0.0,
+        "precipitation_deposits": 0.0,
+        "rayleigh_scattering_scale": 0.03310000151395798,
+        "scattering_intensity": 1.0,
+        "sun_altitude_angle": 30.0,
+        "sun_azimuth_angle": 320.0,
+        "wetness": 0.0,
+        "wind_intensity": 10.0
+      },
+      "source": "native-readback",
+      "targetCarlaVersion": "1.0"
+    },
+    "weather": "clear"
+  },
+  "name": "普通操作员 · 静态接触故障验收",
+  "provenance": {
+    "source": "actual-official-native-scene-geometry"
+  },
+  "road": {
+    "mapName": "Carla/Maps/Town10HD_Opt",
+    "roadMu": 0.8,
+    "schemaVersion": "aw-hil.road-reference/1",
+    "segments": [],
+    "source": "carla-map"
+  },
+  "schemaVersion": "aw-hil.scene-document/1",
+  "script": {
+    "evaluations": [
+      {
+        "actorId": "ego",
+        "comparison": "at-most",
+        "id": "collision-zero",
+        "metric": "collision-count",
+        "required": true,
+        "threshold": 0.0
+      }
+    ],
+    "events": [],
+    "schemaVersion": "aw-hil.scene-script/1",
+    "stopLines": [],
+    "template": "custom"
+  }
+}

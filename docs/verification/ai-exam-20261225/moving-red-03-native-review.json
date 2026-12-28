@@ -1,0 +1,133 @@
+{
+  "runId": "55df425c-15cd-4bf6-9910-902c3f70e0f3",
+  "frozenSha256": "444d393387e5f1fed711b28c7db0ddf6f051019898d5789795b8a965e20e5a92",
+  "allFrameHashesRecomputed": true,
+  "archivedFrames": 240,
+  "executionStatus": "completed",
+  "maximumEgoSpeedMps": 0.8716451228922636,
+  "redTrigger": {
+    "event": {
+      "actorId": "signal",
+      "eventId": "moving-red",
+      "frame": 176115,
+      "kind": "script-action-confirmed",
+      "runId": "55df425c-15cd-4bf6-9910-902c3f70e0f3",
+      "simulationTimeS": 32.10465303808451,
+      "state": "applied"
+    },
+    "nativeInputFrameId": 176114,
+    "nativeInputSpeedMps": 0.8283717098489713,
+    "confirmedNativeEffectFrameId": 176115,
+    "signalState": "red"
+  },
+  "firstPostTriggerRedObservation": {
+    "frameId": 176115,
+    "planningSignalObservation": {
+      "coordinate": "world",
+      "data": [
+        {
+          "id": "signal",
+          "position": {
+            "x": 115.4498291015625,
+            "y": -35.044944763183594,
+            "z": 0.222725972533226
+          },
+          "state": "red",
+          "stopLines": [
+            {
+              "approachYawDeg": -0.15919755399227142,
+              "end": {
+                "x": 77.681971170979,
+                "y": -23.14985569314284,
+                "z": 0.0
+              },
+              "id": "native-stop-line",
+              "start": {
+                "x": 77.67224635831788,
+                "y": -26.649842182833723,
+                "z": 0.0
+              }
+            }
+          ]
+        }
+      ],
+      "frameId": 176115,
+      "health": "healthy",
+      "simTimeSec": 32.10465303808451,
+      "source": "carla-native-signal-interface-with-frozen-lane-geometry",
+      "unit": "m"
+    },
+    "planningTargetSpeedMps": 0.0,
+    "controlOutput": {
+      "brake": 1.0,
+      "steer": -3.705900803473508e-05,
+      "throttle": 0.0
+    },
+    "nativeControlReadback": {
+      "brake": 1.0,
+      "nativeFrameId": 176116,
+      "steer": -3.705900803473508e-05,
+      "throttle": 0.0
+    }
+  },
+  "nativeStopEvent": {
+    "actorId": "ego",
+    "distanceM": 9.213309444786539,
+    "eventId": "stop-before",
+    "frame": 176118,
+    "kind": "stop-before-line",
+    "runId": "55df425c-15cd-4bf6-9910-902c3f70e0f3",
+    "simulationTimeS": 32.25465304031968,
+    "state": "observed",
+    "stopLineId": "native-stop-line"
+  },
+  "frozenStopDistanceThresholdM": 8.0,
+  "stopDistanceThresholdMet": false,
+  "finalStopLine": {
+    "actorId": "ego",
+    "continuous": true,
+    "frameId": 176333,
+    "healthy": true,
+    "nativeActorId": 25,
+    "nativeSignalActorId": 11,
+    "observer": "carla-stop-line-observation",
+    "reason": null,
+    "signalActorId": "signal",
+    "signedDistanceM": -9.213330079461981,
+    "simTimeSec": 43.004653200507164,
+    "source": "14285400470314357154",
+    "state": "red",
+    "stopLineId": "native-stop-line",
+    "violated": false
+  },
+  "borrowedSignalCleanup": {
+    "alive": true,
+    "beforeFrozen": false,
+    "beforeState": "red",
+    "binding": {
+      "nativeActorId": 11,
+      "nativeMapName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+      "schemaVersion": "aw-hil.native-actor-binding/1",
+      "worldId": "14285400470314357154"
+    },
+    "destroyAllowed": false,
+    "destroyed": false,
+    "freezeWritten": false,
+    "frozenRestored": true,
+    "ownership": "borrowed-map-actor",
+    "poseENU": {
+      "x": 115.4498291015625,
+      "y": -35.044944763183594,
+      "yawDeg": -90.0001220703125,
+      "z": 0.222725972533226
+    },
+    "readbackState": "red",
+    "schemaVersion": "aw-hil.native-signal-custody/1",
+    "stateRestored": true
+  },
+  "cleanupConfirmed": true,
+  "collisionCoverage": "unavailable-event-stream-no-drain-watermark",
+  "conclusion": "real movement, speed-triggered native red, selected observed signal to planning/control braking, and native stop before line are recorded; stopping-distance threshold 8m is not met (actual 9.213m); this is not overall acceptance",
+  "productionAccepted": false
+}

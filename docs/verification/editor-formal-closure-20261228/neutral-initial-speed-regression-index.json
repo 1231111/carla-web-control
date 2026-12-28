@@ -1,0 +1,58 @@
+{
+  "contractVersion": "aw-hil.neutral-initial-speed-regression/1",
+  "baseline": "business-closure-20261228/backend-final-regression.json simulation group",
+  "baselineResult": "264 passed, 74 subtests",
+  "deduplicatedFiles": [
+    "tests/test_authoring_backend.py",
+    "tests/test_authoring_transaction.py",
+    "tests/test_cloud_exam_runtime.py",
+    "tests/test_editor_actor_identity.py",
+    "tests/test_emergency_stop.py",
+    "tests/test_event_delivery_channel.py",
+    "tests/test_event_delivery_integration.py",
+    "tests/test_exam_controller_boundaries.py",
+    "tests/test_exam_execution_lifecycle.py",
+    "tests/test_exam_frames.py",
+    "tests/test_exam_safety_runtime_integration.py",
+    "tests/test_exam_script_integration.py",
+    "tests/test_exam_sensor_preflight.py",
+    "tests/test_exam_switch_integration.py",
+    "tests/test_initial_velocity_release.py",
+    "tests/test_mutation_gate.py",
+    "tests/test_native_safety_geometry.py",
+    "tests/test_native_signal_binding.py",
+    "tests/test_native_signal_hold.py",
+    "tests/test_neutral_initial_speed.py",
+    "tests/test_official_native_source.py",
+    "tests/test_safety_observation_receipts.py",
+    "tests/test_safety_reset.py"
+  ],
+  "fileCount": 23,
+  "exitCode": 0,
+  "productionAccepted": false,
+  "finalJUnit": "neutral-initial-speed-final-regression.xml",
+  "earlierJUnit": "neutral-initial-speed-switch-fixture-failure.xml",
+  "intermediateFailureSummary": {
+    "firstAttempt": {
+      "testsIncludingSubtestRecords": 217,
+      "failures": 4,
+      "errors": 0,
+      "passedMainCases": 173,
+      "passedSubtests": 40,
+      "originalXMLOverwritten": true,
+      "originalExecutionTranscriptPreservedByTools": true,
+      "failureNodes": [
+        "test_completed_run_is_read_back_without_a_second_native_write_or_thread",
+        "test_terminal_ack_loss_uses_exact_readback_without_repeating_writes[seal]",
+        "test_terminal_ack_loss_uses_exact_readback_without_repeating_writes[finish]",
+        "test_append_committed_but_ack_lost_reconciles_without_replay_or_duplicate_append"
+      ]
+    },
+    "secondAttempt": {
+      "passedMainCases": 347,
+      "passedSubtests": 74,
+      "failures": 1,
+      "preservedXML": "neutral-initial-speed-switch-fixture-failure.xml"
+    }
+  }
+}

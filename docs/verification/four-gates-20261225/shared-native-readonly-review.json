@@ -1,0 +1,449 @@
+{
+  "reviewKind": "read-only-derived-native-review",
+  "runId": "0384c5f3-68b2-4ef4-9abf-936b43e6fcd7",
+  "sourceDirectory": "modules\\data_storage\\services\\archive-service\\data\\exam\\0384c5f3-68b2-4ef4-9abf-936b43e6fcd7",
+  "sealSha256": "12eb9e4572b1f4ff243eb8a0430d86af0ce66a9c71eb463a4f455d7b29856b6e",
+  "frozenSha256": "75056879887bd0dcc76d90d38c4213a0ee406dab6a44723ad1a2fd3bb0eeb5f0",
+  "allFrozenAndFrameHashesMatchSeal": true,
+  "status": "completed",
+  "frameCount": 1600,
+  "firstFrameId": 811235035,
+  "lastFrameId": 811236634,
+  "simDurationBetweenSamplesSec": 79.95000119134784,
+  "bytes": {
+    "frameFiles": 73778633,
+    "seal": 224171,
+    "frozen": 366457,
+    "aggregateCanonicalArchive": 74370884
+  },
+  "readParseElapsedSec": 2.3460564999841154,
+  "scenarioVersionId": "3bbebd3a-7769-4c60-b022-59548a74128b",
+  "objects": [
+    {
+      "id": "958ad555-8630-4538-bbf2-026e2b00b540",
+      "type": "cloud_control",
+      "version": "shared-reservation-20261226-v1",
+      "configurationHash": "7b8f5edf73bde129810483d1ab75dcca4ed3e9d75f0a397a8e5f4f5d49e0b2e6"
+    },
+    {
+      "id": "32d2d319-813c-4f08-a5ea-de7ec3b8423b",
+      "type": "control",
+      "version": "reference-control-20261226-v1",
+      "configurationHash": "a30e62f4534ea1376ce7522b3851fb72753bc29e68e4f976cb627538a7f72d71"
+    }
+  ],
+  "sharedZoneTruth": {
+    "conflictCount": 0,
+    "orderViolationCount": 0,
+    "conflictComplete": true,
+    "orderComplete": true,
+    "sharedPassageCompletionRate": 1.0,
+    "sharedPassageComplete": true,
+    "reason": null,
+    "zones": [
+      {
+        "zoneId": "native-junction-189",
+        "pairEpisodes": [],
+        "entries": [
+          {
+            "vehicleId": "vut-1",
+            "frameId": 811235089
+          },
+          {
+            "vehicleId": "vut-2",
+            "frameId": 811235391
+          },
+          {
+            "vehicleId": "vut-3",
+            "frameId": 811235731
+          },
+          {
+            "vehicleId": "vut-4",
+            "frameId": 811236036
+          }
+        ],
+        "initiallyInsideVehicleIds": [],
+        "orderUnavailableReasons": [],
+        "passages": [
+          {
+            "vehicleId": "vut-1",
+            "entryFrames": [
+              811235089
+            ],
+            "exitFrames": [
+              811235337
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-2",
+            "entryFrames": [
+              811235391
+            ],
+            "exitFrames": [
+              811235677
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-3",
+            "entryFrames": [
+              811235731
+            ],
+            "exitFrames": [
+              811235982
+            ],
+            "completed": true
+          },
+          {
+            "vehicleId": "vut-4",
+            "entryFrames": [
+              811236036
+            ],
+            "exitFrames": [
+              811236319
+            ],
+            "completed": true
+          }
+        ],
+        "observedEntryCount": 4,
+        "orderPairCount": 6,
+        "orderViolationCount": 0,
+        "orderObserved": true
+      }
+    ]
+  },
+  "maxSampledOccupants": 1,
+  "minSampledVehicleCenterDistanceM": 7.051543192949387,
+  "vehicles": {
+    "vut-1": {
+      "firstPosition": {
+        "x": -72.83515167236328,
+        "y": -27.98159408569336,
+        "z": -0.010159584693610668
+      },
+      "lastPosition": {
+        "x": -24.732534408569336,
+        "y": -28.142824172973633,
+        "z": -0.11358330398797989
+      },
+      "distanceM": 48.10294124407507,
+      "maxSpeedMps": 3.8647274040029713,
+      "finalSpeedMps": 0.0,
+      "maxDistanceFromFrozenRouteSegmentsM": 0.02750919853886682,
+      "commandCounts": {
+        "proceed": 302,
+        "stop": 1298
+      },
+      "steerAbsMax": 0.0,
+      "firstStopCommandFrame": 811235337,
+      "lastSpeedAbove0_05Frame": 811235345,
+      "finalStationaryFrames": 1289
+    },
+    "vut-2": {
+      "firstPosition": {
+        "x": -41.67136764526367,
+        "y": -48.53628921508789,
+        "z": -0.01585862971842289
+      },
+      "lastPosition": {
+        "x": -41.769527435302734,
+        "y": 5.624238014221191,
+        "z": 0.09134309738874435
+      },
+      "distanceM": 54.16071517012601,
+      "maxSpeedMps": 3.766719468966084,
+      "finalSpeedMps": 0.0,
+      "maxDistanceFromFrozenRouteSegmentsM": 0.05471409262984331,
+      "commandCounts": {
+        "yield": 302,
+        "proceed": 340,
+        "stop": 958
+      },
+      "steerAbsMax": 0.0,
+      "firstStopCommandFrame": 811235677,
+      "lastSpeedAbove0_05Frame": 811235685,
+      "finalStationaryFrames": 949
+    },
+    "vut-3": {
+      "firstPosition": {
+        "x": -22.69593620300293,
+        "y": -16.626367568969727,
+        "z": 0.0224870927631855
+      },
+      "lastPosition": {
+        "x": -70.75799560546875,
+        "y": -16.50856590270996,
+        "z": 0.04823964834213257
+      },
+      "distanceM": 48.06307594675872,
+      "maxSpeedMps": 3.769644591169404,
+      "finalSpeedMps": 0.0,
+      "maxDistanceFromFrozenRouteSegmentsM": 0.025574852140903295,
+      "commandCounts": {
+        "yield": 642,
+        "proceed": 305,
+        "stop": 653
+      },
+      "steerAbsMax": 0.0,
+      "firstStopCommandFrame": 811235982,
+      "lastSpeedAbove0_05Frame": 811235990,
+      "finalStationaryFrames": 644
+    },
+    "vut-4": {
+      "firstPosition": {
+        "x": -48.82808303833008,
+        "y": 7.6829071044921875,
+        "z": 0.07699760794639587
+      },
+      "lastPosition": {
+        "x": -48.59543991088867,
+        "y": -46.46293640136719,
+        "z": 0.02244316227734089
+      },
+      "distanceM": 54.14650269614925,
+      "maxSpeedMps": 3.7717146736655627,
+      "finalSpeedMps": 0.0,
+      "maxDistanceFromFrozenRouteSegmentsM": 0.08030836822095534,
+      "commandCounts": {
+        "yield": 947,
+        "proceed": 337,
+        "stop": 316
+      },
+      "steerAbsMax": 0.0,
+      "firstStopCommandFrame": 811236319,
+      "lastSpeedAbove0_05Frame": 811236327,
+      "finalStationaryFrames": 307
+    }
+  },
+  "controlReadbackMatches": 6400,
+  "expectedVehicleFrames": 6400,
+  "exactPerVehicleRouteDeliveries": 6400,
+  "acceptedAcknowledgements": 12800,
+  "expectedTwoStageAcks": 12800,
+  "completeCollisionReceiptVehicleFrames": 0,
+  "observedCollisionEventRecords": 0,
+  "cleanup": {
+    "confirmed": true,
+    "errors": []
+  },
+  "nativeBrakeConfirmed": true,
+  "negativeRuns": [
+    {
+      "label": "shared-reject",
+      "runId": "89c496e4-2342-405b-832d-5913a7c8b982",
+      "status": "failed",
+      "reason": "ContractError: invalid_fields: output frame",
+      "frames": 20,
+      "sealedSha256": "56fff002229ff9ca2c1b74f4809aa71ab7bde6d638f57f6c99723657675b4f2a",
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "nativeBrakeConfirmed": true,
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811567863,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103611.38593781367,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811567864,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103611.43593781441,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811567865,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103611.48593781516,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "destroyedActorIds": [
+        62,
+        61,
+        60,
+        59
+      ],
+      "nativeCleanupChecks": [
+        {
+          "frame": 811567866,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 811567867,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "historicalReasonPreserved": true
+    },
+    {
+      "label": "shared-timeout",
+      "runId": "117db485-f128-46af-a964-a96cb0269a74",
+      "status": "failed",
+      "reason": "ContractError: invalid_fields: output frame",
+      "frames": 20,
+      "sealedSha256": "f5d95e4ed4a665776f8ca468eed4061bc0c5a17956a06df3c4562f116249abb5",
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "nativeBrakeConfirmed": true,
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811778711,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103653.09124045447,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811778712,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103653.14124045521,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811778713,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103653.19124045596,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "destroyedActorIds": [
+        66,
+        65,
+        64,
+        63
+      ],
+      "nativeCleanupChecks": [
+        {
+          "frame": 811778714,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 811778715,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "historicalReasonPreserved": true
+    },
+    {
+      "label": "shared-crash",
+      "runId": "0facef45-939b-4043-8e49-5cce6f6f55e7",
+      "status": "failed",
+      "reason": "ContractError: invalid_fields: output frame",
+      "frames": 20,
+      "sealedSha256": "ad45f3f2287055db6a1d1dc7e6c059a5077de0993735a919110e0342064605ac",
+      "cleanup": {
+        "confirmed": true,
+        "errors": []
+      },
+      "nativeBrakeConfirmed": true,
+      "brakeSteps": [
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811927298,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103681.53705149144,
+          "speedMps": {
+            "vut-1": 0.6532929233313932,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811927299,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103681.58705149218,
+          "speedMps": {
+            "vut-1": 0.3044800916051238,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        },
+        {
+          "dispatch": "acknowledged-batch-no-tick",
+          "frameId": 811927300,
+          "nativeControlReadbackConfirmed": true,
+          "simTimeSec": 103681.63705149293,
+          "speedMps": {
+            "vut-1": 0.019246027807353985,
+            "vut-2": 0.0,
+            "vut-3": 0.0,
+            "vut-4": 0.0
+          }
+        }
+      ],
+      "destroyedActorIds": [
+        70,
+        69,
+        68,
+        67
+      ],
+      "nativeCleanupChecks": [
+        {
+          "frame": 811927301,
+          "inWorldRegistry": [],
+          "remaining": []
+        },
+        {
+          "frame": 811927302,
+          "inWorldRegistry": [],
+          "remaining": []
+        }
+      ],
+      "historicalReasonPreserved": true
+    }
+  ],
+  "limitations": [
+    "sampled centre occupancy and distances are not vehicle swept volume or complete no-collision proof",
+    "complete collision receipts unavailable in this historical Run; zero observed events is not a no-collision pass",
+    "sealed history and original failure reasons were not modified"
+  ],
+  "productionAccepted": false
+}

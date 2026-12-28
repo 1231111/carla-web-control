@@ -64,6 +64,46 @@ def client(handler, timeout=1):
     return TestClient(app)
 
 
+def native_catalog():
+    from app.official_scene_contract import official_hash,native_asset_catalog
+    blueprints=[{'id':'vehicle.fixture','tags':['vehicle'],'attributes':[]}]
+    source={'schemaVersion':'aw-hil.official-native-source/1','serverVersion':'1.0','worldId':'123','mapName':'Town10HD_Opt',
+        'opendriveSha256':'a'*64,'blueprints':blueprints,'blueprintsSha256':official_hash(blueprints),
+        'spawnPoints':[],'mapActors':[],'weather':{key:0. for key in ('precipitation','fog_density','sun_altitude_angle','sun_azimuth_angle','wetness','cloudiness','wind_intensity')}}
+    return native_asset_catalog(source)
+
+
+def test_native_catalog_proxy_forwards_identity_and_exact_metadata_without_glb_projection():
+    calls=[];data=native_catalog()
+    def handler(request):calls.append(request);return reply(data)
+    with client(handler) as session:
+        assert session.get(BASE+'/native-source').status_code==401
+        result=session.get(BASE+'/native-source',headers=AUTH)
+    assert result.status_code==200 and result.json()['data']==data
+    assert calls[0].url.path==UPSTREAM+'/native-source' and len(calls)==1
+    assert calls[0].headers['authorization']==AUTH['Authorization']
+    assert result.headers['cache-control']=='no-store'
+    assert 'previewUrl' not in result.json()['data']['assets'][0]
+
+
+@pytest.mark.parametrize('mutation',[
+    lambda d:d.update(sourceSha256='b'*64),lambda d:d['assets'][0].update(assetDigest='b'*64),
+    lambda d:d['assets'][0].update(assetId='custom-car'),lambda d:d['source'].update(worldId='124'),
+])
+def test_native_catalog_proxy_rejects_incomplete_or_laundered_refs(mutation):
+    data=native_catalog();mutation(data)
+    with client(lambda _:reply(data)) as session:
+        result=session.get(BASE+'/native-source',headers=AUTH)
+    assert result.status_code==502 and result.json()['outcomeUnknown'] is False
+
+
+def test_native_catalog_proxy_rejects_source_overrides_without_upstream_access():
+    calls=[]
+    with client(lambda request:calls.append(request) or reply(native_catalog())) as session:
+        assert session.get(BASE+'/native-source?worldId=124',headers=AUTH).status_code==400
+    assert calls==[]
+
+
 def test_identity_is_unique_and_forwarded_without_role_escalation():
     calls = []
     def handler(request):

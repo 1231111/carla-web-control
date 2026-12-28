@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="1.151" timestamp="2026-12-28T04:34:24.612156+08:00" hostname="HSNE-LP1418"><testcase classname="tests.test_neutral_initial_speed" name="test_nonzero_velocity_has_native_confirmed_neutral_and_unmodified_speed_tolerance" time="0.006"><failure message="application.runtime.execution_kernel.ExecutionError: 原生初速度回读与冻结场景不一致：actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a">tests\test_neutral_initial_speed.py:41: in test_nonzero_velocity_has_native_confirmed_neutral_and_unmodified_speed_tolerance
+    prepared=tx.prepare(world.ego)
+             ^^^^^^^^^^^^^^^^^^^^^
+application\runtime\authoring_transaction.py:752: in prepare
+    _fail("authoring_initial_speed_mismatch", "原生初速度回读与冻结场景不一致：" + aid)
+application\runtime\authoring_transaction.py:46: in _fail
+    raise ExecutionError(code, message)
+E   application.runtime.execution_kernel.ExecutionError: 原生初速度回读与冻结场景不一致：actor-9ac5caca-4f2b-49b9-87aa-1fd9ff3ac10a</failure></testcase></testsuite></testsuites>

@@ -341,6 +341,38 @@ class CarlaState:
 
 
 state = CarlaState()
+
+
+def _exam_durable_admission(_owner_id):
+    """No engine writes; unresolved exam custody also blocks legacy admissions."""
+    configured = bool(os.getenv("AW_HIL_LOCAL_EXAM_REVISION") or any(
+        key.startswith("AW_HIL_EXAM_ARCHIVE_") for key in os.environ))
+    if not configured:
+        return  # Explicit legacy-only deployments have no exam archive port.
+    from application.runtime.exam_clients import ExamArchiveClient, require_unreserved_exam_world
+    from application.runtime.mutation_gate import MutationDenied
+    archive = None
+    try:
+        client = state.client
+        if client is None:
+            if carla is None:
+                raise RuntimeError("native world reader unavailable")
+            client = carla.Client(CARLA_HOST, CARLA_PORT)
+            client.set_timeout(10.)
+        world = client.get_world()
+        if state.world is not None and state.world.id != world.id:
+            raise RuntimeError("cached native world identity changed; explicit reconciliation required")
+        archive = ExamArchiveClient.from_environment()
+        require_unreserved_exam_world(archive, str(world.id))
+    except MutationDenied:
+        raise
+    except Exception as exc:
+        raise MutationDenied("execution_admission_unavailable", "Cannot confirm native world/exam custody: " + type(exc).__name__) from exc
+    finally:
+        if archive is not None:
+            archive.endpoint.close()
+
+
 mutation_gate = MutationGate(
     lambda: (getattr(state.world, "id", None), getattr(state.ego, "id", None),
              id(state.world), id(state.ego), id(state.camera), id(state.collision_sensor), state.lidar_generation,
@@ -350,6 +382,7 @@ mutation_gate = MutationGate(
     safety_state=lambda: state.emergency_stop_active,
     keyboard_active=lambda: keyboard_control.active,
     keyboard_collision_override=lambda: manual_collision_takeover_allowed(),
+    admission_guard=lambda owner: _exam_durable_admission(owner),
 )
 _pipeline_metrics = LatencyMetrics()
 _traffic_light_geometry = TrafficLightGeometry()
@@ -1523,6 +1556,60 @@ opendrive_loads = OpenDriveLoads(engine_session_service.snapshot,
 app.include_router(create_engine_execution_router(engine_execution_service,
     execution_key=_execution_key, enabled=_execution_enabled, raw_archive=raw_archive_storage.reader,
     opendrive_loads=opendrive_loads))
+
+
+def _exam_runtime():
+    """Create an exam owner only on explicit authorized start, never on import."""
+    from application.runtime.exam_clients import ExamAlgorithmClient, ExamArchiveClient, ExamCloudClient
+    from application.runtime.exam_runtime import ExamRuntime
+    if carla is None:
+        raise RuntimeError("CARLA SDK unavailable")
+    client = state.client or carla.Client(CARLA_HOST, CARLA_PORT)
+    client.set_timeout(10.)
+    require_carla_version(client)
+    world = client.get_world()
+    if state.world is not None and state.world.id != world.id:
+        raise RuntimeError("gateway world source differs from native server")
+    def optional(factory):
+        try: return factory()
+        except ValueError: return None
+    return ExamRuntime(world, carla, mutation_gate, optional(ExamAlgorithmClient.from_environment),
+                       optional(ExamArchiveClient.from_environment), owned_actor_ids=[actor.id for actor in state.actors],
+                       read_world=lambda: client.get_world(),
+                       traffic_controller_factory=authoring_pid_factory(CARLA_ROOT),native_version=client.get_server_version(),
+                       cloud_client=optional(ExamCloudClient.from_environment),apply_batch=client.apply_batch_sync)
+
+
+from interfaces.http.exam_controller import create_exam_router
+
+
+def _exam_readiness():
+    """Read real native and service identities without claiming a world or spawning."""
+    runtime = _exam_runtime()
+    try:
+        if runtime.algorithms is None or runtime.archive is None:
+            raise RuntimeError("独立算法或归档服务未配置")
+        runtime.algorithms.endpoint.verify("algorithm-runtime", timeout=3.)
+        runtime.archive.endpoint.verify("archive", timeout=3.)
+        if runtime.cloud_client is not None:
+            runtime.cloud_client.endpoint.verify("cloud-control", timeout=3.)
+        source = runtime.native_source()
+        actors = runtime.world.get_actors()
+        occupants = [actor.id for actor in actors if actor.type_id.startswith(("vehicle.", "walker.", "sensor."))]
+        return {"contractVersion": "aw-hil.exam-readiness/1", "ready": True,
+                "configurationRevision": os.getenv("AW_HIL_LOCAL_EXAM_REVISION"),
+                "worldId": source["worldId"], "serverVersion": source["serverVersion"],
+                "mapName": source["mapName"], "worldIdle": not occupants and not runtime.world.get_settings().synchronous_mode,
+                "existingActorCount": len(occupants), "productionAccepted": False}
+    finally:
+        for port in (runtime.algorithms, runtime.archive, runtime.cloud_client):
+            endpoint = getattr(port, "endpoint", None)
+            if endpoint is not None:
+                endpoint.close()
+
+
+app.include_router(create_exam_router(_exam_runtime, execution_key=_execution_key, enabled=_execution_enabled,
+                                     readiness=_exam_readiness))
 engine_session_controller.configure_dependencies(EngineSessionControllerDependencies(
     session_snapshot=engine_session_service.snapshot,
 ))

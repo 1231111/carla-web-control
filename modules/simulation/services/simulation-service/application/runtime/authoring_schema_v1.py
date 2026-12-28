@@ -88,7 +88,7 @@ class RoadParameters(ContractModel):
 class RoadReference(ContractModel):
     schemaVersion: Literal[ROAD_CONTRACT] = ROAD_CONTRACT
     source: Literal["opendrive", "carla-map"]
-    mapName: Literal["Town01", "Town03", "Town05"] | None = None
+    mapName: str | None = Field(default=None, min_length=1, max_length=256)
     fileSha256: Sha256 | None = None
     sourceFileId: Sha256 | None = None
     parameters: RoadParameters | None = None
@@ -152,6 +152,14 @@ class VehicleDynamicsReference(ContractModel):
     resourceType: Literal["vehicle"] = "vehicle"
 
 
+class NativeActorBinding(ContractModel):
+    schemaVersion: Literal["aw-hil.native-actor-binding/1"]
+    nativeActorId: int = Field(strict=True, gt=0)
+    worldId: str = Field(pattern=r"^[0-9]+$", max_length=32)
+    nativeMapName: str = Field(min_length=1, max_length=256)
+    opendriveSha256: Sha256
+
+
 class Actor(ContractModel):
     id: Identifier
     role: Literal["ego", "traffic", "static"]
@@ -162,6 +170,7 @@ class Actor(ContractModel):
     assetDigest: Sha256 | None = None
     evaluationRefs: list[Identifier] | None = Field(default=None, max_length=256)
     blueprintId: Identifier | None = None
+    nativeBinding: NativeActorBinding | None = None
     dynamicsProfile: VehicleDynamicsReference | None = None
     pose: Pose
     speedMps: Speed
@@ -173,13 +182,15 @@ class Actor(ContractModel):
         value = handler(self)
         if self.dynamicsProfile is None:
             value.pop("dynamicsProfile", None)
-        for key in ("assetDigest", "evaluationRefs"):
+        for key in ("assetDigest", "evaluationRefs", "nativeBinding"):
             if getattr(self, key) is None:
                 value.pop(key, None)
         return value
 
     @model_validator(mode="after")
     def role_constraints(self):
+        if self.nativeBinding is not None and self.kind != "traffic-light":
+            raise ValueError("只有交通灯可显式绑定当前地图的原生对象")
         if self.dynamicsProfile is not None and self.kind != "vehicle":
             raise ValueError("仅车辆可绑定动力学档案")
         if self.role == "ego" and self.kind != "vehicle":
@@ -437,6 +448,14 @@ class OvertakingGoal(ContractModel):
     targetLane: ScriptLane
     maxAccelerationMps2: float = Field(gt=0, le=30)
     completionGapM: float = Field(gt=0, le=100)
+    returnToOriginLane: bool | None = Field(default=None, strict=True)
+
+    @model_serializer(mode="wrap")
+    def omit_unset_roundtrip(self, handler):
+        value = handler(self)
+        if self.returnToOriginLane is None:
+            value.pop("returnToOriginLane", None)
+        return value
 
 
 class ScriptEvaluation(ContractModel):

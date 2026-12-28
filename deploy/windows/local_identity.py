@@ -1,4 +1,4 @@
-"""Opt-in Windows protection for the platform's existing admin credential.
+"""Opt-in Windows protection for existing platform login identities.
 
 No accounts are created. CurrentUser DPAPI seals the credential; only its digest
 enters AW_HIL_RUN_IDENTITIES. No command displays or accepts a plaintext token.
@@ -23,10 +23,50 @@ SCHEMA = "aw-hil.local-identity/1"
 MAGIC = b"AW-HIL-LOCAL-IDENTITY/1\0"
 MAX_BYTES = 16384
 TOKEN = re.compile(r"[A-Za-z0-9_-]{1,128}")
+USER_SCHEMA = "aw-hil.local-users/1"
+USER_MAGIC = b"AW-HIL-LOCAL-USERS/1\0"
+MAX_USER_BYTES = 65536
+MAX_USERS = 64
+USER_ID = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
 
 
 def credential_path():
     return Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/credentials/platform-admin.dpapi"
+
+
+def users_credential_path():
+    return credential_path().with_name("platform-users.dpapi")
+
+
+def _user_id(user_id):
+    if (type(user_id) is not str or not USER_ID.fullmatch(user_id) or user_id.casefold() == "admin"
+            or user_id in {".", ".."}):
+        raise ValueError("A valid existing non-admin platform user ID is required")
+    return user_id
+
+
+def _platform_user(user_id, role, environment=None):
+    """Read the existing platform record only; never create accounts or load an app."""
+    _user_id(user_id)
+    if type(role) is not str or role not in {"operator", "viewer"}:
+        raise ValueError("Supplemental identities support operator or viewer only")
+    environment = os.environ if environment is None else environment
+    directory = Path(environment.get("AW_HIL_MANAGEMENT_DIR") or
+                     Path(__file__).resolve().parents[2] / "modules/platform/services/platform-api/data/management")
+    path = directory / "users" / (user_id + ".json")
+    try:
+        _not_redirected(path)
+        if not path.is_file() or not 0 < path.stat().st_size <= MAX_BYTES:
+            raise ValueError()
+        value = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+        record = value["record"]
+        if (value.get("format") != "aw-hil-management-file" or type(value.get("formatVersion")) is not int
+                or value["formatVersion"] != 1 or value.get("kind") != "users" or type(record) is not dict
+                or record.get("id") != user_id or record.get("role") != role):
+            raise ValueError()
+        return record
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        raise RuntimeError("The existing non-admin platform user or permitted role cannot be verified") from None
 
 
 def _windows():
@@ -204,6 +244,115 @@ def _read(path):
         raise RuntimeError("The protected credential cannot be validated for this Windows user") from None
 
 
+def _read_users(path, *, environment=None):
+    verify_acl(path.parent, directory=True)
+    verify_acl(path)
+    if not path.is_file() or not 0 < path.stat().st_size <= MAX_USER_BYTES:
+        raise RuntimeError("The supplemental identity file is invalid")
+    raw = path.read_bytes()
+    if not raw.startswith(USER_MAGIC):
+        raise RuntimeError("The supplemental identity format is invalid")
+    try:
+        document = json.loads(_dpapi(raw[len(USER_MAGIC):], decrypt=True), object_pairs_hook=_unique)
+        if (type(document) is not dict or set(document) != {"schemaVersion", "users"}
+                or document["schemaVersion"] != USER_SCHEMA or type(document["users"]) is not dict
+                or not 1 <= len(document["users"]) <= MAX_USERS):
+            raise ValueError()
+        digests = set()
+        for user_id, row in document["users"].items():
+            _user_id(user_id)
+            if (type(row) is not dict or set(row) != {"role", "credential", "createdAt"}
+                    or type(row["role"]) is not str or row["role"] not in {"operator", "viewer"}
+                    or type(row["credential"]) is not str or not TOKEN.fullmatch(row["credential"])
+                    or type(row["createdAt"]) is not str):
+                raise ValueError()
+            datetime.fromisoformat(row["createdAt"])
+            digest = hashlib.sha256(row["credential"].encode("ascii")).hexdigest()
+            if digest in digests:
+                raise ValueError()
+            digests.add(digest)
+            _platform_user(user_id, row["role"], environment)
+        return document
+    except Exception:
+        raise RuntimeError("Supplemental identities cannot be validated for this Windows user and platform records") from None
+
+
+def provision_user(user_id, role="operator", credential=None, path=None):
+    """Append a protected credential for one existing user; never replace an identity."""
+    _platform_user(user_id, role)
+    if credential is not None and (type(credential) is not str or not TOKEN.fullmatch(credential)):
+        raise ValueError("Credential must contain 1-128 ASCII letters, digits, underscores or hyphens")
+    path = Path(path) if path is not None else users_credential_path()
+    if path.name.casefold() == "platform-admin.dpapi" or path == credential_path():
+        raise ValueError("Supplemental identities cannot replace the admin credential file")
+    _not_redirected(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        verify_acl(path.parent, directory=True)
+    else:
+        protect_acl(path.parent, directory=True)
+    lock = path.with_name(path.name + ".lock")
+    _not_redirected(lock)
+    try:
+        descriptor = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        raise RuntimeError("Supplemental identity update is locked; files were left unchanged") from None
+    temporary = None
+    try:
+        os.close(descriptor)
+        protect_acl(lock)
+        original = path.read_bytes() if path.exists() else None
+        document = _read_users(path) if original is not None else {"schemaVersion": USER_SCHEMA, "users": {}}
+        if user_id in document["users"]:
+            raise RuntimeError("A credential for this platform user already exists; it was left unchanged")
+        if len(document["users"]) >= MAX_USERS:
+            raise RuntimeError("The supplemental identity limit was reached")
+        secret = secrets.token_urlsafe(32) if credential is None else credential
+        digest = hashlib.sha256(secret.encode("ascii")).hexdigest()
+        used = {hashlib.sha256(row["credential"].encode("ascii")).hexdigest() for row in document["users"].values()}
+        admin = path.with_name("platform-admin.dpapi")
+        if admin.exists():
+            used.add(hashlib.sha256(_read(admin)["credential"].encode("ascii")).hexdigest())
+        if digest in used:
+            raise ValueError("The credential is already assigned to another protected identity")
+        document["users"][user_id] = {"role": role, "credential": secret,
+            "createdAt": datetime.now(timezone.utc).isoformat()}
+        sealed = USER_MAGIC + _dpapi(json.dumps(document, separators=(",", ":")).encode())
+        if len(sealed) > MAX_USER_BYTES:
+            raise RuntimeError("The supplemental identity file exceeds its bound")
+        descriptor, name = tempfile.mkstemp(prefix=".users-", suffix=".dpapi", dir=path.parent)
+        temporary = Path(name)
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(sealed); output.flush(); os.fsync(output.fileno())
+        protect_acl(temporary)
+        _read_users(temporary)
+        _not_redirected(path)
+        if original is None:
+            os.rename(temporary, path)
+        else:
+            if not path.is_file() or path.read_bytes() != original:
+                raise RuntimeError("The supplemental identity file changed; no replacement was performed")
+            os.replace(temporary, path)
+        verify_acl(path)
+        _read_users(path)
+        return path
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+        lock.unlink()
+
+
+def read_user(user_id, path=None):
+    """Return an existing supplemental secret in memory only; no display or copy."""
+    _user_id(user_id)
+    path = Path(path) if path is not None else users_credential_path()
+    document = _read_users(path)
+    try:
+        return document["users"][user_id]["credential"]
+    except KeyError:
+        raise RuntimeError("No protected credential exists for this platform user") from None
+
+
 def provision(path=None):
     """Create once. Never reset an existing or damaged credential implicitly."""
     path = Path(path) if path is not None else credential_path()
@@ -252,16 +401,26 @@ def set_password(password, path=None):
             temporary.unlink()
 
 
-def policy_overrides(environment=None, path=None):
+def policy_overrides(environment=None, path=None, user_path=None):
     """An explicit existing policy wins; no file means no new policy or fallback."""
     environment = os.environ if environment is None else environment
     if "AW_HIL_RUN_IDENTITIES" in environment:
         return {}
     path = Path(path) if path is not None else credential_path()
-    if not path.exists():
+    user_path = Path(user_path) if user_path is not None else path.with_name("platform-users.dpapi")
+    _not_redirected(user_path)
+    policy = {}
+    if path.exists():
+        document = _read(path)
+        policy["admin"] = {"sha256": hashlib.sha256(document["credential"].encode("ascii")).hexdigest(), "role": "operator"}
+    if user_path.exists():
+        users = _read_users(user_path, environment=environment)
+        for user_id, document in users["users"].items():
+            policy[user_id] = {"sha256": hashlib.sha256(document["credential"].encode("ascii")).hexdigest(), "role": document["role"]}
+    if not policy:
         return {}
-    document = _read(path)
-    policy = {"admin": {"sha256": hashlib.sha256(document["credential"].encode("ascii")).hexdigest(), "role": "operator"}}
+    if len({row["sha256"] for row in policy.values()}) != len(policy):
+        raise RuntimeError("Protected identities have conflicting credentials")
     return {"AW_HIL_RUN_IDENTITIES": json.dumps(policy, separators=(",", ":"))}
 
 

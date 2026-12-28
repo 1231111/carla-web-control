@@ -1,11 +1,15 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Default: start CARLA, the execution gateway, management, workstation and independent scene editor.
+rem Default: start the complete local AI exam stack and open /ai-exam, without spawning world actors.
+rem Includes Redis, CARLA, gateway, platform, frontend, scene editor, algorithm, archive, cloud and HIL APIs.
+rem Use --workstation for the live-camera workstation and its existing vehicle restoration policy.
 rem The editor frontend builds when missing or changed; --rebuild-scene-editor forces a rebuild.
 rem CARLA version: interactive choice 1=1.0 / 2=0.9.16 (Enter defaults to 1.0);
 rem skip the prompt with --carla-version 1.0|0.9.16 or env CARLA_VERSION=1.0|0.9.16.
 rem Modes: carla (default), carla-only. Options: --check, --no-browser,
-rem Auto-restore last verified ego only in an idle empty world. --spectator skips restoration.
+rem Default exam mode retains existing actors and leaves a clean world empty until explicit Run start.
+rem In --workstation mode, auto-restore the last verified ego only in an idle empty world.
+rem --spectator skips restoration; --restore-ego selects the traditional workstation mode.
 rem --restore-ego last|model3|patrol requests a specific restore policy.
 rem --render low|medium|high|epic|cinematic (engine render quality, see README).
 set "ENTRY=%~dp0deploy\windows\start_all.py"
