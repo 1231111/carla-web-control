@@ -1,0 +1,99 @@
+{
+  "contractVersion": "aw-hil.historical-shadow-check/1",
+  "checkedAtUtc": "2026-12-29T01:15:51.935834+00:00",
+  "scope": "One historical control Run; read-only files and current pure validators; no evaluator, services, engine or candidate execution.",
+  "repo": "D:\\AI-STAR v1\\carla-web-control",
+  "evidenceRoot": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01",
+  "physicalArchiveRoot": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\private\\archive\\exam\\4399150c-f701-4aeb-9499-240916cf2a8f",
+  "runId": "4399150c-f701-4aeb-9499-240916cf2a8f",
+  "frameCount": 100,
+  "eventCount": 1,
+  "firstFrameId": 17636716,
+  "lastFrameId": 17636815,
+  "actualVersionExchangeCounts": {
+    "transparent-reference-1": 16,
+    "transparent-reference-shadow-2": 84
+  },
+  "effect": {
+    "frameId": 17636732,
+    "vehicleId": "ego",
+    "stableFramesObserved": 3,
+    "control": {
+      "brake": 0.0,
+      "steer": 0.0,
+      "throttle": 0.20079361261501413
+    },
+    "nativeControlReadback": {
+      "brake": 0.0,
+      "nativeFrameId": 17636733,
+      "steer": 0.0,
+      "throttle": 0.20079361261501413
+    }
+  },
+  "frozenCanonicalSha256": "b1a9a0eb0bdbd920fb92ae941f2e332b9f6a8d09a197845e6e383ef5f8e8cb8b",
+  "canonicalHashEncoding": "SHA-256 of UTF-8 json.dumps(sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False)",
+  "files": [
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\result.json",
+      "bytes": 40134,
+      "rawFileSha256": "634cf900285efefca7ba56379426fbaf2cdc4a33d837e3c4ab8efcb065dc5b1c"
+    },
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\archive.json",
+      "bytes": 1963126,
+      "rawFileSha256": "3ff695a71dfb285676e60291c860576f67de12ce247069b573ddd56febf7cac2"
+    },
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\private\\archive\\exam\\4399150c-f701-4aeb-9499-240916cf2a8f\\frozen.json",
+      "bytes": 355753,
+      "rawFileSha256": "b1a9a0eb0bdbd920fb92ae941f2e332b9f6a8d09a197845e6e383ef5f8e8cb8b"
+    },
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\private\\archive\\exam\\4399150c-f701-4aeb-9499-240916cf2a8f\\sealed.json",
+      "bytes": 31964,
+      "rawFileSha256": "93d95e46b1cce6ec9e5514cb06421377ce4b44d6c051088c4432070553ebb11f"
+    },
+    {
+      "path": "C:\\Users\\abc\\Documents\\Codex\\implementations\\carla-web-control-20261225\\native-exam\\shadow-control-01\\private\\archive\\exam\\4399150c-f701-4aeb-9499-240916cf2a8f\\events\\a94009da-bfbe-4577-b0cd-bac558be10f9.json",
+      "bytes": 1826,
+      "rawFileSha256": "3b74d42a848b02eb8d7712625ddc826c1eaa6c7e32c91211081aa6a887d96993"
+    }
+  ],
+  "validatorSource": {
+    "path": "D:\\AI-STAR v1\\carla-web-control\\cluster_runtime\\exam_transitions.py",
+    "rawFileSha256": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9"
+  },
+  "checks": {
+    "resultFileShaMatchesRecordedIndex": true,
+    "physicalFramesEqualArchiveTimeline": true,
+    "physicalEventsEqualArchiveEvents": true,
+    "sealEventsEqualArchiveEvents": true,
+    "sealResultEqualArchiveResult": true,
+    "runtimeResultCommonFieldsEqualArchiveResult": true,
+    "runtimeResultExtraFieldsExpected": true,
+    "physicalFrozenEqualArchiveFrozen": true,
+    "topLevelFrozenEqualArchiveFrozen": true,
+    "frozenCanonicalShaMatchesArchiveAndSeal": true,
+    "frameIdsContinuous": true,
+    "sealFrameManifestMatchesCanonicalFrameHashes": true,
+    "archiveFrameManifestEqualSeal": true,
+    "sealIncidentsEqualArchiveIncidents": true,
+    "allNativeControlReadbacksMatchFPlusOne": true,
+    "actualVersionCountsMatch16And84": true,
+    "completed100FramesAndCleanupConfirmed": true,
+    "currentPureSwitchValidatorsPassed": true
+  },
+  "runtimeResultExtraFields": [
+    "frozenSha256",
+    "productionAccepted",
+    "sensorPreflight",
+    "taskId"
+  ],
+  "limitations": [
+    "This verifies stored historical evidence, not the current product bytes or production acceptance.",
+    "It does not prove six-object hotplug, HIL, cross-host operation, real-time budgets or long-duration reliability.",
+    "The evaluator and browser evidence were not re-run or audited by this script."
+  ],
+  "historicalEvidenceCheckPassed": true,
+  "productionAccepted": false
+}
