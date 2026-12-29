@@ -190,11 +190,37 @@ class PlatformStartupTests(unittest.TestCase):
             "contract": "aw-hil.platform-session/1", "data": {
                 "status": "ready", "sessionTtlSeconds": 1296000, "ssoClients": ["scene-editor"]}}
         self.server.replies["/"] = {"code": 0, "data": {"service": "aw-hil-platform-api"}}
+        self.assertFalse(services.management_ready(self.origin))
+        self.server.replies["/openapi.json"] = {"paths": {
+            "/api/v1/scene-assets/catalog": {"get": {}}, "/api/v1/scene-assets/resolve": {"get": {}}}}
         self.assertTrue(services.management_ready(self.origin))
         self.server.replies["/api/v1/auth/ready"]["data"]["sessionTtlSeconds"] = 900
         self.assertFalse(services.authentication_ready(self.origin))
         self.server.replies["/api/v1/auth/ready"]["data"]["sessionTtlSeconds"] = 1296000
         self.assertTrue(services.authentication_ready(self.origin))
+
+    def test_management_readiness_refuses_missing_wrong_or_oversized_route_metadata(self):
+        self.server.replies["/"] = {"code": 0, "data": {"service": "aw-hil-platform-api"}}
+        self.server.replies["/health"] = {"status": "ok"}
+        self.server.replies["/api/v1/auth/ready"] = {"code": 0,
+            "contract": "aw-hil.platform-session/1", "data": {
+                "status": "ready", "sessionTtlSeconds": 1296000, "ssoClients": ["scene-editor"]}}
+        catalog, resolve = "/api/v1/scene-assets/catalog", "/api/v1/scene-assets/resolve"
+        for metadata in ({}, {"paths": []}, {"paths": {catalog: {"get": {}}}},
+                         {"paths": {resolve: {"get": {}}}},
+                         {"paths": {catalog: {"post": {}}, resolve: {"get": {}}}},
+                         {"paths": {catalog: {"get": None}, resolve: {"get": {}}}}):
+            with self.subTest(metadata=metadata):
+                self.server.replies["/openapi.json"] = metadata
+                self.assertFalse(services.management_ready(self.origin))
+        complete = {"paths": {catalog: {"get": {}}, resolve: {"get": {}}}}
+        self.server.replies["/openapi.json"] = {**complete, "description": "x" * (150 * 1024)}
+        self.assertTrue(services.management_ready(self.origin))
+        self.server.replies["/openapi.json"] = {**complete, "description": "x" * (2 * 1024 * 1024)}
+        self.assertFalse(services.management_ready(self.origin))
+        self.assertTrue(all(method == "GET" and body is None for method, _, body in self.server.seen))
+        self.assertEqual({path for _, path, _ in self.server.seen},
+                         {"/", "/health", "/api/v1/auth/ready", "/openapi.json"})
 
     def test_unauthenticated_startup_only_uses_public_bootstrap_route(self):
         self.server.replies["/api/v1/auth/ready"] = {"code": 0,

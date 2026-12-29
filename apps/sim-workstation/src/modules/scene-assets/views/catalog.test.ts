@@ -3,8 +3,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SceneAssetsView from './SceneAssetsView.vue'
 import { sceneAssetsApi } from '../api/index'
+import { examApi } from '../../algorithms/api/index'
 
 vi.mock('../api/index', () => ({ sceneAssetsApi: { catalog: vi.fn(), resolve: vi.fn() } }))
+vi.mock('../../algorithms/api/index', () => ({ examApi: { scenarioPreflight: vi.fn() } }))
 vi.mock('./ScenarioMetadataForm.vue', () => ({ default: { template: '<div data-testid="scenario-metadata" />' } }))
 vi.mock('./ResourceRecordActions.vue', () => ({ default: { template: '<div data-testid="resource-actions" />' } }))
 vi.mock('./ResourceRegistrationForm.vue', () => ({ default: { template: '<div data-testid="resource-registration" />' } }))
@@ -77,6 +79,25 @@ it('原生capture场景不进草稿编辑器，归档场景不提供测试配置
   expect(wrapper.find('[data-testid="reference-workstation"]').exists()).toBe(false)
   expect(wrapper.text()).toContain('不进入草稿编辑器')
   expect(wrapper.text()).toContain('已归档场景不进入测试')
+})
+
+it('准备页明确制作保存发布流程，官方题资格通过后下一步携带同一来源和精确版本', async () => {
+  const official = item('official-scene', 'official-software', 'scene', 'official-version', '软件官方考题')
+  vi.mocked(sceneAssetsApi.catalog).mockResolvedValue(page([official]) as any)
+  vi.mocked(sceneAssetsApi.resolve).mockResolvedValue({ ...resolution(official), record: { scenarioId: official.id,
+    versionId: official.version, sourceKind: 'carla-official', plan: { document: { schemaVersion: 'aw-hil.scene-document/1',
+      road: { source: 'carla-map', mapName: 'SoftwareTown' }, actors: [], environment: { weather: 'clear' } } } } } as any)
+  const { wrapper } = await setup()
+  expect(wrapper.text()).toContain('保存并读回')
+  expect(wrapper.text()).toContain('发布不可变版本')
+  await wrapper.get('[data-testid="catalog-row"]').trigger('click'); await flushPromises()
+  expect(wrapper.find('[aria-label="测试场景准备核对"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="prepare-exam"]').exists()).toBe(false)
+  vi.mocked(examApi.scenarioPreflight).mockResolvedValueOnce({ contractVersion: 'aw-hil.scene-execution-readiness/1', scenarioId: official.id,
+    scenarioVersionId: String(official.version), sourceKind: 'carla-official', readyToFreeze: true, checks: [], productionAccepted: false })
+  await wrapper.get('[data-testid="prepare-check"]').trigger('click'); await flushPromises()
+  expect(wrapper.get('[data-testid="prepare-exam"]').attributes('href'))
+    .toBe('/ai-exam?sceneSource=official-scene&scenarioId=official-software&versionId=official-version')
 })
 
 it('类型过滤与当前页搜索不切成多套页面，错误明确显示且不冒充空库', async () => {

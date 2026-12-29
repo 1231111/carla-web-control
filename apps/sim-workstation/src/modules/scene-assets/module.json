@@ -19,5 +19,5 @@
     "mode": "platform-hosted",
     "host": "apps/sim-workstation"
   },
-  "dependencies": ["resource-library", "scenarios", "projects"]
+  "dependencies": ["resource-library", "scenarios", "projects", "algorithms"]
 }

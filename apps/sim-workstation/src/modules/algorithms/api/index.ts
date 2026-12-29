@@ -4,3 +4,4 @@ import { api as ownApi } from './client'
 
 
 export const api = composeModuleApi(ownApi)
+export { examApi, type SceneExecutionReadiness } from './exam'

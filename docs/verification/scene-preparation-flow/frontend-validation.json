@@ -1,0 +1,92 @@
+{
+  "purpose": "准备测试场景前端流程、精确版本交接和阻断文案的验证证据",
+  "baseline": "faa693831a16375fb7dc0f7d19dbd5d383f430c7",
+  "revision": "当前未提交工作区；包含最终阻断文案修正",
+  "status": "VERIFIED",
+  "productionCodeFrozen": true,
+  "tests": {
+    "cwd": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation",
+    "command": "npm test -- --run src/modules/scene-assets src/modules/algorithms/views/exam-scene-entry.test.ts src/modules/algorithms/views/exam-center.test.ts src/app/scene-assets-host.test.ts src/app/scene-editor-redirect.test.ts --maxWorkers=1",
+    "exitCode": 0,
+    "filesPassed": 11,
+    "testsPassed": 119,
+    "testsFailed": 0,
+    "durationSeconds": 29.3,
+    "previousRunBeforeCopyFix": { "filesPassed": 11, "testsPassed": 118, "exitCode": 0 },
+    "finalCopyFixRegression": {
+      "newCases": 1,
+      "assertionsAdded": 7,
+      "checks": [
+        "普通独立nextStep仅显示一次",
+        "真实quality_review_missing回执保留中文原因",
+        "message内嵌下一步与nextStep字段合并为一次显示",
+        "技术code不出现在可见正文，code和field保留在title",
+        "阻断回执仍不显示考试下一步"
+      ]
+    },
+    "files": [
+      { "path": "src/modules/algorithms/views/exam-center.test.ts", "passed": 64 },
+      { "path": "src/modules/scene-assets/views/catalog.test.ts", "passed": 13 },
+      { "path": "src/modules/algorithms/views/exam-scene-entry.test.ts", "passed": 4 },
+      { "path": "src/modules/scene-assets/views/management-integration.test.ts", "passed": 2 },
+      { "path": "src/modules/scene-assets/views/management.test.ts", "passed": 11 },
+      { "path": "src/app/scene-assets-host.test.ts", "passed": 3 },
+      { "path": "src/modules/scene-assets/views/scene-preparation.test.ts", "passed": 5 },
+      { "path": "src/modules/scene-assets/api/index.test.ts", "passed": 2 },
+      { "path": "src/app/scene-editor-redirect.test.ts", "passed": 7 },
+      { "path": "src/modules/scene-assets/models/catalog.test.ts", "passed": 5 },
+      { "path": "src/modules/scene-assets/models/scenePreparation.test.ts", "passed": 3 }
+    ]
+  },
+  "typecheck": {
+    "cwd": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation",
+    "command": "npx vue-tsc --noEmit",
+    "exitCode": 0
+  },
+  "build": {
+    "cwd": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation",
+    "command": "$scenePreparationCopyBuildOutput = Join-Path $env:TEMP ('aistar-scene-preparation-copy-' + [guid]::NewGuid().ToString('N'))\nnode node_modules/vite/bin/vite.js build --config vite.platform.config.ts --outDir $scenePreparationCopyBuildOutput",
+    "exitCode": 0,
+    "modulesTransformed": 2013,
+    "durationSeconds": 11.14,
+    "outputDirectory": "C:/Users/abc/AppData/Local/Temp/aistar-scene-preparation-copy-4b3319134de14a0188b941c723a3b869",
+    "existingDistTouched": false,
+    "warnings": [
+      "临时outDir位于项目外，Vite未清空任何已有目录",
+      "既有ServiceConsoleView.vue的/backgrounds/factory-panorama.jpg在运行时解析",
+      "既有部分压缩块超过500 kB"
+    ]
+  },
+  "diffCheck": {
+    "cwd": "D:/AI-STAR v1/carla-web-control",
+    "command": "git diff --check",
+    "exitCode": 0,
+    "warnings": ["既有工作区文件的LF/CRLF转换提示"]
+  },
+  "sourceGate": {
+    "cwd": "D:/AI-STAR v1/carla-web-control",
+    "command": ".\\.venv312\\Scripts\\python.exe tools/check_source_cleanup.py --base faa693831a16375fb7dc0f7d19dbd5d383f430c7",
+    "exitCode": 0,
+    "checkedSourceFiles": 14,
+    "releaseInputCategories": 9,
+    "pythonReferenceSources": 1221,
+    "errors": [],
+    "limits": ["静态字面导入和源码边界扫描，不代替实际服务或运行验证"]
+  },
+  "scope": {
+    "verified": [
+      "权威完整制作文档摘要；未知字段不伪装为零",
+      "显式只读精确版本预检及来源、身份和资格边界校验",
+      "仅当前精确回执readyToFreeze为真时提供同源同版考试入口",
+      "未检查、阻断、HTTP失败、过期回执、换版本和归档不提供考试入口",
+      "考试入口精确版本恢复，缺失、歧义与跨来源冲突均阻断",
+      "检查不会自动冻结任务、启动Run或授予生产资格"
+    ],
+    "notClaimed": [
+      "此证据仅记录前端自动化测试、类型检查与构建；真实浏览器证据由根报告单列",
+      "不证明CARLA实际运行、资产引擎生效、正式帧或生产验收",
+      "不证明完整三维场景准备；本轮没有修改或验证制作页原生地图三维道路或GLB渲染"
+    ],
+    "runtimeActionsByFrontendAgent": { "browserUsed": false, "servicesStarted": false, "carlaChanged": false, "taskFrozen": false, "runStarted": false }
+  }
+}

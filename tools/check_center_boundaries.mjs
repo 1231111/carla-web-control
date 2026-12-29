@@ -33,8 +33,15 @@ function parseScripts(path, source, errors) {
   for (const error of parsed.errors) errors.push(`${path}: Vue syntax: ${error.message ?? error}`)
   const descriptor = parsed.descriptor
   if (descriptor.template) {
-    const compiled = sfc.compileTemplate({ source: descriptor.template.content, filename: path, id: 'stage1-lint' })
+    // Standalone template compilation does not infer the SFC's script language.
+    const typed = descriptor.script?.lang === 'ts' || descriptor.scriptSetup?.lang === 'ts'
+    const compiled = sfc.compileTemplate({ source: descriptor.template.content, filename: path, id: 'stage1-lint',
+      compilerOptions: { expressionPlugins: typed ? ['typescript'] : [] } })
     for (const error of compiled.errors) errors.push(`${path}: template syntax: ${error.message ?? error}`)
+    if (!compiled.errors.length) {
+      try { sfc.babelParse(compiled.code, { sourceType: 'module', plugins: typed ? ['typescript'] : [] }) }
+      catch (error) { errors.push(`${path}: template syntax: ${error.message}`) }
+    }
   }
   for (const style of descriptor.styles) inspectCss(path, style.content, errors)
   return [descriptor.script, descriptor.scriptSetup].filter(Boolean).map(block => ({

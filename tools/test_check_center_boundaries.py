@@ -112,6 +112,28 @@ class FrontendLintTests(unittest.TestCase):
         self.assertTrue(any("syntax" in item for item in frontend("const x: = 1")))
         self.assertTrue(any("syntax" in item for item in frontend("<template><div></template>", path=FRONT + ".vue")))
 
+    def test_typescript_vue_templates_accept_non_null_model_targets(self):
+        for script in ("<script setup lang='ts'>const row = { value: 1 }</script>",
+                       "<script lang='ts'>export default {}</script>"):
+            with self.subTest(script=script):
+                source = script + '<template><input v-model="row!.value" /></template>'
+                self.assertFalse(frontend(source, path=FRONT + ".vue"))
+
+    def test_javascript_vue_templates_reject_typescript_only_expressions(self):
+        for script in ("<script setup>const row = { value: 1 }</script>",
+                       "<script lang='js'>export default {}</script>"):
+            for template in ('<input v-model="row!.value" />', '{{ row as Value }}'):
+                with self.subTest(script=script, template=template):
+                    errors = frontend(script + '<template>' + template + '</template>', path=FRONT + ".vue")
+                    self.assertTrue(any("template syntax" in error for error in errors))
+
+    def test_typescript_vue_templates_still_reject_invalid_models_and_expressions(self):
+        script = "<script setup lang='ts'>const row = { value: 1 }</script>"
+        for template in ('<input v-model="row!.value + 1" />', '{{ row as }}'):
+            with self.subTest(template=template):
+                errors = frontend(script + '<template>' + template + '</template>', path=FRONT + ".vue")
+                self.assertTrue(any("template syntax" in error for error in errors))
+
     def test_debugger_console_and_function_81_are_rejected(self):
         self.assertTrue(any("debugger" in item for item in frontend("debugger")))
         self.assertTrue(any("console" in item for item in frontend("console.log('debug')")))

@@ -7,6 +7,7 @@ import { filteredItems, kindLabels, recordSummary, referenceTitle, sourceLabels,
 import ScenarioMetadataForm from './ScenarioMetadataForm.vue'
 import ResourceRecordActions from './ResourceRecordActions.vue'
 import ResourceRegistrationForm from './ResourceRegistrationForm.vue'
+import ScenePreparation from './ScenePreparation.vue'
 import type { ResourceType } from '../../resource-library/contracts/index'
 
 const route = useRoute(), router = useRouter()
@@ -145,13 +146,19 @@ onBeforeUnmount(() => { stopNavigationGuard(); listing?.abort(); reading?.abort(
 <template>
   <main class="scene-assets" aria-label="场景与资产中心" data-testid="scene-assets-center">
     <section class="catalogue-surface">
-      <div class="catalogue-intro"><div><p class="eyebrow">场景与资产中心</p><h1>从档案准备一场测试</h1>
-        <p>统一核对场景、模型和资源版本。选择原件后，再进入制作或任务配置。</p></div>
+      <div class="catalogue-intro"><div><p class="eyebrow">场景与资产中心</p><h1>准备测试场景</h1>
+        <p>选择已有的精确考题，或进入场景制作完成道路、参与者、环境与剧本，再发布供测试使用。</p></div>
         <nav aria-label="场景资产制作"><RouterLink data-testid="make-scene" to="/scenario-editor" class="primary">编排场景</RouterLink>
           <RouterLink data-testid="make-road" :to="{ path: '/scenario-editor', query: { editorPage: 'roads' } }">制作道路</RouterLink>
           <RouterLink :to="{ path: '/scenario-editor', query: { editorPage: 'assets' } }">管理模型资产</RouterLink>
           <RouterLink :to="{ path: '/scenario-editor', query: { editorPage: 'modeling' } }">制作模型</RouterLink></nav>
       </div>
+      <ol class="preparation-flow" aria-label="准备测试场景流程">
+        <li>选已有题：在下方筛选来源，打开并核对精确版本。</li>
+        <li>制新题：从「编排场景」进入独立制作页；可制作道路、登记资产并编排剧本。</li>
+        <li>在制作页「保存并读回」，核对内容后「发布不可变版本」；回到这里刷新档案。</li>
+        <li>检查所选发布版本的正式资格，再进入考试核对同一版本与被测对象。</li>
+      </ol>
       <div class="filters"><label>来源<select aria-label="档案来源" :value="source" :disabled="writing" @change="filter('source', $event)"><option value="">全部来源</option>
           <option v-for="(label, value) in sourceLabels" :key="value" :value="value">{{ label }}</option></select></label>
         <label>类型<select aria-label="档案类型" :value="kind" :disabled="writing" @change="filter('kind', $event)"><option value="">全部类型</option>
@@ -186,13 +193,14 @@ onBeforeUnmount(() => { stopNavigationGuard(); listing?.abort(); reading?.abort(
         </select></label>
         <p v-if="resolving" role="status">正在读取所选原始版本…</p><p v-if="detailError" class="error" role="alert">{{ detailError }}</p>
         <template v-if="detail"><dl><template v-for="row in summary" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></template></dl>
+          <ScenePreparation :key="identity" :detail="detail" :archived="selected.status === 'archived'" />
           <p class="boundary">这里只核对档案。任务配置、冻结和 Run 启动分开完成；未验证资产仍会被运行预检阻断。</p>
           <p v-if="workstation" class="boundary">进入工作站后，请手动选择并核对本档案版本；当前入口不会自动绑定所选版本。</p>
           <p v-if="selected.status === 'archived'" class="boundary">已归档场景不进入测试；返回当前版本管理状态后再配置任务。</p>
           <p v-if="nativeScene" class="boundary">原生场景记录真实世界约束，不进入草稿编辑器。</p>
-          <nav class="next-actions" aria-label="档案下一步"><RouterLink v-if="editor" data-testid="reference-editor" :to="editor">{{ selected.source === 'scenario' ? '查看制作版本' : '进入资产制作' }}</RouterLink>
-            <RouterLink v-if="workstation" data-testid="reference-workstation" :to="workstation" class="primary">进入工作站手动配置</RouterLink>
-            <RouterLink v-if="selected.source === 'official-scene'" to="/ai-exam">进入考试并选择精确版本</RouterLink></nav>
+          <p v-if="editor && selected.source === 'scenario'" class="boundary">已发布版本在制作页按历史版本只读核对；需要修改时，请使用制作页的另存或重开草稿流程。</p>
+          <nav class="next-actions" aria-label="档案下一步"><RouterLink v-if="editor" data-testid="reference-editor" :to="editor">{{ selected.source === 'scenario' ? '只读核对制作版本' : '进入资产制作' }}</RouterLink>
+            <RouterLink v-if="workstation" data-testid="reference-workstation" :to="workstation" class="primary">进入工作站手动配置</RouterLink></nav>
           <details><summary>技术原件 · 只读</summary><p :title="identity">{{ identity }}</p><pre>{{ JSON.stringify(detail.record, null, 2) }}</pre></details>
           <ScenarioMetadataForm v-if="detail.source === 'scenario'" :key="identity" :reference="detail" @busy="writing = $event" @saved="saved" />
           <ResourceRecordActions v-if="detail.source === 'resource'" :key="identity" :reference="detail" @busy="writing = $event" @saved="saved" @deleted="saved" />
@@ -211,6 +219,7 @@ onBeforeUnmount(() => { stopNavigationGuard(); listing?.abort(); reading?.abort(
 <style scoped>
 .scene-assets{min-width:0;min-height:0;flex:1;padding:20px 22px 30px;overflow:auto;color:var(--aw-color-text-primary);background:transparent}
 .catalogue-surface{min-width:0;border:0;border-radius:20px;background:var(--glass-bg-strong,rgba(15,27,24,.86));backdrop-filter:blur(22px) saturate(1.25);box-shadow:var(--glass-highlight),0 18px 48px rgb(0 0 0 / 15%);overflow:hidden}
+.preparation-flow{margin:0;padding:0 24px 20px 42px;color:var(--aw-color-text-secondary);font-size:12px;line-height:1.9}
 .catalogue-intro{display:flex;gap:20px;align-items:flex-start;justify-content:space-between;padding:24px 24px 18px}.eyebrow{margin:0 0 8px;color:var(--aw-color-primary);font-size:11px;letter-spacing:.14em}h1,h2{margin:0;font-size:21px;font-weight:620;letter-spacing:.01em}.catalogue-intro p:last-child{font-size:12px;color:var(--aw-color-text-secondary);margin:10px 0 0;line-height:1.8}nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}a,button{font:inherit;font-size:12px;text-decoration:none;border:0;border-radius:10px;background:rgb(123 160 144 / 5%);color:var(--aw-color-text-primary);padding:8px 12px;cursor:pointer}a:hover,button:hover{background:rgb(89 175 131 / 12%)}.primary{color:var(--aw-color-primary);background:rgb(53 208 127 / 9%)}button:disabled{opacity:.4;cursor:default}
 .filters{display:flex;gap:12px;padding:0 24px 16px;align-items:flex-end;flex-wrap:wrap}label{display:grid;gap:6px;font-size:11px;color:var(--aw-color-text-secondary)}input,select{font:inherit;font-size:12px;color:var(--aw-color-text-primary);background:var(--glass-bg-strong);border:0;border-radius:9px;padding:8px 10px;min-width:130px}.search{flex:1;min-width:200px}.boundary{color:var(--aw-color-text-secondary);font-size:11.5px;line-height:1.8;margin:0;padding:0 24px 16px}.error{color:#f5b987;margin:0;padding:16px 24px}.empty{padding:52px 24px;color:var(--aw-color-text-secondary);font-size:13px}.catalogue-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}th{font-size:10.5px;font-weight:500;letter-spacing:.05em;color:var(--aw-color-text-secondary);background:rgb(150 180 162 / 3%);padding:11px 20px}td{padding:16px 20px;max-width:310px}td strong{font-weight:550}td small{display:block;font-size:10.5px;color:var(--aw-color-text-secondary);margin-top:7px}tbody tr{cursor:pointer}tbody tr:hover,tbody tr:focus-visible{background:rgb(76 159 114 / 7%);outline:2px solid rgb(133 168 153 / 50%);outline-offset:-2px}.open-label{color:var(--aw-color-primary);white-space:nowrap}.pagination{display:flex;gap:8px;align-items:center;padding:16px 24px;font-size:11px;color:var(--aw-color-text-secondary)}.pagination span{margin-right:auto}
 .detail-overlay{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:24px;background:rgb(0 9 5 / 48%);backdrop-filter:blur(8px)}.reference-detail{width:min(760px,100%);max-height:85vh;overflow:auto;border:0;border-radius:22px;padding:24px;background:var(--glass-bg-strong);box-shadow:0 32px 100px rgb(0 0 0 / 45%)}.detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.reference-identity{display:inline-block;margin:16px 0;color:var(--aw-color-text-secondary);font-size:11px;cursor:help}.version-picker{max-width:250px}.reference-detail dl{display:grid;grid-template-columns:90px 1fr;gap:14px;font-size:12px;line-height:1.8;margin:24px 0}.reference-detail dt{color:var(--aw-color-text-secondary)}.reference-detail dd{margin:0;overflow-wrap:anywhere}.reference-detail .boundary{padding:0}.next-actions{margin:20px 0}details{padding-top:18px;font-size:11px;color:var(--aw-color-text-secondary)}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10.5px;line-height:1.7;max-height:260px;overflow:auto}

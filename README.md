@@ -2,6 +2,8 @@
 
 当前正在按六中心分阶段重构菜单、页面和公共能力。阶段一交付与未闭环项见[场景与资产重构报告](docs/verification/six-center-stage1/report.md)；旧路由和说明中的历史工作站布局不能代替本轮验收。运行进程与存储隔离继续保留，`productionAccepted=false`。
 
+场景目录 404 已恢复，准备入口现可核对场景原件、检查精确版本资格并带入考试；真实页面与回归证据见[场景准备流程报告](docs/verification/scene-preparation-flow/report.md)。CARLA 原生地图的三维道路和车辆模型预览仍有缺口，不能将目录恢复视为完整可视化制作已验收。
+
 仓库保留当前源码，移除旧根前端构建和已退役组件/测试转发。前端从 `apps/sim-workstation/src` 与 `public` 构建，Git 不保存 `dist` 发布副本；首次使用预览或systemd前先执行 `npm ci`、`npm run build`。独立制品必须从本次隔离构建生成。清理范围与未完成项见[源码清理报告](docs/verification/source-cleanup/report.md)。
 
 ## 分机部署入口

@@ -1,0 +1,93 @@
+{
+  "method": "real Chrome through CUA; normal existing admin session",
+  "catalog": {
+    "officialRows": 5,
+    "allSourcesRows": 15,
+    "restored": true
+  },
+  "officialCheck": {
+    "scenarioId": "0f8dc46c-da58-4d6f-a747-50a8edf1337a",
+    "versionId": "d0ea51f2-8768-4621-ad27-90f0b6e60347",
+    "uncheckedExamLink": false,
+    "readyToFreeze": true,
+    "checkedExamLink": true,
+    "exactHandoffControlsVerified": true
+  },
+  "blockedCheck": {
+    "scenarioId": "18009594-5bdf-4acc-bfb2-866cca74d1e1",
+    "versionId": "9d0ea0da-07e5-4e19-bccc-7d710ab1cad9",
+    "reason": "资产精确版本尚未通过人工质量审核",
+    "nextStepShownOnce": true,
+    "technicalCodeOnlyInTitle": true,
+    "examLink": false
+  },
+  "editor": {
+    "platformSSO": true,
+    "newComposerAccessible": true,
+    "savedOpenDriveListReadable": true,
+    "historyExactVersionReadOnly": true,
+    "historyActors": 2,
+    "historyEvents": 1,
+    "nativeMapGeometryPreview": false,
+    "nativeVehicleGLBPreview": false,
+    "markersClearlyLabelled": true
+  },
+  "responsive": {
+    "1920x1080": {
+      "dialog": {
+        "clientHeight": 918,
+        "clientWidth": 750,
+        "height": 918,
+        "scrollHeight": 1494,
+        "scrollWidth": 750,
+        "width": 760,
+        "x": 580,
+        "y": 81
+      },
+      "entry": {
+        "clientHeight": 1080,
+        "clientWidth": 1674,
+        "scrollHeight": 1616,
+        "scrollWidth": 1674
+      }
+    },
+    "1366x768": {
+      "dialog": {
+        "clientHeight": 653,
+        "clientWidth": 750,
+        "height": 652.796875,
+        "scrollHeight": 1494,
+        "scrollWidth": 750,
+        "width": 760,
+        "x": 303,
+        "y": 57.6015625
+      },
+      "entry": {
+        "clientHeight": 768,
+        "clientWidth": 1120,
+        "scrollHeight": 1616,
+        "scrollWidth": 1120
+      }
+    },
+    "noHorizontalOverflow": true,
+    "modalWithinViewport": true,
+    "contentReachableByInternalScrolling": true,
+    "viewportReset": true
+  },
+  "ordinaryOperatorVerified": false,
+  "newScenarioSavedOrPublished": false,
+  "newTaskOrRunCreated": false,
+  "nativeWorldMutation": false,
+  "productionAccepted": false,
+  "screenshots": [
+    "browser/preparation-entry.jpg",
+    "browser/preparation-ready.jpg",
+    "browser/preparation-blocked.jpg",
+    "browser/exact-version-handoff.jpg",
+    "browser/editor-exact-history.jpg",
+    "browser/entry-1920x1080.jpg",
+    "browser/entry-1366x768.jpg",
+    "browser/blocked-1920x1080.jpg",
+    "browser/blocked-1366x768.jpg"
+  ]
+}

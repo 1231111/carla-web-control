@@ -1,0 +1,52 @@
+{
+  "base": "faa693831a16375fb7dc0f7d19dbd5d383f430c7",
+  "recordedAt": "2026-12-29T07:01:01.298873+00:00",
+  "rootCause": {
+    "oldPid": 12436,
+    "health": "ok",
+    "oldOpenApiPaths": 182,
+    "catalogRegistered": false,
+    "resolveRegistered": false,
+    "readinessGap": "health and auth readiness did not check required scene routes"
+  },
+  "precondition": {
+    "existingCredentialFileVerified": true,
+    "existingReadOnlyRestartProbe": "idle",
+    "runId": null,
+    "runStatus": null,
+    "newCredentialProvisioned": false,
+    "executionOrLeaseCommandSent": false
+  },
+  "recovery": {
+    "scope": "only platform-api 8000",
+    "existingDescriptorReused": true,
+    "launchPrimitive": "start_all.bat #<launch>",
+    "configurationRevisionRetained": "31f4626a2edb0f1d0756743747094aa8c06c6e9984239424448878f593ffcc10",
+    "newPid": 2808
+  },
+  "after": {
+    "managementReady": true,
+    "sceneRoutesReady": true,
+    "newOpenApiPaths": 202,
+    "unauthenticatedCatalogStatus": 401,
+    "realBrowserCatalogRows": 5,
+    "realBrowserExactReferenceResolved": true,
+    "browserRole": "admin",
+    "ordinaryOperatorVerified": false,
+    "protectedListeners": {
+      "CARLA2000": 26184,
+      "Redis6379": 24312,
+      "gateway8001": 39616,
+      "editor8010": 40652,
+      "frontend5173": 5392,
+      "algorithm18101": 27244,
+      "cloud18102": 33288,
+      "archive18106": 19120,
+      "hil18107": 12088
+    },
+    "newTaskOrRunCreated": false,
+    "sceneAssetsWritten": false,
+    "productionAccepted": false
+  },
+  "screenshot": "browser/directory-restored.jpg"
+}

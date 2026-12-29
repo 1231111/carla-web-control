@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import { examSceneReference, checkExamSceneSource, type ExamSceneReference } from '../models/examSceneReference'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { examApi, type ExamArchiveManifest, type ExamArchivePage, type SceneExecutionReadiness } from '../api/exam'
 import ExamArchiveReplay from '../../simulation/components/ExamArchiveReplay.vue'
@@ -8,6 +9,8 @@ import { checkedSelection, cloudConstraints, cloudPolicyVersions, cloudVehicleRo
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
 const busy = ref(false), error = ref(''), notice = ref('')
+const pageRoute = useRoute(), sceneEntryError = ref(''), sceneEntryNotice = ref(''), sceneCatalogReady = ref(false)
+const authoredSceneIds = ref<string[]>([]), incomingScene = shallowRef<ExamSceneReference | null>(null)
 const metricCatalog = ref<Record<string, Record<string, { unit: string; operator: string }>>>({})
 const catalog = ref<InputDefinition[]>([]), algorithms = ref<ExamAlgorithm[]>([]), tasks = ref<ExamTask[]>([])
 const scenarios = ref<Array<{ id: string; name: string }>>([]), versions = ref<Array<{ id: string; version: string }>>([])
@@ -28,6 +31,7 @@ async function action(work: () => Promise<void>) {
 async function refresh() {
   await action(async () => {
     const result = await Promise.allSettled([examApi.catalog(controller.signal), examApi.algorithms(controller.signal), examApi.tasks(controller.signal), examApi.scenarios(controller.signal), examApi.metrics(controller.signal), examApi.officialScenes(controller.signal)])
+    Object.keys(officialVersions).forEach(key => delete officialVersions[key])
     const failures: string[] = []
     for (const [i, item] of result.entries()) {
       if (item.status === 'rejected') { failures.push(item.reason instanceof Error ? item.reason.message : String(item.reason)); continue }
@@ -36,11 +40,13 @@ async function refresh() {
         for (const row of catalog.value) selected[row.inputId] ??= { enabled: false, frequencyHz: Math.min(20, row.frequencyHz), required: true }
       } else if (i === 1) { const value = item.value as ExamAlgorithm[] | { algorithms: ExamAlgorithm[] }; algorithms.value = Array.isArray(value) ? value : value.algorithms }
       else if (i === 2) { const value = item.value as ExamTask[] | { tasks: ExamTask[] }; tasks.value = Array.isArray(value) ? value : value.tasks }
-      else if (i === 3) scenarios.value = (item.value as { scenarios: Array<{ id: string; name: string }> }).scenarios
+      else if (i === 3) { scenarios.value = (item.value as { scenarios: Array<{ id: string; name: string }> }).scenarios; authoredSceneIds.value = scenarios.value.map(row => row.id) }
       else if (i === 4) metricCatalog.value = (item.value as { metrics: Record<string, Record<string, { unit: string; operator: string }>> }).metrics
       else { for (const row of (item.value as { scenarios: Array<{ id: string; name: string; versionId: string }> }).scenarios) { officialVersions[row.id] = { id: row.versionId, version: '官方不可变版本' }; if (!scenarios.value.some(item => item.id === row.id)) scenarios.value.push(row) } }
     }
     if (failures.length) error.value = [...new Set(failures)].join('；')
+    sceneCatalogReady.value = result[3]?.status === 'fulfilled' && result[5]?.status === 'fulfilled'
+    applySceneEntry()
   })
 }
 async function register() { await action(async () => {
@@ -270,7 +276,7 @@ function preparedInputs() {
   return { route, sensorConfig: advanced.value ? JSON.parse(sensorJson.value) : sensorConfig, evaluation: advanced.value ? JSON.parse(evaluationJson.value) : { contractVersion: 'aw-hil.exam-criteria/1', thresholds, parameters } }
 }
 const ready = computed(() => algorithms.value.filter(row => row.state === 'ready' || row.state === 'released'))
-const freezeReady = computed(() => !!scenarioId.value && !!versionId.value && algorithmIds.value.length > 0 && !busy.value && !officialPlanLoading.value && !officialPlanError.value)
+const freezeReady = computed(() => !!scenarioId.value && !!versionId.value && algorithmIds.value.length > 0 && !busy.value && !officialPlanLoading.value && !officialPlanError.value && !sceneEntryError.value)
 const scenePreflight = ref<SceneExecutionReadiness | null>(null)
 watch([scenarioId, versionId], () => { scenePreflight.value = null })
 async function inspectScenario() {
@@ -284,25 +290,52 @@ async function inspectScenario() {
   return result
 }
 async function checkScenario() { await action(async () => { await inspectScenario() }) }
-watch(scenarioId, async id => {
+async function loadSceneVersions(id: string) {
   const generation = ++officialPlanGeneration
   versionId.value = ''; versions.value = []; resetActiveFourVehicleIds(); officialPlanLoading.value = false; officialPlanError.value = ''
   if (!id) return
+  const requested = incomingScene.value?.id === id ? incomingScene.value : null
   if (officialVersions[id]) {
     const version = officialVersions[id]!
+    if (requested && (requested.source !== 'official-scene' || requested.version !== version.id)) { sceneEntryError.value = '指定来源或精确版本不匹配，未打开其他考题。'; return }
     versions.value = [version]; versionId.value = version.id
     const cached = officialPlans[officialPlanKey(id, version.id)]
     if (cached) { if (cached.testedVehicleIds) setActiveFourVehicleIds(cached.testedVehicleIds) }
     else await loadOfficialPlan(id, version.id)
+    if (requested && !officialPlanError.value && id === scenarioId.value && versionId.value === requested.version) confirmSceneEntry()
     return
   }
   try {
     const loaded = (await examApi.versions(id, controller.signal)).versions
     if (generation !== officialPlanGeneration || id !== scenarioId.value) return
     versions.value = loaded
+    if (requested) {
+      if (!loaded.some(row => row.id === requested.version)) { sceneEntryError.value = '准备页指定的精确版本不存在；未使用当前版本替代。'; return }
+      versionId.value = requested.version
+      confirmSceneEntry()
+    }
   } catch (cause) { if (generation === officialPlanGeneration && id === scenarioId.value) error.value = cause instanceof Error ? cause.message : String(cause) }
-})
+}
+watch(scenarioId, id => { void loadSceneVersions(id) })
+function confirmSceneEntry() { sceneEntryNotice.value = '已带入准备页的精确场景版本；请核对对象和条件，再显式检查与冻结。尚未创建任务或启动 Run。' }
+function applySceneEntry() {
+  sceneEntryError.value = ''; sceneEntryNotice.value = ''; incomingScene.value = null
+  try {
+    const reference = examSceneReference(pageRoute.query)
+    if (!reference) return
+    if (!sceneCatalogReady.value) throw new Error('场景来源目录尚未完整读回，未采用准备页引用。')
+    checkExamSceneSource(reference, authoredSceneIds.value, officialVersions)
+    incomingScene.value = reference
+    if (scenarioId.value === reference.id) void loadSceneVersions(reference.id)
+    else scenarioId.value = reference.id
+  } catch (cause) {
+    scenarioId.value = ''; versionId.value = ''; versions.value = []; officialPlanGeneration++
+    sceneEntryError.value = cause instanceof Error ? cause.message : '准备页引用无效'
+  }
+}
+watch([() => pageRoute.query.sceneSource, () => pageRoute.query.scenarioId, () => pageRoute.query.versionId], () => { if (sceneCatalogReady.value) applySceneEntry() })
 async function freeze() { await action(async () => {
+  if (sceneEntryError.value) throw new Error(sceneEntryError.value)
   if (!scenarioId.value || !versionId.value || !algorithmIds.value.length) throw new Error('请选择已发布的场景版本和体检通过对象')
   if (officialPlanLoading.value || officialPlanError.value) throw new Error(officialPlanError.value || '正在读取官方精确历史版本，请稍后冻结')
   if (mode.value === 'cloud-four' && officialVersions[scenarioId.value] && !officialPlans[officialPlanKey(scenarioId.value, versionId.value)]?.testedVehicleIds) throw new Error('所选官方版本没有四车被测清单，请选择四车场景版本')
@@ -417,7 +450,7 @@ onMounted(refresh)
       </form>
     </section>
     <section class="exam-panel"><h2>2. 固定帧体检</h2><p v-if="!algorithms.length">尚无登记对象。请管理员先登记实现版本。</p><table v-else><thead><tr><th>对象</th><th>类型 / 版本</th><th>状态</th><th>检查</th></tr></thead><tbody><tr v-for="item in algorithms" :key="item.id"><td>{{ item.configuration.name }}<small>{{ item.id }}</small></td><td>{{ examLabels[item.type] }} / {{ item.implementationVersion }}</td><td>{{ item.state }}<small>{{ item.check?.reason || item.check?.code }}</small></td><td><button :disabled="busy || item.state === 'running' || item.state === 'bound'" @click="check(item)">固定帧体检</button></td></tr></tbody></table></section>
-    <section class="exam-panel"><h2>3. 冻结考题与运行</h2>
+    <section class="exam-panel"><h2>3. 冻结考题与运行</h2><p v-if="sceneEntryError" data-testid="scene-entry-error" role="alert">{{ sceneEntryError }}</p><p v-else-if="sceneEntryNotice" role="status">{{ sceneEntryNotice }}</p>
       <details><summary>使用官方 CARLA 资产建立考题</summary>
         <p>读取当前引擎实际蓝图库与地图出生点，或导入已编辑的官方蓝图场景文档。此入口不代表自制 GLB、UE 内容包或正式 Run 已验收。道路μ仅为兼容设计字段，原生地图材料未读回/未应用，运行保持NATIVE_DEFAULTS。</p>
         <button :disabled="busy" @click="loadNativeSource">读取当前原生来源</button>
@@ -443,7 +476,7 @@ onMounted(refresh)
         </template>
         <p v-else>请先读取当前原生来源；本地文件不代表资产已获原生资格。</p>
         <button :disabled="!officialPublishReady" @click="publishOfficial">按下方路线发布不可变考题</button>
-      </details><p>仅绑定已发布的制作场景版本。组合对象依执行顺序选择；输入清单和版本摘要由服务冻结。</p><div class="fields"><label>场景<select v-model="scenarioId"><option value="">请选择</option><option v-for="item in scenarios" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>发布版本<select v-model="versionId"><option value="">请选择</option><option v-for="item in versions" :key="item.id" :value="item.id">{{ item.version }} · {{ item.id }}</option></select></label><label>考试模式<select v-model="mode"><option value="single">单类对象</option><option value="full-stack">感知 → 定位 → 规划 → 控制</option><option value="end-to-end">端到端</option><option value="cloud-four">云控 + 四车</option></select></label><label>帧数<input v-model.number="frameCount" type="number" min="1" max="12000" /></label><label>随机种子<input v-model.number="seed" type="number" min="0" max="4294967295" step="1" required aria-label="随机种子" /><small>每次正式 Run 必须冻结同一整数；实际应用版本/回执由运行时归档。</small></label><label>目标速度 m/s<input v-model.number="targetSpeed" type="number" min="0" max="60" /></label></div>
+      </details><p>仅绑定已发布的制作场景版本。组合对象依执行顺序选择；输入清单和版本摘要由服务冻结。</p><div class="fields"><label>场景<select v-model="scenarioId" aria-label="考试场景"><option value="">请选择</option><option v-for="item in scenarios" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>发布版本<select v-model="versionId" aria-label="考试场景精确版本"><option value="">请选择</option><option v-for="item in versions" :key="item.id" :value="item.id">{{ item.version }} · {{ item.id }}</option></select></label><label>考试模式<select v-model="mode"><option value="single">单类对象</option><option value="full-stack">感知 → 定位 → 规划 → 控制</option><option value="end-to-end">端到端</option><option value="cloud-four">云控 + 四车</option></select></label><label>帧数<input v-model.number="frameCount" type="number" min="1" max="12000" /></label><label>随机种子<input v-model.number="seed" type="number" min="0" max="4294967295" step="1" required aria-label="随机种子" /><small>每次正式 Run 必须冻结同一整数；实际应用版本/回执由运行时归档。</small></label><label>目标速度 m/s<input v-model.number="targetSpeed" type="number" min="0" max="60" /></label></div>
       <div class="binding-list"><label v-for="item in ready" :key="item.id"><input v-model="algorithmIds" type="checkbox" :value="item.id" />{{ item.configuration.name }} · {{ examLabels[item.type] }}<small>执行顺序 {{ algorithmIds.indexOf(item.id) < 0 ? '未选' : algorithmIds.indexOf(item.id) + 1 }}</small></label></div><p v-if="!ready.length">没有体检通过的对象。</p>
       <section aria-label="场景正式资格" class="scene-preflight"><div class="exam-actions"><button :disabled="busy || !scenarioId || !versionId" @click="checkScenario">检查场景正式资格</button><span v-if="scenePreflight">{{ scenePreflight.readyToFreeze ? '精确发布版本与原生资产闭包检查通过；冻结时仍重新核验' : '正式资格阻断 · 任务未冻结' }}</span></div><p v-if="!scenePreflight">选取场景编辑器已发布的同一版本，检查精确资产原件与原生资格。前端预览和官方相似模型不替代自制资产。</p><p v-if="scenePreflight?.assetReferences?.length">精确资产：{{ scenePreflight.assetReferences.map(row => row.assetId + '@' + row.assetVersion + '（' + row.id + '）').join('，') }}</p><ul v-if="scenePreflight?.checks.length"><li v-for="issue in scenePreflight.checks" :key="issue.code + issue.field"><b>{{ issue.code }}</b> · {{ issue.field }}<p>{{ issue.message }}</p><p>下一步：{{ issue.nextStep }}</p></li></ul></section>
       <h3 v-if="mode === 'single'">输入上游（仅提供数据）</h3><p v-if="mode === 'single'">按实际执行顺序选择已体检上游。上游输入与输出同样冻结归档，本次评价只针对上方被测对象。</p><div v-if="mode === 'single'" class="binding-list"><label v-for="item in ready.filter(row => ['perception','localization','planning'].includes(row.type))" :key="item.id"><input v-model="supportAlgorithmIds" type="checkbox" :value="item.id" :disabled="algorithmIds.includes(item.id)" :aria-label="'输入上游 ' + item.id" />{{ item.configuration.name }} · {{ examLabels[item.type] }}<small>提供顺序 {{ supportAlgorithmIds.indexOf(item.id) < 0 ? '未选' : supportAlgorithmIds.indexOf(item.id) + 1 }}</small></label></div>

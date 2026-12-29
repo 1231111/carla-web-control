@@ -237,7 +237,17 @@ def _checks(report):
 
 
 def management_ready(origin: str = MANAGEMENT) -> bool:
-    return management_identity(origin) and authentication_ready(origin)
+    return management_identity(origin) and authentication_ready(origin) and scene_asset_routes_ready(origin)
+
+
+def scene_asset_routes_ready(origin: str = MANAGEMENT) -> bool:
+    """Reject an older platform using public metadata, without reading protected records."""
+    # The complete platform schema exceeds the usual small status response budget.
+    schema = _request(origin, "/openapi.json", limit=2 * 1024 * 1024)
+    paths = schema.get("paths") if isinstance(schema, dict) else None
+    required = ("/api/v1/scene-assets/catalog", "/api/v1/scene-assets/resolve")
+    return isinstance(paths, dict) and all(
+        isinstance(paths.get(path), dict) and isinstance(paths[path].get("get"), dict) for path in required)
 
 
 def frontend_ready(origin: str = WORKSTATION) -> bool:

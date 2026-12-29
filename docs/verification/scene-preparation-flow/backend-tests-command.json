@@ -1,0 +1,29 @@
+{
+  "interpreter": "C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe",
+  "options": [
+    "-X",
+    "utf8",
+    "-I",
+    "-B"
+  ],
+  "runner": "pytest in isolated temporary stores; gateway URL loopback port 1; inherited AW_HIL/AISTAR/AW_CLOUD/PG settings removed",
+  "selected": [
+    "modules/platform/modules/scene_assets/tests/test_catalog.py",
+    "modules/platform/modules/resource_library/tests/test_catalog_read_port.py",
+    "modules/platform/modules/tasks/tests/test_scene_execution_readiness.py",
+    "modules/platform/modules/tasks/tests/test_editor_native_execution.py"
+  ],
+  "arguments": [
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--import-mode=importlib",
+    "--junitxml=docs/verification/scene-preparation-flow/backend-tests.xml"
+  ],
+  "passed": 67,
+  "failed": 0,
+  "warnings": 2,
+  "seconds": 6.21,
+  "runtimeHostImportedAgainstLiveStores": false,
+  "nativeWorldMutated": false
+}
