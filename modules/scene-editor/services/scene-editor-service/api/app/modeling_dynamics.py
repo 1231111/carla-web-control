@@ -31,7 +31,31 @@ SCALARS = {
     "gearChangeTimeS": ("换挡时间", "s", "动力与传动", "number", 5, True),
     "revUpMoi": ("发动机转动惯量", "kg·m²", "动力与传动", "number", 100, True),
     "steeringCurve": ("转向曲线", "km/h → 倍率", "转向", "curve", None, True),
+    "idleRpm": ("怠速转速", "r/min", "动力与传动", "number", 30000, True),
+    "engineBrakeEffect": ("发动机制动系数", "", "动力与传动", "number", 100, True),
+    "revDownRate": ("发动机降转速率（原生值）", "", "动力与传动", "number", 100000, True),
+    "differentialType": ("差速器类型", "", "动力与传动", "enum", 3, True),
+    "frontRearSplit": ("前后驱动力分配（原生比例）", "", "动力与传动", "number", 1, True),
+    "changeUpRpm": ("升挡转速", "r/min", "动力与传动", "number", 30000, True),
+    "changeDownRpm": ("降挡转速", "r/min", "动力与传动", "number", 30000, True),
+    "transmissionEfficiency": ("传动效率", "", "动力与传动", "number", 1, True),
+    "chassisWidthM": ("车身物理宽度", "m", "车身与质心", "number", 20, False),
+    "chassisHeightM": ("车身物理高度", "m", "车身与质心", "number", 20, False),
+    "downforceCoefficient": ("下压力系数", "", "气动", "number", 10, True),
+    "dragAreaM2": ("迎风面积", "m²", "气动", "number", 1000, True),
+    "sleepThresholdMps": ("休眠速度阈值", "m/s", "车身与质心", "number", 10, True),
+    "sleepSlopeLimit": ("休眠坡度阈值（原生值）", "", "车身与质心", "number", 1, True),
 }
+VECTORS = {
+    "centerOfMassM": ("重心位置", "m", 5),
+    "inertiaTensorScale": ("惯量张量缩放", "", 100),
+}
+DIFFERENTIAL_OPTIONS = [
+    {"value": 0, "labelZh": "未定义（原生值）"},
+    {"value": 1, "labelZh": "四轮驱动"},
+    {"value": 2, "labelZh": "前轮驱动"},
+    {"value": 3, "labelZh": "后轮驱动"},
+]
 WHEEL_FIELDS = {
     "frictionMultiplier": ("轮胎摩擦倍率", "", "轮胎", "number", 10, True),
     "radiusM": ("车轮半径", "m", "轮胎", "number", 2, False),
@@ -62,9 +86,9 @@ READONLY_FIELDS = [
     {"key": "rollbarScaling", "labelZh": "防倾杆缩放", "unit": "", "group": "悬架",
      "status": "unavailable", "detail": "平台动力学契约未接入；不得用无量纲缩放冒充 N·m/rad 刚度"},
     {"key": "inertiaTensor", "labelZh": "车身惯量张量", "unit": "kg·m²", "group": "车身与质心",
-     "status": "unavailable", "detail": "平台动力学契约未接入；发动机转动惯量不代表车身惯量"},
-    {"key": "frontalAreaM2", "labelZh": "迎风面积", "unit": "m²", "group": "气动",
-     "status": "unavailable", "detail": "平台动力学契约未接入；当前仅风阻系数可配置"},
+     "status": "unavailable", "detail": "绝对车身惯量张量未接入；可配置的 XYZ 惯量缩放是无量纲比例，发动机转动惯量也不代表车身惯量"},
+    {"key": "frontalAreaM2", "labelZh": "迎风面积旧字段说明", "unit": "m²", "group": "气动",
+     "status": "readonly", "detail": "旧说明字段保留只读，不接受为参数；请使用上方平台契约字段 dragAreaM2 配置迎风面积，不自动改写历史快照"},
 ]
 
 
@@ -87,10 +111,13 @@ def specs_payload() -> dict:
     for key, (label, unit, group, kind, maximum, _zero) in SCALARS.items():
         fields.append({"key": key, "labelZh": label, "unit": unit, "group": group,
                        "kind": kind, "max": maximum,
+                       **({"options": copy.deepcopy(DIFFERENTIAL_OPTIONS)} if key == "differentialType" else {}),
                        "versions": {v: _status(key, v) for v in TARGET_VERSIONS}})
-    fields.append({"key": "centerOfMassM", "labelZh": "重心位置", "unit": "m",
-                   "group": "车身与质心", "kind": "vector", "max": 5,
-                   "versions": {v: _status("centerOfMassM", v) for v in TARGET_VERSIONS}})
+    for key, (label, unit, maximum) in VECTORS.items():
+        fields.append({"key": key, "labelZh": label, "unit": unit,
+                       "group": "车身与质心", "kind": "vector", "max": maximum,
+                       **({"detail": "须完整填写 X/Y/Z 正无量纲比例，不代表绝对惯量"} if key == "inertiaTensorScale" else {}),
+                       "versions": {v: _status(key, v) for v in TARGET_VERSIONS}})
     for key, (label, unit, group, kind, maximum, _zero) in WHEEL_FIELDS.items():
         fields.append({"key": f"wheels.{key}", "labelZh": label, "unit": unit,
                        "group": group, "kind": kind, "max": maximum, "perWheel": True,
@@ -123,6 +150,8 @@ def _validate_value(key: str, value) -> None:
             raise DynamicsConfigError(f"动力学参数 {key} 超出平台契约范围")
         if kind == "switch" and type(value) is not bool:
             raise DynamicsConfigError(f"动力学参数 {key} 须为开关值")
+        if kind == "enum" and (type(value) is not int or value not in (0, 1, 2, 3)):
+            raise DynamicsConfigError("差速器类型 differentialType 须为整数 0、1、2 或 3")
         if key in ("forwardGearRatios", "reverseGearRatios"):
             if (type(value) is not list or not 1 <= len(value) <= 12
                     or not all(_number(n, 20, False, signed=key == "reverseGearRatios") for n in value)):
@@ -140,6 +169,11 @@ def _validate_value(key: str, value) -> None:
         if (type(value) is not dict or not value or set(value) - {"x", "y", "z"}
                 or not all(_number(n, 5, signed=True) for n in value.values())):
             raise DynamicsConfigError("重心位置 centerOfMassM 无效")
+        return
+    if key == "inertiaTensorScale":
+        if (type(value) is not dict or set(value) != {"x", "y", "z"}
+                or not all(_number(n, 100, False) for n in value.values())):
+            raise DynamicsConfigError("惯量缩放 inertiaTensorScale 须为完整 X/Y/Z 正无量纲比例")
         return
     raise DynamicsConfigError(f"动力学参数 {key} 不在平台 native-dynamics/2 契约内，禁止假配置")
 
@@ -163,6 +197,15 @@ def validate_dynamics(raw, geometry: dict | None = None) -> dict:
     for key, value in params.items():
         if key != "wheels":
             _validate_value(key, value)
+    # Sparse profiles retain native settings for omitted fields, so compare
+    # RPM constraints only when both sides have been explicitly configured.
+    for low, high, equality in (("idleRpm", "maxRpm", False),
+                                ("changeDownRpm", "changeUpRpm", True),
+                                ("changeUpRpm", "maxRpm", True),
+                                ("changeDownRpm", "maxRpm", True)):
+        if low in params and high in params and (params[low] > params[high]
+                or not equality and params[low] == params[high]):
+            raise DynamicsConfigError(f"{low} 须{'不大于' if equality else '小于'} {high}")
     if "wheels" in params:
         wheels = params["wheels"]
         if type(wheels) is not list or not 1 <= len(wheels) <= 4:

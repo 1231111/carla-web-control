@@ -1,5 +1,6 @@
 /** Pure editable draft, explicit commands and bounded reversible transactions. */
 import { validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
+import { validateVehicleDynamicsProfile, type VehicleDynamicsProfile } from './vehicleDynamics'
 import { normalizeSceneScript, scriptEvaluationRefs, validateScriptLinks, type SceneScript } from './sceneScript'
 import { checkedNativeCatalog, nativeDocument, nativeReference, nativeActorPose, nativeCarlaFamily, NATIVE_EDITOR_SOURCE, type NativeAssetCatalog, type NativeAssetRef } from './nativeAssets'
 import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeEnvironment, normalizeSceneDocument, sameSceneValue,
@@ -30,6 +31,7 @@ export interface ComposerState extends SceneDraft { selectedIds: string[]; undo:
 export type ComposerCommand =
   | { type: 'native.road'; catalog: NativeAssetCatalog; roadMu: number }
   | { type: 'native.actor'; catalog: NativeAssetCatalog; asset: NativeAssetRef; actor: SceneActor; targetId?: string }
+  | { type: 'actor.native-dynamics'; id: string; profile?: VehicleDynamicsProfile; patch?: Partial<SceneActor> }
   | { type: 'script.install'; actors: SceneActor[]; assets: ActorAssetRecord[]; script: SceneScript }
   | { type: 'script.update'; script: SceneScript }
   | { type: 'scene.update'; patch: SceneFields }
@@ -145,6 +147,16 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
         draft.actors[draft.actors.indexOf(previous)] = normalizeActor(command.actor)
       } else draft.actors.push(normalizeActor(command.actor))
       return [command.actor.id]
+    }
+    case 'actor.native-dynamics': {
+      const current = actor(draft, command.id)
+      if (!nativeDocument(draft) || !nativeReference(current) || current.kind !== 'vehicle' || current.nativeBinding) throw new Error('只有当前原生场景的原生车辆可显式设计动力学；自制资产须继承精确资产版本')
+      const profile = command.profile === undefined ? undefined : validateVehicleDynamicsProfile(command.profile)
+      if (profile && profile.blueprintId !== current.blueprintId) throw new Error('动力学档案与原生车辆蓝图不一致')
+      if (command.patch) patchActor(draft, command.id, command.patch)
+      const replacement = normalizeActor({ ...current, dynamicsProfile: profile ? { resourceId: profile.resourceId, resourceVersion: profile.resourceVersion, resourceType: 'vehicle' } : undefined })
+      draft.actors[draft.actors.indexOf(current)] = replacement
+      return selected
     }
     case 'script.install': {
       for (const asset of command.assets) checkedAsset(asset)
@@ -328,6 +340,9 @@ export function initializeNativeScript(state: ComposerState) {
   updateScript(state, { schemaVersion: 'aw-hil.scene-script/1', template: 'custom', stopLines: [], events: [], evaluations: [
     { id: 'collision-zero', actorId: ego.id, metric: 'collision-count', comparison: 'at-most', threshold: 0, required: true },
   ] })
+}
+export function bindNativeActorDynamics(state: ComposerState, id: string, profile?: VehicleDynamicsProfile, patch?: Partial<SceneActor>) {
+  executeCommand(state, { type: 'actor.native-dynamics', id, profile, patch })
 }
 export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }
 export function installScript(state: ComposerState, actors: SceneActor[], assets: ActorAssetRecord[], script: SceneScript) { executeCommand(state, { type: 'script.install', actors, assets, script }) }

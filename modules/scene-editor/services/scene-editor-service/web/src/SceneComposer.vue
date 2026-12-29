@@ -5,6 +5,7 @@ import SceneLeaveDialog from './SceneLeaveDialog.vue'
 import { createSceneLeaveGuard, type SceneLeavePrompt } from './sceneLeaveGuard'
 import SceneViewport from './SceneViewport.vue'
 import ActorEditorDialog, { type ActorEditFields } from './ActorEditorDialog.vue'
+import { applyNativeActorDynamics } from './nativeActorDynamics'
 import SceneSettingsDialog, { type SceneSettingsApply } from './SceneSettingsDialog.vue'
 import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
@@ -44,6 +45,9 @@ function navigate(path: string) { closeMenu(); void router.push(path) }
 const viewport = ref<InstanceType<typeof SceneViewport>>(), status = ref('先选择真实道路，再从剧本模板建立参与者、事件和判定规则。'), error = ref(''), viewError = ref(''), busy = ref(false), resourceBusy = ref(false)
 const visibleError = computed(() => [error.value, viewError.value].filter(Boolean).join('；'))
 const settings = ref(false), roadPicker = ref(false), assetPicker = ref(false), openPicker = ref(false), actorDialog = shallowRef<SceneActor | MigrationActorDraft | null>(null), actorError = ref(''), settingsError = ref(''), assetError = ref(''), bindingTarget = ref(''), query = ref(''), objectsCollapsed = ref(false)
+const actorApplying = ref(false), actorOperation = ref<AuthoringOperation>({ pending: false, unknown: false })
+const actorOperationLocked = computed(() => actorApplying.value || actorOperation.value.pending || actorOperation.value.unknown)
+let actorApplyController: AbortController | undefined, actorEditRevision = 0
 const pendingOpen = shallowRef<{ id: string; versionId?: string } | null>(null), confirmNew = ref(false), confirmRemove = ref(false), saveAsDialog = ref(false), saveAsName = ref(''), showOriginal = ref(false)
 const exportDialog = ref(false), publishConfirm = ref(false), publishedVersion = ref('')
 watch(() => state.session.scenarioId, () => { publishedVersion.value = '' }, { flush: 'sync' })
@@ -76,7 +80,7 @@ function chooseTemplate(event: Event) {
 watch(() => state.script?.events.length, count => { timelineExpanded.value = !!count })
 const inspectorPending = ref(false)
 const inspectorRevision = ref(0)
-const scriptLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || migration.value)
+const scriptLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || migration.value || actorOperationLocked.value)
 function applyTemplate(result: ReturnType<typeof buildScriptTemplate>) {
   perform(() => installScript(state, result.actors, result.assets, result.script), '剧本已基于真实道路和精确资产建立，可整体撤销；参数是设计值，尚未执行 CARLA。')
   if (!error.value) { result.assets.forEach(a => assetMetadata.set(`${a.assetId}@${a.version}`, a)); templatePicker.value = null; eventSelection.value = ''; viewport.value?.fit() }
@@ -109,13 +113,13 @@ const assetMetadata = new Map<string, ActorAssetRecord>(); let previewSha = ''
 const migration = computed(() => state.session.mode === 'migration'), readOnly = computed(() => state.session.readOnly)
 const unresolvedWrite = computed(() => state.session.status === 'unknown')
 const exportSourceLocked = computed(() => exportDialog.value && (exportOperation.value.pending || exportOperation.value.unknown))
-const roadBindingLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || exportSourceLocked.value || inspectorPending.value)
+const roadBindingLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || exportSourceLocked.value || inspectorPending.value || actorOperationLocked.value)
 const actorBindingLocked = computed(() => roadBindingLocked.value || migration.value)
 const roadLibraryKey = computed(() => `${state.revision}|${state.session.mode}|${state.session.scenarioId || ''}|${state.session.versionId || ''}`)
-const canSave = computed(() => !readOnly.value && !migration.value && !unresolvedWrite.value && !inspectorPending.value)
+const canSave = computed(() => !readOnly.value && !migration.value && !unresolvedWrite.value && !inspectorPending.value && !actorOperationLocked.value)
 const leavePrompt = shallowRef<SceneLeavePrompt | null>(null)
-const leaveGuard = createSceneLeaveGuard(() => ({ dirty: state.session.dirty || inspectorPending.value, busy: busy.value || exportOperation.value.pending,
-  unknown: unresolvedWrite.value || exportDialog.value && exportOperation.value.unknown, canSave: canSave.value }), () => save(), prompt => { leavePrompt.value = prompt })
+const leaveGuard = createSceneLeaveGuard(() => ({ dirty: state.session.dirty || inspectorPending.value, busy: busy.value || exportOperation.value.pending || actorApplying.value || actorOperation.value.pending,
+  unknown: unresolvedWrite.value || actorOperation.value.unknown || exportDialog.value && exportOperation.value.unknown, canSave: canSave.value }), () => save(), prompt => { leavePrompt.value = prompt })
 onBeforeRouteLeave(to => leaveGuard.request(to.fullPath))
 onBeforeRouteUpdate(async (to, from) => {
   try {
@@ -144,13 +148,32 @@ const renderActors = computed(() => state.actors)
 const saveLabel = computed(() => ({ idle: '未保存', loading: '读取中', validating: '核验中', saving: '保存中', saved: '已独立读回', unknown: '结果未知', conflict: '版本冲突', error: '操作未完成' }[state.session.status]))
 const roles = { ego: '主车', traffic: '参与者', static: '静态对象' }
 function failure(e: unknown) { return e instanceof Error ? e.message : '操作失败，当前编排内容保留' }
-function perform(action: () => void, message?: string, fromInspector = false) { if (!fromInspector && pendingProperties()) return; error.value = ''; try { action(); if (fromInspector) { inspectorPending.value = false; inspectorRevision.value++ }; if (message) status.value = message } catch (e) { error.value = failure(e) } }
+function perform(action: () => void, message?: string, fromInspector = false) { if (actorOperationLocked.value) return; if (!fromInspector && pendingProperties()) return; error.value = ''; try { action(); if (fromInspector) { inspectorPending.value = false; inspectorRevision.value++ }; if (message) status.value = message } catch (e) { error.value = failure(e) } }
 function choose(ids: string[]) { if (pendingProperties()) return; eventSelection.value = ''; selectActors(state, ids) }
 function chooseRow(id: string, event: MouseEvent) { choose(event.ctrlKey || event.metaKey || event.shiftKey ? state.selectedIds.includes(id) ? state.selectedIds.filter(value => value !== id) : [...state.selectedIds, id] : [id]) }
-function editSelected() { if (selected.value) { actorDialog.value = structuredClone(toRaw(selected.value)); actorError.value = '' } }
-function applyActor(actor: ActorEditFields) {
-  try { if (migration.value) setMigrationActor(state, actor.id, { name: actor.name, pose: actor.pose, speedMps: actor.speedMps, route: actor.route, behaviors: actor.behaviors }); else updateActor(state, actor.id, normalizeActor({ ...state.actors.find(row=>row.id===actor.id), ...actor })); actorDialog.value = null; status.value = '对象修改已应用，可撤销。' }
-  catch (e) { actorError.value = failure(e) }
+function editSelected() { if (selected.value && !actorOperationLocked.value) { actorEditRevision = state.revision; actorDialog.value = structuredClone(toRaw(selected.value)); actorError.value = '' } }
+function closeActor(preserveUnknown = false) {
+  if (actorOperation.value.pending || actorOperation.value.unknown && !preserveUnknown) return
+  actorApplyController?.abort(); actorApplying.value = false; actorDialog.value = null
+  actorOperation.value = { pending: false, unknown: false }
+}
+async function applyActor(actor: ActorEditFields) {
+  if (readOnly.value || unresolvedWrite.value || busy.value || exportSourceLocked.value || actorOperationLocked.value) return
+  const dialog = actorDialog.value
+  if (!dialog || dialog.id !== actor.id) return
+  actorError.value = ''
+  try {
+    if (state.revision !== actorEditRevision) throw new Error('场景已变化，编辑副本未应用；请重新打开对象')
+    const { id, dynamicsProfile, ...patch } = actor
+    if (migration.value) setMigrationActor(state, id, patch)
+    else if (Object.prototype.hasOwnProperty.call(actor, 'dynamicsProfile')) {
+      actorApplyController?.abort(); const request = new AbortController(); actorApplyController = request; actorApplying.value = true
+      await applyNativeActorDynamics(state, id, dynamicsProfile, patch, AbortSignal.any([controller.signal, request.signal]),
+        () => !closed && actorDialog.value === dialog && !readOnly.value && !unresolvedWrite.value && !busy.value && !exportSourceLocked.value)
+    } else updateActor(state, id, normalizeActor({ ...state.actors.find(row=>row.id===id), ...patch }))
+    if (actorDialog.value === dialog) { actorDialog.value = null; actorOperation.value = { pending: false, unknown: false }; status.value = '对象修改已应用，可撤销；动力学随场景保存并在运行前核验。' }
+  } catch (e) { if (actorDialog.value === dialog) actorError.value = failure(e) }
+  finally { if (actorDialog.value === dialog || !actorDialog.value) actorApplying.value = false }
 }
 function beginAdd() { bindingTarget.value = ''; assetError.value = ''; assetPicker.value = true }
 function beginBinding() { if (selected.value) { bindingTarget.value = selected.value.id; assetError.value = ''; assetPicker.value = true } }
@@ -351,7 +374,7 @@ async function applySettings(value: SceneSettingsApply) {
 }
 async function save(asNew = false) {
   if (pendingProperties()) return false
-  if (busy.value || unresolvedWrite.value) { error.value = '当前写入未确认，请先核对主平台，禁止重复提交。'; return false }
+  if (busy.value || unresolvedWrite.value || actorOperationLocked.value) { error.value = '当前写入未确认，请先核对主平台，禁止重复提交。'; return false }
   error.value = ''; busy.value = true
   try { const result = asNew ? await saveComposerAsNew(state, { signal: controller.signal }) : await saveComposerDocument(state, { signal: controller.signal }); if (result?.versionId) publishedVersion.value = result.versionId; status.value = `场景已保存并从主平台独立读回。${result?.sha256 ? `摘要 ${result.sha256}` : ''}${nativeMaterialNote.value}`; saveAsDialog.value = false; return true }
   catch (e) { error.value = failure(e); status.value = '保存未确认，当前内容保留；结果未知时禁止自动重发。'; return false } finally { busy.value = false }
@@ -359,14 +382,14 @@ async function save(asNew = false) {
 function beginPublish() {
   if (pendingProperties()) return
   if (closed) return
-  if (busy.value || unresolvedWrite.value || exportSourceLocked.value || readOnly.value || migration.value || state.session.mode !== 'draft'
+  if (busy.value || unresolvedWrite.value || exportSourceLocked.value || actorOperationLocked.value || readOnly.value || migration.value || state.session.mode !== 'draft'
       || !state.session.scenarioId || state.session.dirty) { error.value = '请先保存当前草稿并完成独立读回，再发布不可变版本。'; return }
   publishConfirm.value = true
 }
 async function publish() {
   if (pendingProperties()) return
   if (closed) return
-  if (busy.value || unresolvedWrite.value || exportSourceLocked.value || readOnly.value || migration.value || state.session.mode !== 'draft'
+  if (busy.value || unresolvedWrite.value || exportSourceLocked.value || actorOperationLocked.value || readOnly.value || migration.value || state.session.mode !== 'draft'
       || !state.session.scenarioId || state.session.dirty) { error.value = '当前草稿未保存或写入未确认，未发布版本。'; return }
   busy.value = true; error.value = ''
   try {
@@ -385,18 +408,18 @@ function beginExport() {
   exportDialog.value = true
 }
 function closeExport() { if (!exportOperation.value.pending) { exportDialog.value = false; exportOperation.value = { pending: false, unknown: false } } }
-function beginOpenPicker() { if (!busy.value && !unresolvedWrite.value && !exportSourceLocked.value) openPicker.value = true }
+function beginOpenPicker() { if (!busy.value && !unresolvedWrite.value && !exportSourceLocked.value && !actorOperationLocked.value) openPicker.value = true }
 async function open(value: { id: string; versionId?: string }, discard = false) {
   if (pendingProperties()) return false
-  if (busy.value || unresolvedWrite.value || exportSourceLocked.value) { error.value = '当前写入或导出作业未确认，不能切换场景；请先核对原目标。'; return false }
+  if (busy.value || unresolvedWrite.value || exportSourceLocked.value || actorOperationLocked.value) { error.value = '当前写入或导出作业未确认，不能切换场景；请先核对原目标。'; return false }
   if (state.session.dirty && !discard) { pendingOpen.value = value; return false }
   error.value = ''; busy.value = true
   try { await loadComposerDocument(state, value.id, { versionId: value.versionId, signal: controller.signal }); openPicker.value = false; pendingOpen.value = null; actorDialog.value = null; await resources(true); viewport.value?.fit(); status.value = state.session.readOnly ? '已打开只读版本或档案，原始内容保留。' : '已从主平台重开完整制作文档。'; return true }
   catch (e) { error.value = failure(e); return false } finally { busy.value = false }
 }
-function newScene(discard = false) { if (pendingProperties()) return; if (busy.value || unresolvedWrite.value || exportSourceLocked.value) { error.value = '当前写入或导出作业未确认，不能重置草稿；请先核对原目标。'; return } if (state.session.dirty && !discard) { confirmNew.value = true; return } resetComposer(state); publishedVersion.value = ''; confirmNew.value = false; error.value = ''; status.value = '已新建空白制作场景；未伪造道路或参与者。'; viewport.value?.cancel() }
-function startSaveAs() { if (busy.value || unresolvedWrite.value || exportSourceLocked.value) return; saveAsName.value = state.name; saveAsDialog.value = true }
-async function confirmSaveAs() { if (exportSourceLocked.value) return; try { if (state.session.readOnly) forkComposer(state); editScene(state, { fields: { name: saveAsName.value } }); await save(true) } catch (e) { error.value = failure(e) } }
+function newScene(discard = false) { if (pendingProperties()) return; if (busy.value || unresolvedWrite.value || exportSourceLocked.value || actorOperationLocked.value) { error.value = '当前写入或导出作业未确认，不能重置草稿；请先核对原目标。'; return } if (state.session.dirty && !discard) { confirmNew.value = true; return } resetComposer(state); publishedVersion.value = ''; confirmNew.value = false; error.value = ''; status.value = '已新建空白制作场景；未伪造道路或参与者。'; viewport.value?.cancel() }
+function startSaveAs() { if (busy.value || unresolvedWrite.value || exportSourceLocked.value || actorOperationLocked.value) return; saveAsName.value = state.name; saveAsDialog.value = true }
+async function confirmSaveAs() { if (exportSourceLocked.value || actorOperationLocked.value) return; try { if (state.session.readOnly) forkComposer(state); editScene(state, { fields: { name: saveAsName.value } }); await save(true) } catch (e) { error.value = failure(e) } }
 function check() { const issues = validateComposer(state); error.value = issues.join('；'); status.value = issues.length ? '制作文档尚有待处理项。' : '本地结构核验通过；保存时仍会执行服务端规范化与完整读回。' }
 function keys(event: KeyboardEvent) {
   if (event.key === 'Escape' && activeMenu.value) { event.preventDefault(); closeMenu(true); return }
@@ -409,13 +432,13 @@ function keys(event: KeyboardEvent) {
   else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && !migration.value) { event.preventDefault(); perform(() => copyActors(state, state.selectedIds)) }
   else if (event.key === 'Delete' && state.selectedIds.length && !migration.value) { event.preventDefault(); confirmRemove.value = true }
 }
-function beforeUnload(event: BeforeUnloadEvent) { if (state.session.dirty || inspectorPending.value || busy.value || unresolvedWrite.value || exportOperation.value.pending || exportDialog.value && exportOperation.value.unknown) { event.preventDefault(); event.returnValue = '' } }
+function beforeUnload(event: BeforeUnloadEvent) { if (actorOperationLocked.value || state.session.dirty || inspectorPending.value || busy.value || unresolvedWrite.value || exportOperation.value.pending || exportDialog.value && exportOperation.value.unknown) { event.preventDefault(); event.returnValue = '' } }
 onMounted(() => {
   void catalog.load(); window.addEventListener('keydown', keys); window.addEventListener('pointerdown', dismissMenu); window.addEventListener('beforeunload', beforeUnload)
   try { const target = sceneEntryTarget(window.location.search); if (target) { void receiveRoadTransfer(true); void open(target) } else void receiveRoadTransfer() }
   catch (e) { void receiveRoadTransfer(true); error.value = failure(e); status.value = '场景链接未打开，未选择替代场景。' }
 })
-onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leaveGuard.dispose(); resourceRevision++; transferRevision++; controller.abort(); transferController?.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('pointerdown', dismissMenu); window.removeEventListener('beforeunload', beforeUnload) })
+onBeforeUnmount(() => { closed = true; actorApplyController?.abort(); cancelRoadDrop(); cancelActorDrop(); leaveGuard.dispose(); resourceRevision++; transferRevision++; controller.abort(); transferController?.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('pointerdown', dismissMenu); window.removeEventListener('beforeunload', beforeUnload) })
 </script>
 <template>
   <main class="composer" :class="{ 'objects-collapsed': objectsCollapsed, 'timeline-expanded': timelineExpanded }" data-testid="scene-composer">
@@ -482,7 +505,7 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
     </section>
     <ScriptTemplatePicker v-if="templatePicker" :template="templatePicker" :road="roadPreview" :assets="catalog.assets.value" :duration="state.durationS" :has-actors="!!state.actors.length" @close="templatePicker=null" @install="applyTemplate"/>
     <footer class="status floating"><span>{{ visibleError||status }}</span><button v-if="error" @click="error=''" aria-label="关闭编排错误">×</button><details v-if="state.session.scenarioId" class="storage-proof" aria-label="场景保存发布读回"><summary>保存与发布身份</summary><div><p>场景 ID：{{ state.session.scenarioId }}</p><p>已保存草稿摘要：{{ state.session.baseSha256 }}</p><p>{{ state.session.versionId?'只读打开的发布版本：':'最近确认发布读回：' }}{{ state.session.versionId||publishedVersion||'本页尚无已确认发布编号' }}</p><p v-if="state.session.dirty">当前有未保存修改，不能据最近发布版本声称本草稿已发布。</p><p>{{ nativeMaterialNote }}</p></div></details><small>制作编辑预览 · 未执行 CARLA · {{ state.road?(state.road.source==='opendrive'?'已绑定核验道路':'内置地图引用'):'道路未绑定' }}</small></footer>
-    <ActorEditorDialog v-if="actorDialog" :actor="actorDialog" :actors="rows" :readonly="readOnly||unresolvedWrite" :error="actorError" @close="actorDialog=null" @apply="applyActor"/>
+    <ActorEditorDialog v-if="actorDialog" :actor="actorDialog" :actors="rows" :native-dynamics="!migration && nativeDocument(state) && 'assetDigest' in actorDialog && nativeReference(actorDialog as SceneActor)" :readonly="readOnly||unresolvedWrite||busy||exportSourceLocked" :applying="actorApplying" :error="actorError" @operation-state="actorOperation=$event" @close="closeActor" @apply="applyActor"/>
     <SceneSettingsDialog v-if="settings" :value="migration?{name:state.session.migrationDraft?.name,description:state.session.migrationDraft?.description,environment:state.session.migrationDraft?.environment,durationS:state.session.migrationDraft?.durationS}:{name:state.name,description:state.description,environment:state.environment,durationS:state.durationS}" :road="migration?state.session.migrationDraft?.road??null:state.road" :road-ids="roadPreview?.roads.map(road=>road.id)||[]" :readonly="readOnly||unresolvedWrite" :busy="busy" :error="settingsError" @close="settings=false;settingsError=''" @apply="applySettings"/>
     <SceneRoadPicker v-if="roadPicker" @close="roadPicker=false" @bind="bindRoad" @native="useNativeRoad"/>
     <AssetSelectionDialog v-if="assetPicker" :assets="catalog.assets.value" :title="bindingTarget?'显式绑定资产版本':'添加场景对象'" :role="bindingTarget?selected?.role:undefined" :loading="catalog.loading.value" :error="assetError||catalog.error.value" @close="assetPicker=false" @refresh="catalog.load()" :native-disabled="migration" @choose="useAsset" @native="useNativeAsset"/>
@@ -491,7 +514,7 @@ onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leav
     <SourceModelLibrary v-if="sourceDialog" read-only @close="sourceDialog=false"/>
     <SceneExportDialog v-if="exportDialog&&state.session.scenarioId" :scenario-id="state.session.scenarioId" :version-id="state.session.versionId||publishedVersion||undefined" :dirty="state.session.dirty" @close="closeExport" @operation-state="exportOperation=$event"/>
     <div v-if="publishConfirm" class="scrim"><section ref="publishHost" class="small-dialog floating" role="dialog" aria-modal="true" aria-labelledby="publish-title" tabindex="-1" @keydown="publishKeys"><h2 id="publish-title">发布当前已保存草稿</h2><p>将在主平台创建不可变版本，并按基线条件核对和独立读回。发布不会启动仿真，也不会代表模型或生产验收通过。</p><p v-if="error" class="warning" role="alert">{{ error }}</p><div class="dialog-actions"><button :disabled="busy" @click="publishConfirm=false">取消</button><button class="primary" :disabled="busy||unresolvedWrite||state.session.dirty" @click="publish">发布并读回版本</button></div></section></div>
-    <SceneLeaveDialog v-if="leavePrompt" :prompt="leavePrompt" :busy="busy||exportOperation.pending" :unknown="unresolvedWrite||exportDialog&&exportOperation.unknown" :can-save="canSave" @choose="leaveGuard.choose"/>
+    <SceneLeaveDialog v-if="leavePrompt" :prompt="leavePrompt" :busy="busy||exportOperation.pending||actorApplying||actorOperation.pending" :unknown="unresolvedWrite||actorOperation.unknown||exportDialog&&exportOperation.unknown" :can-save="canSave" @choose="leaveGuard.choose"/>
     <div v-if="pendingOpen||confirmNew||confirmRemove||saveAsDialog||showOriginal" class="scrim" @keydown.esc="pendingOpen=null;confirmNew=false;confirmRemove=false;saveAsDialog=false;showOriginal=false"><section class="small-dialog floating" :class="{original:showOriginal}" role="dialog" aria-modal="true"><template v-if="pendingOpen||confirmNew"><h2>当前有未保存修改</h2><p>打开或新建会放弃当前编辑内容。当前内容尚未写回主平台。</p><div class="dialog-actions"><button @click="pendingOpen=null;confirmNew=false">继续编辑</button><button class="danger" @click="pendingOpen?open(pendingOpen,true):newScene(true)">放弃并继续</button></div></template><template v-else-if="confirmRemove"><h2>删除所选对象</h2><p>将删除 {{ state.selectedIds.length }} 个所选对象。主车和仍被其他动作引用的对象会由模型保护，失败不会局部删除。</p><div class="dialog-actions"><button @click="confirmRemove=false">取消</button><button class="danger" @click="perform(()=>removeActors(state,state.selectedIds),'所选对象已删除，可撤销。');confirmRemove=false">删除</button></div></template><template v-else-if="saveAsDialog"><h2>另存为新场景</h2><p>主平台生成新的场景身份；当前版本和历史档案保持不变。</p><label>新场景名称<input v-model="saveAsName" maxlength="256"/></label><p v-if="['legacy','native'].includes(state.session.mode)" class="warning">此档案尚未完成逐项解析，不能直接另存为完整制作场景。</p><div class="dialog-actions"><button @click="saveAsDialog=false">取消</button><button class="primary" @click="confirmSaveAs" :disabled="busy||!saveAsName.trim()||['legacy','native'].includes(state.session.mode)">另存并读回</button></div></template><template v-else><h2>原始档案与待处理项</h2><p v-for="(warning,index) in state.session.warnings" :key="index" class="warning">{{ warning }}</p><pre>{{ JSON.stringify(state.session.originalSnapshot,null,2) }}</pre><div class="dialog-actions"><button @click="showOriginal=false">关闭</button></div></template></section></div>
   </main>
 </template>

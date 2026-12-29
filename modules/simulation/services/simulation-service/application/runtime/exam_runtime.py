@@ -25,7 +25,7 @@ from .authoring_transaction import AuthoringTransaction, role_name
 from .authoring_run_contract_v1 import validate_authoring_plan as validate_authoring_plan_v1
 from .authoring_run_contract_v2 import validate_authoring_plan as validate_authoring_plan_v2
 from .actor_scheduler import ActorScheduler
-from .official_scene_contract import PLAN_SCHEMA as OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMA, validate_official_scene_plan
+from .official_scene_contract import PLAN_SCHEMA as OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMAS, OFFICIAL_PLAN_SCHEMAS, validate_official_scene_plan
 from .official_native_source import capture_native_source, verify_official_source
 from .cloud_exam_runtime import CloudExamRouter
 from .native_source_ready import ready_native_snapshot
@@ -135,7 +135,7 @@ def validate_exam_plan(plan):
     authored = scenario.get("authoringPlan")
     if not isinstance(authored,dict):
         raise ValueError("immutable published authoringPlan required; arbitrary blueprint plans are not admitted")
-    official = authored.get("schemaVersion") in {OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMA}
+    official = authored.get("schemaVersion") in OFFICIAL_PLAN_SCHEMAS
     authored = (validate_official_scene_plan(authored) if official else
                 validate_authoring_plan_v2(authored) if authored.get("schemaVersion")=="aw-hil.authoring-plan/2"
                 else validate_authoring_plan_v1(authored))
@@ -143,7 +143,7 @@ def validate_exam_plan(plan):
     if (scenario["versionId"]!=authored["scenarioVersionId"] or scenario.get("mapSha256")!=road_sha
             or scenario.get("script")!=authored["document"].get("script")):
         raise ValueError("exam scenario version, road or script differs from immutable authoring plan")
-    if (plan["mode"] == "cloud-four") != (authored.get("schemaVersion") == FOUR_PLAN_SCHEMA):
+    if (plan["mode"] == "cloud-four") != (authored.get("schemaVersion") in FOUR_PLAN_SCHEMAS):
         raise ValueError("cloud-four requires its independent four-VUT official plan; single-vehicle plans cannot substitute")
     controlled_ids = plan.get("testedVehicleIds", [actor["id"] for actor in scenario["actors"] if actor.get("role") == "ego"])
     if plan["mode"] == "cloud-four" and controlled_ids != authored["testedVehicleIds"]:
@@ -337,7 +337,7 @@ class ExamRuntime:
                 raise ValueError("native map differs from immutable scenario; explicit preparation required")
             if hashlib.sha256(native_map.to_opendrive().encode("utf8")).hexdigest() != plan["scenario"].get("mapSha256"):
                 raise ValueError("frozen road bytes differ from current native map")
-            if plan["scenario"]["authoringPlan"]["schemaVersion"] in {OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMA}:
+            if plan["scenario"]["authoringPlan"]["schemaVersion"] in OFFICIAL_PLAN_SCHEMAS:
                 verify_official_source(plan["scenario"]["authoringPlan"], self.world, self.native_version)
             # A gateway-owned realtime ego/camera is still outside this exam's
             # immutable creation transaction. Never exempt it and spawn a

@@ -8,6 +8,10 @@ export interface SceneExecutionReadiness {
   sourceKind?: string; closureSha256?: string; actorCount?: number; productionAccepted: false
   assetReferences?: Array<{ id: string; assetId: string; assetVersion: number; kind: string }>
 }
+export interface OfficialSceneRecord {
+  id: string; scenarioId: string; versionId: string; name: string; sourceKind: string; sha256: string
+  plan: Record<string, unknown>; productionAccepted: false
+}
 export interface ExamArchiveManifest {
   contractVersion: 'aw-hil.exam-archive-manifest/1'; runId: string; sealSha256: string; frameCount: number
   archive: Record<string, unknown>; productionAccepted: false
@@ -20,6 +24,7 @@ export const examApi = {
   nativeSource: (signal?: AbortSignal) => boundedRequest<NativeExamSource>(BASE + '/native-source', {}, signal),
   nativeAssets: async (signal?: AbortSignal) => checkedNativeExamCatalog(await boundedRequest<NativeExamAssetCatalog>('/api/v1/resources/actor-assets/native-source', {}, signal, 15000)),
   officialScenes: (signal?: AbortSignal) => boundedRequest<{ scenarios: Array<{ id: string; versionId: string; name: string }> }>(BASE + '/official-scenes', {}, signal),
+  officialScene: (id: string, versionId: string, signal?: AbortSignal) => boundedRequest<OfficialSceneRecord>(BASE + '/official-scenes/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(versionId), {}, signal),
   publishOfficial: (document: unknown, signal?: AbortSignal, testedVehicleIds?: string[]) => boundedRequest<{ id: string; versionId: string; name: string; sha256: string }>(BASE + '/official-scenes', json({ document, ...(testedVehicleIds ? { testedVehicleIds } : {}) }), signal),
   metrics: (signal?: AbortSignal) => boundedRequest<{ metrics: Record<string, Record<string, { unit: string; operator: string }>> }>(BASE + '/metric-catalog', {}, signal),
   catalog: (signal?: AbortSignal) => boundedRequest<{ inputs: InputDefinition[] }>(BASE + '/input-catalog', {}, signal),

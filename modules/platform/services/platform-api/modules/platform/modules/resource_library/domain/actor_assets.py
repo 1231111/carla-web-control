@@ -128,6 +128,19 @@ def resolve_vehicle_dynamics(resources, reference, blueprint):
     return digest
 
 
+def freeze_vehicle_dynamics(resources, reference, blueprint):
+    """Copy an authoritative exact profile for an immutable execution plan."""
+    digest = resolve_vehicle_dynamics(resources, reference, blueprint)
+    resource = resources[reference['resourceId']]
+    selected = next(row for row in [resource, *resource.get('history', [])]
+                    if isinstance(row, dict) and type(row.get('version')) is int
+                    and row['version'] == reference['resourceVersion'])
+    config = copy.deepcopy(selected['config'])
+    validate_dynamics_profile(config, enforce_capability=True)
+    return {'resourceId': reference['resourceId'], 'resourceVersion': reference['resourceVersion'],
+            'configSha256': digest, 'config': config}
+
+
 def referenced_dynamics_versions(resources, scenarios, scenario_versions, resource_id):
     """All pinned asset and scene versions, including retired/history records."""
     output = []
@@ -490,6 +503,10 @@ class ActorAssetRegistry:
                 refs=validate_native_editor_document(doc,native_source if verify_files else None,
                     custom_asset_ids=self.registered_asset_ids())
             except ValueError as exc: raise AssetError(409,str(exc)) from exc
+            if verify_files:
+                for actor in refs['nativeActors']:
+                    if actor.get('dynamicsProfile') is not None:
+                        resolve_vehicle_dynamics(self.resources, actor['dynamicsProfile'], actor['blueprintId'])
             actors=refs['customActors']
         elif any(str(actor.get('assetId','')).startswith(NATIVE_ASSET_PREFIX) for actor in actors):
             raise AssetError(409,'native_editor_provenance：原生引用必须绑定显式原生编辑来源及完整目录摘要')

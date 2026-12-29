@@ -21,6 +21,7 @@ async function refresh() {
   finally { if (current === revision) loading.value = false }
 }
 function choose(event: Event) {
+  if (props.disabled || loading.value) return
   const value = (event.target as HTMLSelectElement).value
   const row = choices.value.find(row => key(row) === value && row.blueprintId === props.blueprintId)
   if (!value) { emit('update:modelValue', undefined); return }

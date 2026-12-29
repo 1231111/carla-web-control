@@ -7,6 +7,7 @@ import type { ContentJob, ModelingCarlaContent } from './modelingCarla'
 import { asset as baseAsset } from './sceneViewport.fixture'
 
 const calls = vi.hoisted(() => ({ draft: vi.fn(), drafts: vi.fn(), specs: vi.fn(), update: vi.fn(), submit: vi.fn(), operation: vi.fn(),
+  dynamicsMounted: vi.fn(),
   contentRead: vi.fn(), contentStart: vi.fn(), contentCancel: vi.fn(), asset: vi.fn(),
   push: vi.fn(), replace: vi.fn(), identity: vi.fn(), modelGlb: vi.fn(), route: null as any,
   leave: [] as Array<(to: {fullPath: string}) => Promise<boolean>>, updateRoute: [] as Array<(to: {fullPath: string}, from: {fullPath: string}) => Promise<boolean>> }))
@@ -17,7 +18,10 @@ vi.mock('./editorIdentity', () => ({ editorIdentityRequest: calls.identity }))
 vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset }))
 vi.mock('./modelingCarla', async original => ({ ...await original<typeof import('./modelingCarla')>(), modelingCarlaApi: {
   read: calls.contentRead, start: calls.contentStart, cancel: calls.contentCancel } }))
-vi.mock('./ModelingDynamicsPanel.vue', () => ({ default: { render: () => null } }))
+vi.mock('./ModelingDynamicsPanel.vue', async () => {
+  const { getCurrentInstance } = await import('vue')
+  return { default: { setup() { calls.dynamicsMounted(getCurrentInstance()?.vnode.key); return () => null } } }
+})
 vi.mock('./SceneLeaveDialog.vue', () => ({ default: { props: ['prompt', 'busy', 'unknown', 'canSave'], emits: ['choose'], render: () => null } }))
 vi.mock('vue-router', () => ({ useRoute: () => calls.route, useRouter: () => ({ push: calls.push, replace: calls.replace }),
   onBeforeRouteLeave: (hook: typeof calls.leave[number]) => calls.leave.push(hook), onBeforeRouteUpdate: (hook: typeof calls.updateRoute[number]) => calls.updateRoute.push(hook) }))
@@ -70,6 +74,19 @@ afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlob
 async function mount() { const root = node('root'), app = renderer.createApp(ModelingWorkbench); app.mount(root); apps.push(app); await settle(); return root }
 
 describe('modeling workbench actual component transactions', () => {
+  it('切换两个相同动力学配置的车辆草稿时重建面板，不沿用参考选择', async () => {
+    calls.specs.mockResolvedValue({ types: { vehicle: { label: '车辆', color: true, animation: false, params: {} } },
+      dynamics: {}, blender: { available: true, version: 'test' }, carlaImport: { detail: '未接入' } })
+    calls.draft.mockImplementation(async (id: string) => ({ ...draft(id), type: 'vehicle', typeLabel: '车辆',
+      dynamics: { targetCarlaVersion: '1.0', source: '', params: {}, referenceProfile: null } }))
+    await mount()
+    expect(calls.dynamicsMounted).toHaveBeenLastCalledWith('draft-a')
+    const count = calls.dynamicsMounted.mock.calls.length
+    calls.route.query = { draftId: 'draft-b' }; calls.route.fullPath = '/modeling?draftId=draft-b'; await settle()
+    // Selection temporarily clears current while the exact next draft loads.
+    expect(calls.dynamicsMounted.mock.calls.slice(count)).toContainEqual(['draft-b'])
+    expect(calls.dynamicsMounted).toHaveBeenLastCalledWith('draft-b')
+  })
   it('车辆新建链接预选真实建模类型，不要求原件或许可证，也不自动创建草稿', async () => {
     calls.route.query = { type: 'vehicle' }; calls.route.fullPath = '/modeling?type=vehicle'
     calls.specs.mockResolvedValue({ types: { vehicle: { label: '车辆', color: true, animation: false,

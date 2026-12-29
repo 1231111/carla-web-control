@@ -1,0 +1,23 @@
+{
+  "exitCode": 1,
+  "rejectedForLock": true,
+  "before": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "5173": [],
+    "8010": [],
+    "8000": [],
+    "8001": [],
+    "18101": [],
+    "18102": [],
+    "18107": [],
+    "18106": [
+      25264
+    ]
+  },
+  "note": "First startup continues independently; this attempt must not reach service capture/stop."
+}

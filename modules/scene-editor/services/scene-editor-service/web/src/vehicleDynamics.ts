@@ -24,6 +24,7 @@ export class VehicleDynamicsFailure extends Error {
   constructor(message: string, public outcomeUnknown = false) { super(message); this.name = 'VehicleDynamicsFailure' }
 }
 export const wheelPositions = { FL: '左前轮', FR: '右前轮', RL: '左后轮', RR: '右后轮' } as const
+export const dynamicsVectorFields = ['centerOfMassM', 'inertiaTensorScale'] as const
 const base = '/api/v1/scene-editor/vehicle-dynamics', contract = 'aw-hil.vehicle-dynamics/1'
 const models: Record<string, string> = { 'vehicle.tesla.model3': 'tesla-model3', 'vehicle.nissan.patrol': 'nissan-patrol' }
 const id = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/, hash = /^[a-f0-9]{64}$/
@@ -51,8 +52,8 @@ export function dynamicsDraftFromProfile(profile: VehicleDynamicsProfile): Dynam
   Object.assign(result, { name: profile.name, model: profile.config.model, targetCarlaVersion: native.targetCarlaVersion ?? '', source: native.source })
   const params = native.schemaVersion === 'aw-hil.native-mass/1' ? { massKg: native.massKg } : native.params!
   for (const [key, value] of Object.entries(params)) {
-    if (key === 'centerOfMassM') {
-      for (const [axis, number] of Object.entries(value as Record<string, unknown>)) { result.values[`centerOfMassM.${axis}`] = number; result.enabled[`centerOfMassM.${axis}`] = true }
+    if (dynamicsVectorFields.some(field => field === key)) {
+      for (const [axis, number] of Object.entries(value as Record<string, unknown>)) { result.values[`${key}.${axis}`] = number; result.enabled[`${key}.${axis}`] = true }
     } else if (key === 'wheels') {
       for (const wheel of value as Record<string, unknown>[]) for (const [field, number] of Object.entries(wheel)) if (field !== 'position') {
         const path = `wheels.${wheel.position}.${field}`; result.values[path] = copyParameterValue(number); result.enabled[path] = true
@@ -62,7 +63,7 @@ export function dynamicsDraftFromProfile(profile: VehicleDynamicsProfile): Dynam
   return result
 }
 export function fieldCapability(matrix: VehicleDynamicsCapabilities | null, path: string, target: string) {
-  const key = path.startsWith('centerOfMassM.') ? 'centerOfMassM' : path.replace(/^wheels\.(FL|FR|RL|RR)\./, 'wheels.')
+  const key = dynamicsVectorFields.find(field => path.startsWith(field + '.')) ?? path.replace(/^wheels\.(FL|FR|RL|RR)\./, 'wheels.')
   return matrix?.parameters.find(row => row.key === key)?.versions[target]
 }
 export function buildDynamicsConfig(draft: DynamicsDraft, matrix: VehicleDynamicsCapabilities | null): NativeDynamicsConfig {
@@ -85,9 +86,11 @@ export function buildDynamicsConfig(draft: DynamicsDraft, matrix: VehicleDynamic
       requireValue(Array.isArray(value) && value.length > 0 && value.every(n => typeof n === 'number' && Number.isFinite(n)
         && (path === 'forwardGearRatios' ? n > 0 : n < 0)), `${path} 须填写有效的挡位齿比，倒挡使用负值`)
     } else requireValue(typeof value === 'number' && Number.isFinite(value), `${path} 须填写有限数值，不能留空`)
-    if (path.startsWith('centerOfMassM.')) {
-      const axis = path.slice('centerOfMassM.'.length); requireValue(['x', 'y', 'z'].includes(axis), '重心轴无效')
-      ;(params.centerOfMassM ??= {})[axis] = value
+    const vector = dynamicsVectorFields.find(field => path.startsWith(field + '.'))
+    if (vector) {
+      const axis = path.slice(vector.length + 1); requireValue(['x', 'y', 'z'].includes(axis), '向量轴无效')
+      if (vector === 'inertiaTensorScale') requireValue(typeof value === 'number' && value > 0, '惯量缩放轴须为正无量纲比例')
+      ;(params[vector] ??= {})[axis] = value
     } else if (path.startsWith('wheels.')) {
       const [, position, field] = path.split('.')
       requireValue(Object.prototype.hasOwnProperty.call(wheelPositions, position!) && !!field, '车轮位置无效')
@@ -95,6 +98,7 @@ export function buildDynamicsConfig(draft: DynamicsDraft, matrix: VehicleDynamic
       wheels.get(position!)![field!] = copyParameterValue(value)
     } else params[path] = copyParameterValue(value)
   }
+  if (params.inertiaTensorScale) requireValue(['x', 'y', 'z'].every(axis => Object.prototype.hasOwnProperty.call(params.inertiaTensorScale, axis)), '惯量缩放须明确填写完整的 X、Y、Z 轴')
   if (wheels.size) params.wheels = [...wheels.values()]
   return { model: draft.model, nativePhysics: { schemaVersion: 'aw-hil.native-dynamics/2', blueprintId: draft.blueprintId,
     targetCarlaVersion: draft.targetCarlaVersion, source: draft.source, params } }
@@ -120,7 +124,7 @@ async function request(path: string, signal?: AbortSignal, init: RequestInit = {
     throw new VehicleDynamicsFailure(unknown ? '动力学写入结果未知，请查询主平台后再操作，禁止自动重发' : '动力学服务未连接、已取消、超时或回执超限', unknown)
   }
 }
-function profile(value: unknown): VehicleDynamicsProfile {
+export function validateVehicleDynamicsProfile(value: unknown): VehicleDynamicsProfile {
   requireValue(object(value), '动力学资源回执不是对象')
   const ref = validateDynamicsProfileRef({ resourceId: value.resourceId, resourceVersion: value.resourceVersion, resourceType: value.resourceType })
   requireValue(typeof value.name === 'string' && !!value.name.trim() && typeof value.blueprintId === 'string' && object(value.config)
@@ -134,10 +138,10 @@ function profile(value: unknown): VehicleDynamicsProfile {
 export async function loadVehicleDynamics(signal?: AbortSignal): Promise<VehicleDynamicsProfile[]> {
   const data = await request('', signal)
   requireValue(Array.isArray(data.profiles), '动力学列表回执不完整')
-  return data.profiles.map(profile)
+  return data.profiles.map(validateVehicleDynamicsProfile)
 }
 export async function readVehicleDynamics(ref: DynamicsProfileRef, signal?: AbortSignal): Promise<VehicleDynamicsProfile> {
-  const valid = validateDynamicsProfileRef({ resourceId: ref.resourceId, resourceVersion: ref.resourceVersion, resourceType: ref.resourceType }), value = profile(await request(`/${encodeURIComponent(valid.resourceId)}/versions/${valid.resourceVersion}`, signal))
+  const valid = validateDynamicsProfileRef({ resourceId: ref.resourceId, resourceVersion: ref.resourceVersion, resourceType: ref.resourceType }), value = validateVehicleDynamicsProfile(await request(`/${encodeURIComponent(valid.resourceId)}/versions/${valid.resourceVersion}`, signal))
   requireValue(value.resourceId === valid.resourceId && value.resourceVersion === valid.resourceVersion, '动力学读回返回了其他资源或版本')
   return value
 }
@@ -160,7 +164,7 @@ export async function saveVehicleDynamics(name: string, config: NativeDynamicsCo
     { method: previous ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }, true)
   try {
     requireValue(saved.storageVerified === true, '动力学写入未确认持久化')
-    const target = profile(saved), readback = await readVehicleDynamics(target, signal)
+    const target = validateVehicleDynamicsProfile(saved), readback = await readVehicleDynamics(target, signal)
     requireValue((!previous || target.resourceId === previous.resourceId && target.resourceVersion === previous.resourceVersion + 1)
       && readback.blueprintId === config.nativePhysics.blueprintId && same(readback.config, config) && readback.name === name
       && target.sha256 === readback.sha256, '动力学独立读回与提交内容不一致')

@@ -6,7 +6,17 @@
 .\start_all.bat --carla-version 1.0
 ```
 
-默认打开 [AI 考试](http://127.0.0.1:5173/ai-exam)。不指定版本时交互选择 CARLA 1.0 或 0.9.16；已运行的同版原生引擎可复用。启动器不创建考试任务、Run、主车、参与者或实时观察相机。正式 Run 的车辆和传感器由考试运行时在显式启动后创建，并按同一份冻结场景管理和清理。
+默认打开 [AI 考试](http://127.0.0.1:5173/ai-exam)。每次普通启动先结束八个旧应用服务再启动当前版本，完整编排直接位于仓库根 `start_all.bat`；CARLA及Redis保留。旧 `deploy/windows/start_all.py` 和 `restart_services.ps1` 删除，不再用 Python 或 PowerShell 总入口转委派。CARLA 1.0 / 0.9.16 的原安装包、对应 SDK、渲染参数和选择/偏好规则保持；已运行的原生引擎须先精确辨识版本。启动器不创建考试任务、Run、主车、参与者或实时观察相机。正式Run的车辆和传感器仍由考试运行时在显式启动后创建并清理。
+
+本轮根 BAT 的源码与定向测试已完成，现场验证及未验证边界见[本轮报告](../../docs/verification/bat-startup-20261228/report.md)。旧两轮重启报告仅保留其历史实现范围；`productionAccepted=false` 与业务验收结论保持。
+
+## 根 BAT 与 helper 边界
+
+根 BAT 直接控制参数分支、互斥、停止顺序、进程退出/端口释放、依赖准备顺序、实际启动命令、就绪检查、超时和失败退出、日志及浏览器入口。允许内联 PowerShell 执行一个 PID/创建时间核对、固定进程结束或端口查询等 Windows 操作；不允许再把整组服务编排封装到 PowerShell。Python helper 只负责现有配置/凭据/依赖准备、一次业务请求或只读探测，不调用它们的服务启动/保证就绪循环。
+
+启动期间由一段内嵌 PowerShell 持有 Windows 字节范围锁并重入同一个 BAT；它只持锁和等待，异常退出由系统释放锁，不成为独立服务。参数分支、服务顺序与超时仍在 BAT。`--check` 的原生探测使用 `persist=False`，不生成配置或探测回执。
+
+`carla_gateway.prepare_client` 只准备对应版本 SDK 和依赖，仍使用 `carla-python/<版本族>/Scripts/python.exe`；`batch_configuration` 只返回所选安装目录、精确 SDK Python、引擎命令参数和渲染档位等公开元数据。`probe_native` 通过该 SDK 的一次短命 Python 读取真实世界 ID、同步模式和 Actor 数量，结果写 `carla-native-probe.json`；失败记录 `ready=false` 并令 BAT 处理失败，不能沿用旧成功记录。该探测不 tick、不造 Actor、不改世界设置；同步世界如实记录，不冒称空闲。
 
 ## 启动内容
 
@@ -19,7 +29,7 @@
 | 主平台前端 | 5173 | `apps/sim-workstation` 的 Vite 开发入口 |
 | 独立场景编辑器 | 8010 | `modules/scene-editor/services/scene-editor-service` |
 | 算法考试服务 | 18101 | `modules/algorithm_center/services/algorithm-service/main.py` |
-| 云控服务 | 18102 | `modules/cloud_control/services/cloud-control-service/main.py` |
+| 云控服务 | 18102 | `modules/cloud_control/services/cloud-control-service` 中 `-m aw_cloud_control.cluster_api` |
 | 考试归档服务 | 18106 | `modules/data_storage/services/archive-service/main.py` |
 | HIL 网关 | 18107 | `modules/hil_gateway/services/hil-gateway/main.py` |
 
@@ -35,12 +45,16 @@ HIL API 就绪只表示网关可用。没有登记并通过实际供电、心跳
 
 - `exam-services/venvs/{algorithm,archive,cloud,hil}`：四个独立 Python 环境。
 - `exam-services/security`：本机 CA、各服务/客户端证书、独立令牌及完整性清单。私钥和令牌保留在当前 Windows 用户受保护 ACL 下，不复制进仓库或浏览器。
-- `exam-services` 中的准备、依赖和进程记录：保存源码、依赖、凭据摘要与实际进程身份，用于核对重复启动。
-- `logs`：`exam-algorithm.log`、`exam-archive.log`、`exam-cloud.log`、`exam-hil.log` 及网关、平台、前端、编辑器日志。
+- `exam-services` 中的准备、依赖和进程记录：保存源码、依赖、凭据摘要与实际进程身份，用于核对当前配置和每次先停后启。
+- `logs`：`algorithm.log`、`archive.log`、`cloud.log`、`hil.log`、`gateway.log`、`management.log`、`workstation.log`、`scene-editor.log`。旧 `exam-*.log` 历史日志保留。
 
 启动器生成并注入平台、仿真、算法各自需要的端点和凭据文件路径，无需手工拼装本机考试服务 `.env`。工程内 `config/service.env.example` 是独立部署参考，不会自动读取。用户登录仍使用已有平台身份及 Redis 会话；服务间 mTLS 凭据不是登录密码。已有本机身份的配置与领取见 [LOCAL_IDENTITY.md](LOCAL_IDENTITY.md)。
 
-证书、令牌、源码或依赖发生变化，或端口被未登记进程占用时，启动器拒绝把旧实例当作当前配置复用，不自动结束未知进程或轮换凭据。维护者须先核对无活动 Run 和在途写入，再对对应进程安排重载。凭据损坏、即将过期或 ACL 异常不会自动覆盖。
+源码或依赖改变、旧进程记录/配置不一致、固定服务端口已有旧listener时，普通启动按用户明确要求先结束这些旧服务，再生成当前准备/进程记录，不再要求手工处理。停止范围仅上表八个应用服务端口，核实时PID/创建时间，等待进程退出和端口释放；不按进程名全杀，也不追杀竞争中新出现的监听者。`--check`、`--help`、`carla-only`不执行此流程。凭据损坏、即将过期或ACL异常仍不自动覆盖或轮换。
+
+本轮普通启动在停止服务前只读核验既有执行密钥与 mTLS 包；缺失也明确失败，不隐式生成。首次部署需先由操作员完成既有身份与服务凭据配置。显式选择不同 CARLA 版本须通过原安装/SDK/世界/进程身份和空闲预留门禁，普通同版本重启不停止引擎；跨版本实际切换及工作站带车恢复不包含在本轮两次空闲启动的实测结论中。
+
+根 BAT 的重启顺序先关闭前端/编辑器/平台入口，保持仿真依赖存活，尝试通过现考试协议停止当前Run并核对真实清理、世界恢复及持久seal/release；再结束仿真与依赖服务。若旧网关不可认证、无响应或超时，按用户要求仍结束服务，但记录`forced-unconfirmed`及待对账，不声称原生清理成功，旧持久占用和原生残留不被删除或伪造成已释放。新正式Run依旧受原门禁限制。本机运行目录的`last-gateway-drain.json`和`last-service-restart.json`记录结果，无密钥；源码仓库不保存这些运行状态。
 
 ## 启动故障定位
 

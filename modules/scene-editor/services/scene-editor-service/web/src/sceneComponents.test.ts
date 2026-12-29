@@ -6,7 +6,7 @@ import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
-import { acknowledgeComposerSave, snapshot, editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+import { acknowledgeComposerSave, addNativeActor, bindNativeRoad, composerDraft, snapshot, editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
 import { nativeCatalogFixture } from './nativeAssets.fixture'
 import { ROAD_DRAG_MIME } from './roadDragTransfer'
 import { ACTOR_DRAG_MIME } from './actorDragTransfer'
@@ -632,6 +632,67 @@ describe('道路制作结果进入新版画布', () => {
   })
 })
 afterEach(() => { mounted.splice(0).forEach(app => app.unmount()); vi.clearAllMocks(); vi.unstubAllGlobals() })
+describe('原生车辆在场景中显式设计动力学', () => {
+  const profile = { resourceId: 'ui-native-dynamics', resourceVersion: 2, resourceType: 'vehicle' as const, name: '软件UI动力学夹具', blueprintId: 'vehicle.tesla.model3', sha256: '8'.repeat(64),
+    config: { model: 'tesla-model3', nativePhysics: { schemaVersion: 'aw-hil.native-dynamics/2', blueprintId: 'vehicle.tesla.model3', targetCarlaVersion: '1.0', source: '软件UI测试，不是真机参数', params: { massKg: 1810 } } } }
+  const response = (data: unknown) => new Response(JSON.stringify({ code: 0, contract: 'aw-hil.vehicle-dynamics/1', data }), { headers: { 'content-type': 'application/json' } })
+  async function nativeEditor(exact?: () => Promise<Response>) {
+    let state!: ComposerState
+    const catalog = nativeCatalogFixture(); catalog.assets[0]!.blueprintId = profile.blueprintId; catalog.source.blueprints[0]!.id = profile.blueprintId
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; bindNativeRoad(state, catalog, .4); addNativeActor(state, catalog, catalog.assets[0]!, 'ego', 7); return null })
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/vehicle-dynamics')) return response({ profiles: [profile] })
+      if (path.endsWith('/ui-native-dynamics/versions/2')) return exact ? exact() : response(profile)
+      throw new Error('Unexpected software UI request ' + path)
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const root = mount(SceneComposer, {}); await settle()
+    await click(root, '编辑对象'); all(root, 'button').find(row => text(row).startsWith('资产详情'))!.props.onClick(); await nextTick(); await settle()
+    return { root, state, fetcher }
+  }
+  async function chooseProfile(root: Node) {
+    await vi.waitFor(() => expect(all(root, 'select').find(row => row.props['aria-label'] === '动力学档案版本')?.props.disabled).toBe(false))
+    all(root, 'select').find(row => row.props['aria-label'] === '动力学档案版本')!.props.onChange({ target: { value: 'ui-native-dynamics@2' } }); await settle()
+  }
+  it('实际选择仅编辑副本，取消不改场景，应用前独立读回后才进入同一命令历史', async () => {
+    const { root, state, fetcher } = await nativeEditor(), before = composerDraft(state), history = state.undo.length
+    await chooseProfile(root)
+    expect(composerDraft(state)).toEqual(before)
+    await click(root, '取消'); expect(composerDraft(state)).toEqual(before); expect(state.undo).toHaveLength(history)
+    await click(root, '编辑对象'); all(root, 'button').find(row => text(row).startsWith('资产详情'))!.props.onClick(); await nextTick(); await chooseProfile(root)
+    const reads = fetcher.mock.calls.length
+    await click(root, '应用修改'); await vi.waitFor(() => expect(state.actors[0]!.dynamicsProfile?.resourceVersion).toBe(2))
+    expect(fetcher.mock.calls.length).toBeGreaterThan(reads)
+    expect(fetcher.mock.lastCall![0]).toBe('/api/v1/scene-editor/vehicle-dynamics/ui-native-dynamics/versions/2')
+    expect(state.undo).toHaveLength(history + 1)
+    expect(state.undo.at(-1)?.label).toBe('actor.native-dynamics')
+    expect(state.actors[0]!.dynamicsProfile).toEqual({ resourceId: 'ui-native-dynamics', resourceVersion: 2, resourceType: 'vehicle' })
+    expect(state.session.dirty).toBe(true)
+    expect(all(root).some(row => row.props['aria-labelledby'] === 'actor-title')).toBe(false)
+  })
+  it('应用时可取消精确版读取，迟到回执不绑定也不新增历史', async () => {
+    let block = false; const pending = deferred<Response>()
+    const { root, state } = await nativeEditor(async () => block ? pending.promise : response(profile))
+    await chooseProfile(root); await settle()
+    const before = composerDraft(state), history = state.undo.length
+    block = true; button(root, '应用修改').props.onClick(); await settle()
+    expect(button(root, '核对精确版本中…').props.disabled).toBe(true)
+    await click(root, '取消'); pending.resolve(response(profile)); await settle()
+    expect(composerDraft(state)).toEqual(before); expect(state.undo).toHaveLength(history)
+    expect(all(root).some(row => row.props['aria-labelledby'] === 'actor-title')).toBe(false)
+  })
+  it('自制车辆资产详情沿用精确资产版本动力学，不提供原生覆盖入口', async () => {
+    const input = { ...structuredClone(actor), dynamicsProfile: { resourceId: profile.resourceId, resourceVersion: 2, resourceType: 'vehicle' as const } }, apply = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async () => response(profile)))
+    const root = mount(ActorEditorDialog, { actor: input, actors: [input], nativeDynamics: true, onApply: apply })
+    all(root, 'button').find(row => text(row).startsWith('资产详情'))!.props.onClick(); await nextTick(); await settle()
+    expect(all(root, 'select').some(row => row.props['aria-label'] === '动力学档案版本')).toBe(false)
+    await click(root, '应用修改'); expect(apply.mock.calls[0]![0]).not.toHaveProperty('dynamicsProfile')
+    expect(input.dynamicsProfile.resourceVersion).toBe(2)
+  })
+})
+
 describe('场景组件副本与明确提交', () => {
   it('对象改字段后取消不改变业务对象，应用只发编辑字段副本', async () => {
     const input = structuredClone(actor), apply = vi.fn(), close = vi.fn(), root = mount(ActorEditorDialog, { actor: input, actors: [input], onApply: apply, onClose: close })

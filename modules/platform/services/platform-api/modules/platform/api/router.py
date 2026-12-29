@@ -20,4 +20,6 @@ def build_router(runtime):
     router.include_router(build_evaluation(runtime))
     from ..modules.system.api.router import build_router as build_system
     router.include_router(build_system(runtime))
+    from ..modules.agent_memory.api.router import build_router as build_agent_memory
+    router.include_router(build_agent_memory(runtime))
     return router

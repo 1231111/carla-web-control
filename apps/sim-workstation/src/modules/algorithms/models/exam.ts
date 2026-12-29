@@ -240,9 +240,9 @@ export function officialFourDocument(source: NativeExamSource, name: string, blu
   document.actors = points.map((pose, index) => ({ ...document.actors[0]!, id: fourVehicleIds[index]!, role: index === 0 ? 'ego' : 'traffic', name: '被测车辆 ' + (index + 1), pose: { ...pose! }, route: [] }))
   return { document, testedVehicleIds: [...fourVehicleIds] }
 }
-export function cloudConstraints(maxSpeedMps: number, priorityOrder: string[], conflictZones: Array<{ id: string; polygon: Array<{ x: number; y: number; z: number }> }>) {
+export function cloudConstraints(maxSpeedMps: number, priorityOrder: string[], conflictZones: Array<{ id: string; polygon: Array<{ x: number; y: number; z: number }> }>, testedVehicleIds = fourVehicleIds) {
   if (!Number.isFinite(maxSpeedMps) || maxSpeedMps < 0 || maxSpeedMps > 60) throw new Error('云控速度须为0到60 m/s')
-  if (priorityOrder.length !== 4 || new Set(priorityOrder).size !== 4 || priorityOrder.some(id => !fourVehicleIds.includes(id))) throw new Error('四车优先次序须包含每辆车且不重复')
+  if (testedVehicleIds.length !== 4 || new Set(testedVehicleIds).size !== 4 || testedVehicleIds.some(id => !/^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,159}$/.test(id)) || priorityOrder.length !== 4 || new Set(priorityOrder).size !== 4 || priorityOrder.some(id => !testedVehicleIds.includes(id))) throw new Error('四车优先次序须包含每辆车且不重复')
   for (const zone of conflictZones) {
     if (!/^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,159}$/.test(zone.id) || zone.polygon.length < 3 || zone.polygon.length > 64 || zone.polygon.some(point => Object.values(point).some(value => !Number.isFinite(value)))) throw new Error('请填写冲突区编号和至少三个真实 ENU 米制坐标点')
     const area = zone.polygon.reduce((sum, point, index) => { const next = zone.polygon[(index + 1) % zone.polygon.length]!; return sum + point.x * next.y - next.x * point.y }, 0)

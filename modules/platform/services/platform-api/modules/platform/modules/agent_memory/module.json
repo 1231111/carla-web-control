@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "aw-hil.module/1",
+  "name": "agent_memory",
+  "kind": "backend",
+  "api": "api",
+  "business": "application",
+  "contracts": "contracts",
+  "tests": "tests",
+  "deploy": "deploy",
+  "runtimeHost": "platform-api",
+  "deploymentMode": "existing-platform-host",
+  "checkEntry": "deploy/check.py",
+  "packageEntry": "deploy/package.py",
+  "importModules": [
+    "modules.platform.modules.agent_memory.api.ports",
+    "modules.platform.modules.agent_memory.contracts.requests",
+    "modules.platform.modules.agent_memory.domain.policy"
+  ]
+}

@@ -14,6 +14,15 @@ from urllib.parse import urlsplit
 MANAGEMENT = "http://127.0.0.1:8000"
 GATEWAY = "http://127.0.0.1:8001"
 WORKSTATION = "http://127.0.0.1:5173"
+# These deployment locators are consumed by the platform's existing stores and
+# process-package registry. BAT strips inherited AW_HIL_* from child processes,
+# so retain their explicit values (including empty values) in the public launch
+# descriptor rather than silently switching to default persistent data.
+PLATFORM_DATA_LOCATORS = (
+    "AW_HIL_MANAGEMENT_DIR", "AW_HIL_SCENARIO_DIR", "AW_HIL_EVALUATION_DIR",
+    "AW_HIL_DATA_CENTER_DIR", "AW_HIL_REPLAY_DIR", "AW_HIL_ACTOR_ASSET_DIR",
+    "AW_HIL_MODEL_STUDIO_DIR", "AW_HIL_ALGORITHM_CENTER_DIR", "AW_HIL_ALGORITHM_PACKAGES",
+)
 
 
 def management_spec(root: Path, python: Path, mode: str, key: str):
@@ -38,6 +47,34 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
                 "AW_HIL_REQUIRE_PLATFORM_SESSION": "1",
                 **identity,
             })
+
+
+def write_batch_descriptor(root, python, state):
+    """Export one management launch's public inputs; BAT owns process startup."""
+    try:
+        from . import exam_services
+    except ImportError:
+        import exam_services
+    root, python, state = Path(root).resolve(), Path(python).resolve(), Path(state).resolve()
+    key = exam_services._execution_key(state)
+    argv, project, environment = management_spec(root, python, "carla", key)
+    # BAT clears inherited AW_HIL_*; forward the credential file path, never its contents.
+    environment.update({name: os.environ[name] for name in (*PLATFORM_DATA_LOCATORS, "AW_HIL_RUN_IDENTITIES",
+                                                         "AW_HIL_MEMORY_DSN_FILE")
+                        if name in os.environ})
+    environment.update(exam_services.consumer_environment("platform", state))
+    if environment.pop("AW_HIL_CARLA_EXECUTION_KEY", None) != key:
+        raise RuntimeError("Management execution credential binding differs")
+    descriptor = {
+        "schemaVersion": "aw-hil.local-exam-launch/1", "role": "platform", "port": 8000,
+        "python": argv[0], "project": str(project), "entry": "app.main:app", "argv": argv[1:],
+        "environment": environment,
+        "secretEnvironmentFiles": {"AW_HIL_CARLA_EXECUTION_KEY": str(state / "execution-key.txt")},
+        "productionAccepted": False,
+    }
+    path = state / "batch-launch/platform.json"
+    exam_services._write(path, descriptor)
+    return path
 
 
 def frontend_spec(root: Path, node: Path):

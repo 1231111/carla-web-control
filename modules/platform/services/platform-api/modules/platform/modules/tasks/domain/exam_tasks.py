@@ -12,6 +12,7 @@ import uuid
 
 from cluster_runtime.exam_contracts import CLOUD_POLICY_VERSIONS, canonical_hash, contract_for, identifier
 from cluster_runtime.input_catalog import validate_selected_inputs
+from modules.platform.modules.scenarios.contracts.official_scene_contract import OFFICIAL_PLAN_SCHEMAS, FOUR_PLAN_SCHEMAS
 
 
 def _bytes(value):
@@ -112,7 +113,7 @@ class ExamTasks:
         if closure.get("scenarioVersionId") is not None and closure["scenarioVersionId"]!=scene["versionId"]:raise ValueError("场景发布版本与运行闭包不符")
         if doc.get("durationS") is not None and body["frameCount"]*.05>doc["durationS"]+1e-6:raise ValueError("考试帧数超过已发布剧本时长")
         native_map=native_source.get("map",{})
-        map_sha=closure["nativeSource"]["opendriveSha256"] if closure.get("schemaVersion") in {"aw-hil.official-scene-plan/1","aw-hil.official-four-vut-plan/1"} else closure["road"]["fileSha256"]
+        map_sha=closure["nativeSource"]["opendriveSha256"] if closure.get("schemaVersion") in OFFICIAL_PLAN_SCHEMAS else closure["road"]["fileSha256"]
         if not native_source.get("worldConnected") or native_map.get("opendriveSha256")!=map_sha:
             raise ValueError("当前CARLA道路与发布原件不符，请先加载并核验同一地图")
         published_route=next((a["route"] for a in doc["actors"] if a["role"]=="ego"),[])
@@ -216,7 +217,7 @@ class ExamTasks:
         if supports:plan["testedAlgorithmIds"]=deepcopy(body["algorithmIds"])
         if "script" in doc: plan["scenario"]["script"]=deepcopy(doc["script"])
         if mode=="cloud-four":
-            if closure.get("schemaVersion")!="aw-hil.official-four-vut-plan/1":raise ValueError("请选择冻结四辆被测车的官方场景版本")
+            if closure.get("schemaVersion") not in FOUR_PLAN_SCHEMAS:raise ValueError("请选择冻结四辆被测车的官方场景版本")
             if "cloudConstraints" not in body:raise ValueError("云控考试须冻结车速、车道、优先次序与冲突区约束")
             ids=deepcopy(closure["testedVehicleIds"]); cloud=objects[0]
             if "vehicleRoutes" in body:
@@ -262,7 +263,7 @@ class ExamTasks:
         for sensor_id in body["sensorConfig"]:
             if sensor_id in {"camera_image","lidar_points","radar_detections","gnss","imu"}: available[sensor_id]=20.
         if "targetSpeedMps" in body: available["target_speed"]=20.
-        if closure.get("schemaVersion") in {"aw-hil.official-scene-plan/1","aw-hil.official-four-vut-plan/1"}:
+        if closure.get("schemaVersion") in OFFICIAL_PLAN_SCHEMAS:
             bound_lights={a['id']for a in doc['actors']if a.get('kind')=='traffic-light'and type(a.get('nativeBinding'))is dict}
             if any(line.get('signalActorId')in bound_lights for line in doc.get('script',{}).get('stopLines',[])):
                 available['traffic_light_observation']=20.

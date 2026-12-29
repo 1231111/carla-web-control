@@ -1,0 +1,79 @@
+{
+  "round": 3,
+  "at": "2026-12-28T01:45:10.792125+00:00",
+  "seconds": 167.344,
+  "exitCode": 0,
+  "portsBefore": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "5173": [
+      39700
+    ],
+    "8010": [
+      36268
+    ],
+    "8000": [
+      2660
+    ],
+    "8001": [
+      12388
+    ],
+    "18101": [
+      35720
+    ],
+    "18102": [
+      20392
+    ],
+    "18107": [
+      38824
+    ],
+    "18106": [
+      27632
+    ]
+  },
+  "portsAfter": {
+    "2000": [
+      26184
+    ],
+    "6379": [
+      24312
+    ],
+    "5173": [
+      39460
+    ],
+    "8010": [
+      18912
+    ],
+    "8000": [
+      40704
+    ],
+    "8001": [
+      26608
+    ],
+    "18101": [
+      31456
+    ],
+    "18102": [
+      16144
+    ],
+    "18107": [
+      28992
+    ],
+    "18106": [
+      38852
+    ]
+  },
+  "allEightServicesHaveNewPids": true,
+  "engineAndRedisRetained": true,
+  "historyChanged": [],
+  "protectedFilesChangedCount": 0,
+  "restartStatus": "service-ports-released",
+  "startupExitCode": 0,
+  "drainStatus": "idle",
+  "powershellSha256": "0bed8696d70f8d6c267de76fcbf008220edd95aab9949f3ac7cf8eb87f787821",
+  "productionAccepted": false
+}

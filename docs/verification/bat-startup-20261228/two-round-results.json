@@ -1,0 +1,696 @@
+{
+  "productionAccepted": false,
+  "sourceLock": {
+    "start_all.bat": "a839842032c48b0b736294659a0525ccdaa65b8f055b1ea8918947baff65e669",
+    "deploy/windows/carla_gateway.py": "3e512deb006702738c319cfd089e22c3d1a8f129ea69317d80d7e3c27b63e342",
+    "deploy/windows/carla_version_switch.py": "0dceb5b5f0ef3c99d95da80a114ce28b145da496c4998f173b038e85b5313e2d",
+    "deploy/windows/exam_services.py": "2a3a39af59ec34a88eaf3f27200efddf7ec098a9fe3f3b6710a1b599ea5f07fa",
+    "deploy/windows/platform_services.py": "9fd989a3ab200796b02dc60352364b36534e00fe04b6c358b1b21662bfb0fdb2"
+  },
+  "rounds": [
+    {
+      "number": 1,
+      "start": {
+        "exitCode": 0,
+        "seconds": 239.031,
+        "log": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-bat-startup-live\\round1.log"
+      },
+      "check": {
+        "exitCode": 0,
+        "seconds": 31.344,
+        "log": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-bat-startup-live\\round1-check.log"
+      },
+      "before": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            40184
+          ],
+          "8010": [
+            39780
+          ],
+          "8000": [
+            29792
+          ],
+          "8001": [
+            32940
+          ],
+          "18101": [
+            8684
+          ],
+          "18102": [
+            41220
+          ],
+          "18107": [
+            37348
+          ],
+          "18106": [
+            31768
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "after": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            40404
+          ],
+          "8010": [
+            8456
+          ],
+          "8000": [
+            33352
+          ],
+          "8001": [
+            26848
+          ],
+          "18101": [
+            35700
+          ],
+          "18102": [
+            41348
+          ],
+          "18107": [
+            38872
+          ],
+          "18106": [
+            25264
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "checked": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            40404
+          ],
+          "8010": [
+            8456
+          ],
+          "8000": [
+            33352
+          ],
+          "8001": [
+            26848
+          ],
+          "18101": [
+            35700
+          ],
+          "18102": [
+            41348
+          ],
+          "18107": [
+            38872
+          ],
+          "18106": [
+            25264
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "checks": {
+        "startupExitZero": true,
+        "checkExitZero": true,
+        "allEightPidsChanged": true,
+        "carlaRedisPreserved": true,
+        "checkPreservesAllPids": true,
+        "sameWorldAsync": true,
+        "noParticipantsCreated": true,
+        "historyAndCredentialsUnchanged": true,
+        "sourceUnchanged": true
+      },
+      "passed": true,
+      "drain": {
+        "cleanupClaimed": false,
+        "productionAccepted": false,
+        "reservation": {
+          "ownerId": "version-switch/0ee8dad0-f7fc-49c2-a9d8-aa9b41e566d9",
+          "productionAccepted": false,
+          "status": "reserved"
+        },
+        "runId": null,
+        "runStatus": null,
+        "status": "idle"
+      },
+      "restart": {
+        "captured": [
+          {
+            "port": 5173,
+            "created": "639340223025379939",
+            "pid": 40184
+          },
+          {
+            "port": 8010,
+            "created": "639340223071770018",
+            "pid": 39780
+          },
+          {
+            "port": 8000,
+            "created": "639340222950938577",
+            "pid": 29792
+          },
+          {
+            "port": 8001,
+            "created": "639340222813935607",
+            "pid": 32940
+          },
+          {
+            "port": 18101,
+            "created": "639340221363471426",
+            "pid": 8684
+          },
+          {
+            "port": 18102,
+            "created": "639340221684516161",
+            "pid": 41220
+          },
+          {
+            "port": 18107,
+            "created": "639340222663725558",
+            "pid": 37348
+          },
+          {
+            "port": 18106,
+            "created": "639340221524655325",
+            "pid": 31768
+          }
+        ],
+        "services": [
+          {
+            "port": 5173,
+            "stopped": [
+              40184
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8010,
+            "stopped": [
+              39780
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8000,
+            "stopped": [
+              29792
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8001,
+            "stopped": [
+              32940
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18101,
+            "stopped": [
+              8684
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18102,
+            "stopped": [
+              41220
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18107,
+            "stopped": [
+              37348
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18106,
+            "stopped": [
+              31768
+            ],
+            "exited": [],
+            "released": true
+          }
+        ],
+        "preservedPorts": [
+          2000,
+          6379
+        ],
+        "policy": "restart-local-services-every-start",
+        "status": "service-ports-released",
+        "at": "2026-12-28T02:44:57.2669174Z",
+        "root": "D:\\AI-STAR v1\\carla-web-control",
+        "productionAccepted": false
+      }
+    },
+    {
+      "number": 2,
+      "start": {
+        "exitCode": 0,
+        "seconds": 257.531,
+        "log": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-bat-startup-live\\round2.log"
+      },
+      "check": {
+        "exitCode": 0,
+        "seconds": 31.0,
+        "log": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-bat-startup-live\\round2-check.log"
+      },
+      "before": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            40404
+          ],
+          "8010": [
+            8456
+          ],
+          "8000": [
+            33352
+          ],
+          "8001": [
+            26848
+          ],
+          "18101": [
+            35700
+          ],
+          "18102": [
+            41348
+          ],
+          "18107": [
+            38872
+          ],
+          "18106": [
+            25264
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "after": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            19636
+          ],
+          "8010": [
+            39616
+          ],
+          "8000": [
+            16288
+          ],
+          "8001": [
+            39160
+          ],
+          "18101": [
+            41864
+          ],
+          "18102": [
+            3556
+          ],
+          "18107": [
+            30280
+          ],
+          "18106": [
+            20604
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "checked": {
+        "ports": {
+          "2000": [
+            26184
+          ],
+          "6379": [
+            24312
+          ],
+          "5173": [
+            19636
+          ],
+          "8010": [
+            39616
+          ],
+          "8000": [
+            16288
+          ],
+          "8001": [
+            39160
+          ],
+          "18101": [
+            41864
+          ],
+          "18102": [
+            3556
+          ],
+          "18107": [
+            30280
+          ],
+          "18106": [
+            20604
+          ]
+        },
+        "native": {
+          "actorCount": 24,
+          "async": true,
+          "contractVersion": "aw-hil.windows-carla-native-probe/1",
+          "ready": true,
+          "sdkVersion": "1.0",
+          "serverVersion": "1.0",
+          "synchronousMode": false,
+          "version": "1.0",
+          "worldId": "14285400470314357154"
+        },
+        "actors": {
+          "worldId": "14285400470314357154",
+          "async": true,
+          "vehicles": 0,
+          "walkers": 0,
+          "sensors": 0
+        },
+        "hashes": {
+          "history": {
+            "total": 341,
+            "differences": []
+          },
+          "protected": {
+            "total": 35,
+            "differences": []
+          }
+        }
+      },
+      "checks": {
+        "startupExitZero": true,
+        "checkExitZero": true,
+        "allEightPidsChanged": true,
+        "carlaRedisPreserved": true,
+        "checkPreservesAllPids": true,
+        "sameWorldAsync": true,
+        "noParticipantsCreated": true,
+        "historyAndCredentialsUnchanged": true,
+        "sourceUnchanged": true
+      },
+      "passed": true,
+      "drain": {
+        "cleanupClaimed": false,
+        "productionAccepted": false,
+        "reservation": {
+          "ownerId": "version-switch/a6bd9190-c515-4c8c-9f2e-e8ebb60561d8",
+          "productionAccepted": false,
+          "status": "reserved"
+        },
+        "runId": null,
+        "runStatus": null,
+        "status": "idle"
+      },
+      "restart": {
+        "captured": [
+          {
+            "port": 5173,
+            "created": "639340229150923131",
+            "pid": 40404
+          },
+          {
+            "port": 8010,
+            "created": "639340229212319749",
+            "pid": 8456
+          },
+          {
+            "port": 8000,
+            "created": "639340229064248815",
+            "pid": 33352
+          },
+          {
+            "port": 8001,
+            "created": "639340228930457305",
+            "pid": 26848
+          },
+          {
+            "port": 18101,
+            "created": "639340227684866239",
+            "pid": 35700
+          },
+          {
+            "port": 18102,
+            "created": "639340227994991562",
+            "pid": 41348
+          },
+          {
+            "port": 18107,
+            "created": "639340228788072910",
+            "pid": 38872
+          },
+          {
+            "port": 18106,
+            "created": "639340227853725541",
+            "pid": 25264
+          }
+        ],
+        "services": [
+          {
+            "port": 5173,
+            "stopped": [
+              40404
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8010,
+            "stopped": [
+              8456
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8000,
+            "stopped": [
+              33352
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 8001,
+            "stopped": [
+              26848
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18101,
+            "stopped": [
+              35700
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18102,
+            "stopped": [
+              41348
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18107,
+            "stopped": [
+              38872
+            ],
+            "exited": [],
+            "released": true
+          },
+          {
+            "port": 18106,
+            "stopped": [
+              25264
+            ],
+            "exited": [],
+            "released": true
+          }
+        ],
+        "preservedPorts": [
+          2000,
+          6379
+        ],
+        "policy": "restart-local-services-every-start",
+        "status": "service-ports-released",
+        "at": "2026-12-28T02:49:30.6064474Z",
+        "root": "D:\\AI-STAR v1\\carla-web-control",
+        "productionAccepted": false
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ from .segmented_road_grip import SegmentedRoadGrip, POSITIONS, clock as grip_clo
 from .native_lane_change import NativeLaneChange
 from .scene_script_evidence import SceneScriptEvidence
 from .native_signal_binding import NativeSignalBinding
-from .official_scene_contract import (PLAN_SCHEMA as OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMA,
+from .official_scene_contract import (PLAN_SCHEMA as OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMAS, OFFICIAL_PLAN_SCHEMAS,
     validate_official_scene_plan, official_hash)
 from .official_native_source import verify_official_source
 from .native_signal_hold import NativeSignalHold
@@ -138,7 +138,7 @@ def _state(snapshot, native_id):
 
 class AuthoringTransaction:
     def __init__(self, plan, *, world, carla, guard, scheduler, clock, native_version, baseline_factory=None, run_id=None):
-        self.official = plan.get("schemaVersion") in {OFFICIAL_PLAN_SCHEMA, FOUR_PLAN_SCHEMA}
+        self.official = plan.get("schemaVersion") in OFFICIAL_PLAN_SCHEMAS
         if self.official:
             self.plan = validate_official_scene_plan(plan)
         elif plan.get("schemaVersion") == "aw-hil.authoring-plan/2":
@@ -252,11 +252,18 @@ class AuthoringTransaction:
                 _fail("authoring_ego_action_conflict", "主车由冻结外部算法唯一控制，尚未接入编排路线或动作控制")
             if actor["kind"] == "vehicle":
                 reference = actor.get("dynamicsProfile")
-                if not self.official and (not reference or (reference["resourceId"], reference["resourceVersion"]) not in self.resources):
+                if (not self.official or reference is not None) and (not reference or (reference["resourceId"], reference["resourceVersion"]) not in self.resources):
                     _fail("missing_dynamics_profile", "每辆运行车辆必须绑定精确动力学档案")
-                config = self.resources[(reference["resourceId"], reference["resourceVersion"])]["config"] if not self.official else {}
+                config = self.resources[(reference["resourceId"], reference["resourceVersion"])]["config"] if reference else {}
                 if any(set(wheel) & SEALED for wheel in config.get("nativePhysics", {}).get("params", {}).get("wheels", [])):
                     _fail("authoring_sealed_physics", "四项封存轮胎及悬架参数不得下发")
+                if reference:
+                    settings = config["nativePhysics"]
+                    params = {"massKg": settings["massKg"]} if settings["schemaVersion"] == "aw-hil.native-mass/1" else settings["params"]
+                    try:
+                        validate_params(params)
+                    except ValueError as exc:
+                        _fail("invalid_dynamics_resource", "冻结动力学参数无效：" + str(exc))
                 if actor["id"] not in self.controlled_ids and (actor["speedMps"] or actor.get("route") or actor.get("behaviors")) and self.baseline_factory is None:
                     _fail("authoring_vehicle_controller_unavailable", "交通车辆的动态速度与路线需要已验证的纯控制基准")
                 if actor["id"] not in self.controlled_ids and (actor["speedMps"] or actor.get("behaviors")) and len(actor.get("route", [])) < 2:
@@ -507,7 +514,7 @@ class AuthoringTransaction:
 
     def _apply_dynamics(self, aid, tick):
         spec, actor = self.specs[aid], self._actor(aid)
-        if self.official:
+        if self.official and not spec.get("dynamicsProfile"):
             raw_physics = actor.get_physics_control()
             full_native = _native_signature(raw_physics)
             native = _restorable_physics_signature(raw_physics)
@@ -529,6 +536,23 @@ class AuthoringTransaction:
         params = deepcopy(original.params)
         physics = actor.get_physics_control()
         self._physics_original[aid] = _restorable_physics_signature(physics)
+        if self.official:
+            # Native roads retain their actual material. Apply only explicitly
+            # selected vehicle parameters, without the custom-road mu multiplier.
+            self.dynamics[aid] = original
+            self._unknown_write = True
+            try:
+                receipt = original.apply(actor, self._check, lambda: self._physics_advance(tick))
+            except BaseException:
+                if not original.attempted:
+                    self._unknown_write = False
+                raise
+            self._unknown_write = False
+            self.applied_dynamics[aid] = {**receipt, "nativeActorId": actor.id,
+                "manifestSha256": self.official_manifests[aid]["manifestSha256"],
+                "physicsWritten": original.attempted, "roadFrictionWritten": False,
+                "configurationSource": "frozen-native-dynamics"}
+            return
         wheels = list(physics.wheels)
         if len(wheels) != 4:
             _fail("authoring_wheel_count", "均匀μ等效要求四轮原生物理回读")
@@ -643,7 +667,7 @@ class AuthoringTransaction:
             if self.official:
                 verify_official_source(self.plan, self.world, self.native_version, guard=self._check)
             reserved = {actor.id for actor in self.world.get_actors()}
-            if self.plan["schemaVersion"] == FOUR_PLAN_SCHEMA:
+            if self.plan["schemaVersion"] in FOUR_PLAN_SCHEMAS:
                 injected = ego if type(ego) is dict else {}
                 if set(injected) != self.controlled_ids:
                     _fail("authoring_ego_required", "四辆VUT须由同一后端生成并按冻结身份完整注入")
@@ -798,7 +822,7 @@ class AuthoringTransaction:
                         for aid,hold in self._signal_holds.items()}} if self._signal_holds else {}),
                     **({"officialSource": {"schemaVersion": self.plan["schemaVersion"],
                         "nativeSourceSha256": official_hash(self.plan["nativeSource"]),
-                        "nativeDefaults": True, "weatherWritten": False,
+                        "nativeDefaults": not bool(self.dynamics), "weatherWritten": False,
                         "roadMu": {"requested": self.doc["road"]["roadMu"], "status": "unavailable", "applied": False}}}
                        if self.official else {}),
                     **({"borrowedSignals":{aid:signal.receipt() for aid,signal in self._borrowed_signals.items()}}

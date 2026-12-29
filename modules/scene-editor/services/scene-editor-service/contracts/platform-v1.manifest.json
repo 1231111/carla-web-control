@@ -33,9 +33,9 @@
       "publishedSha256": "40fcfb749fccbc9b7dcf65b40ac49f3eb75e0bc4dce6b9ed145178b76aad6bad"
     },
     "official_scene_contract.py": {
-      "sourceSha256": "0b80e186f4d46e254fd2d9c6b44fdd5f9b82d9616c5cf5f3fb251787074822a7",
+      "sourceSha256": "e34917797b4723445a4435f188e19dc8557173c9e21d77db50daafe26ce3b919",
       "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/official_scene_contract.py",
-      "publishedSha256": "987626f18662edc2f2613b4776230d95f2233ff6a0abe8b7673833da9b91ff6b"
+      "publishedSha256": "c6a8b7d8a6c494462903afa2c2446452a6690416d7d048172466225179c75fee"
     }
   },
   "runtimeFiles": {
@@ -61,7 +61,7 @@
     },
     "official_scene_contract.py": {
       "runtimeFile": "official_scene_contract.py",
-      "publishedSha256": "eb43373b80120f32c23b489bd2305fa2483ebe71c3a344279f034308db43ec37"
+      "publishedSha256": "7de8e6eb9693bce92b6ddc17846f5c0a953aa7c39c3775d43ab55b8288c59d5b"
     }
   }
 }

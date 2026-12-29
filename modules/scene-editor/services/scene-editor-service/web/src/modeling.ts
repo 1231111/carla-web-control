@@ -26,7 +26,8 @@ export interface TypeSpec { label: string; params: Record<string, ParamSpec>; co
 export type DynamicsStatus = 'supported' | 'unsupported' | 'needs-verification'
 export interface DynamicsFieldSpec {
   key: string; labelZh: string; unit: string; group: string
-  kind: 'number' | 'switch' | 'curve' | 'ratios' | 'vector'; max: number | null
+  kind: 'number' | 'switch' | 'curve' | 'ratios' | 'vector' | 'enum'; max: number | null
+  options?: { value: number; labelZh: string }[]; detail?: string
   perWheel?: boolean; versions: Record<string, DynamicsStatus>
 }
 export interface DynamicsReadonlyField { key: string; labelZh: string; unit: string; group: string; status: string; detail: string }

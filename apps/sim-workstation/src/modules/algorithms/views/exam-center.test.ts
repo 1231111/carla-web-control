@@ -5,7 +5,7 @@ import ExamCenterView from './ExamCenterView.vue'
 import ExamArchiveReplay from '../../simulation/components/ExamArchiveReplay.vue'
 import { examApi, type ExamArchiveManifest, type ExamArchivePage } from '../api/exam'
 import { checkedSelection, cloudConstraints, cloudVehicleRoutes, examVerdictSummary, taskSafetySummary, makeObservationFault, checkedEventGraceFrames, makeRegistration, makePerceptionRegion, officialDocument, officialFourDocument, officialSceneFileLimit, parseOfficialDocument, checkedNativeExamCatalog, type NativeExamSource, type NativeExamAssetCatalog, type ExamObservationFault } from '../models/exam'
-vi.mock('../api/exam', () => ({ examApi: { compare: vi.fn(), scenarioPreflight: vi.fn(), shadow: vi.fn(), shadowAction: vi.fn(), nativeSource: vi.fn(), nativeAssets: vi.fn(), officialScenes: vi.fn(), publishOfficial: vi.fn(), catalog: vi.fn(), metrics: vi.fn(), algorithms: vi.fn(), tasks: vi.fn(), scenarios: vi.fn(), versions: vi.fn(), register: vi.fn(), check: vi.fn(), freeze: vi.fn(), start: vi.fn(), run: vi.fn(), stop: vi.fn(), evidence: vi.fn(), archiveManifest: vi.fn(), archivePage: vi.fn() } }))
+vi.mock('../api/exam', () => ({ examApi: { compare: vi.fn(), scenarioPreflight: vi.fn(), shadow: vi.fn(), shadowAction: vi.fn(), nativeSource: vi.fn(), nativeAssets: vi.fn(), officialScenes: vi.fn(), officialScene: vi.fn(), publishOfficial: vi.fn(), catalog: vi.fn(), metrics: vi.fn(), algorithms: vi.fn(), tasks: vi.fn(), scenarios: vi.fn(), versions: vi.fn(), register: vi.fn(), check: vi.fn(), freeze: vi.fn(), start: vi.fn(), run: vi.fn(), stop: vi.fn(), evidence: vi.fn(), archiveManifest: vi.fn(), archivePage: vi.fn() } }))
 const nativeWeatherFixture = { precipitation: 0, fog_density: 2, sun_altitude_angle: 30, sun_azimuth_angle: 320, wetness: 0, cloudiness: 10, wind_intensity: 5 }
 // Synthetic server projection shape for software tests; it is not qualification evidence.
 function catalogForSource(source: NativeExamSource): NativeExamAssetCatalog {
@@ -490,16 +490,88 @@ it('地图不符和原生来源刷新失败均禁发布，后端拒绝保留原�
   w.unmount()
 })
 
-it('四车模式导入明确阻断，不推测被测清单或发布单车版本冒充四车', async () => {
+it('四车模式导入在显式选择前阻断，不推测被测清单或发布单车版本冒充四车', async () => {
   const w = await page(); await readImportSource(w)
   await readOfficialFile(w, new File([JSON.stringify(editedOfficialDocument())], 'four-mode.json'))
   await w.findAll('label').find(label => label.text().startsWith('考试模式'))!.get('select').setValue('cloud-four')
-  expect(w.get('[role="alert"]').text()).toContain('尚未配置四车被测清单')
+  expect(w.get('[role="alert"]').text()).toContain('显式选择四辆')
   expect(officialPublishButton(w).attributes('disabled')).toBeDefined()
   expect(examApi.publishOfficial).not.toHaveBeenCalled()
   await w.findAll('a').find(link => link.text() === '清空导入，使用原生简化配置')!.trigger('click')
   expect(w.find('[role="alert"]').exists()).toBe(false)
   for (const id of ['vut-1', 'vut-2', 'vut-3', 'vut-4']) expect(w.find(`[aria-label="${id} 出生点"]`).exists()).toBe(true)
+  w.unmount()
+})
+
+function fourImportedDocument() {
+  const base=officialDocument(importSource,'原ID四车动力学','vehicle.test',importSource.spawnPoints![0]!.poseENU,[{x:1,y:2,z:0}],30,catalogForSource(importSource))
+  const ids=['north-car','south-car','east-car','west-car']
+  const actors=ids.map((id,index)=>({...base.actors[0]!,id,role:index?'traffic':'ego',pose:{x:index*10,y:0,z:.3,yawDeg:0},dynamicsProfile:{resourceId:'exact-profile',resourceVersion:3,resourceType:'vehicle'}}))
+  return {...base,actors}
+}
+
+it('导入四车需明确选择全部原ID并包含主车，发布不改动力学精确引用', async () => {
+  const w=await page();await readImportSource(w)
+  const document=fourImportedDocument(),original=JSON.stringify(document)
+  await readOfficialFile(w,new File([original],'four-native.json'))
+  await w.findAll('label').find(label=>label.text().startsWith('考试模式'))!.get('select').setValue('cloud-four')
+  const ids=document.actors.map(row=>row.id)
+  for(let i=0;i<3;i++)await w.get(`[aria-label="导入被测车辆 ${i+1}"]`).setValue(ids[i])
+  expect(officialPublishButton(w).attributes('disabled')).toBeDefined()
+  await w.get('[aria-label="导入被测车辆 4"]').setValue(ids[2])
+  expect(officialPublishButton(w).attributes('disabled')).toBeDefined()
+  await w.get('[aria-label="导入被测车辆 4"]').setValue(ids[3])
+  vi.mocked(examApi.publishOfficial).mockResolvedValue({id:'four-import',versionId:'four-v2',name:document.name,sha256:'e'.repeat(64)})
+  await officialPublishButton(w).trigger('click');await flushPromises()
+  expect(examApi.publishOfficial).toHaveBeenCalledWith(document,expect.any(AbortSignal),ids)
+  expect(JSON.stringify(document)).toBe(original)
+  expect(examApi.officialScene).not.toHaveBeenCalled()
+  for(const id of ids)expect(w.find(`[aria-label="${id} 路线点 1 X"]`).exists()).toBe(true)
+  expect(w.get('[aria-label="通行优先 1"]').findAll('option').map(row=>row.attributes('value'))).toEqual(ids)
+  expect(()=>cloudConstraints(5,ids,[],ids)).not.toThrow()
+  expect(()=>cloudConstraints(5,['vut-1','vut-2','vut-3','vut-4'],[],ids)).toThrow('四车优先')
+  w.unmount()
+})
+
+function officialRecord(id:string,versionId:string,ids:string[]) {
+  const document=fourImportedDocument()
+  document.actors=document.actors.map((actor,index)=>({...actor,id:ids[index]!}))
+  return {id,scenarioId:id,versionId,name:id,sourceKind:'carla-official',sha256:'e'.repeat(64),productionAccepted:false as const,
+    plan:{schemaVersion:'aw-hil.official-four-vut-plan/2',testedVehicleIds:[...ids],document}}
+}
+
+async function reloadOfficialScenes(w:ExamPage,ids:string[]) {
+  vi.mocked(examApi.officialScenes).mockResolvedValue({scenarios:ids.map(id=>({id,versionId:id+'-v2',name:id}))})
+  await w.findAll('button').find(button=>button.text()==='刷新')!.trigger('click');await flushPromises()
+}
+
+it('重开官方精确四车版本恢复原ID，晚到旧版本清单不能覆盖当前选择', async () => {
+  const w=await page(),first=['A','B','C','D'],second=['N','S','E','W']
+  await reloadOfficialScenes(w,['first','second'])
+  let finish!:(record:ReturnType<typeof officialRecord>)=>void
+  vi.mocked(examApi.officialScene).mockImplementation(async id=>id==='first'?await new Promise(resolve=>{finish=resolve}):officialRecord('second','second-v2',second))
+  await w.findAll('label').find(label=>label.text().startsWith('考试模式'))!.get('select').setValue('cloud-four')
+  const scenes=w.findAll('label').find(label=>label.text().startsWith('场景')&&label.find('select').exists())!.get('select')
+  await scenes.setValue('first');await flushPromises()
+  expect(w.text()).toContain('正在读取所选官方精确版本')
+  await scenes.setValue('second');await flushPromises()
+  expect(examApi.officialScene).toHaveBeenCalledWith('second','second-v2',expect.any(AbortSignal))
+  for(const id of second)expect(w.find(`[aria-label="${id} 路线点 1 X"]`).exists()).toBe(true)
+  finish(officialRecord('first','first-v2',first));await flushPromises()
+  expect(w.get('[aria-label="通行优先 1"]').findAll('option').map(row=>row.attributes('value'))).toEqual(second)
+  expect(w.find('[aria-label="A 路线点 1 X"]').exists()).toBe(false)
+  w.unmount()
+})
+
+it.each(['无权读取精确版本','官方场景历史回执身份不符'])('官方四车历史%s时禁冻结并保留原因，不使用默认ID冒充',async reason=>{
+  const w=await page();await reloadOfficialScenes(w,['denied'])
+  if(reason.startsWith('无权'))vi.mocked(examApi.officialScene).mockRejectedValue(new Error(reason))
+  else vi.mocked(examApi.officialScene).mockResolvedValue(officialRecord('other','denied-v2',['A','B','C','D']))
+  await w.findAll('label').find(label=>label.text().startsWith('考试模式'))!.get('select').setValue('cloud-four')
+  await w.findAll('label').find(label=>label.text().startsWith('场景')&&label.find('select').exists())!.get('select').setValue('denied');await flushPromises()
+  expect(w.get('[role="alert"]').text()).toContain(reason)
+  expect(w.findAll('button').find(button=>button.text()==='冻结任务')!.attributes('disabled')).toBeDefined()
+  expect(examApi.freeze).not.toHaveBeenCalled()
   w.unmount()
 })
 

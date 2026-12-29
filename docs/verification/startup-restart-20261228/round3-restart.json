@@ -1,0 +1,156 @@
+{
+    "at":  "2026-12-28T01:45:11.7952482Z",
+    "policy":  "restart-local-services-every-start",
+    "restartId":  "abe61012-bae5-4e84-9cd3-2db483b145d0",
+    "supervisorPid":  40308,
+    "supervisorCreated":  134428959110506043,
+    "root":  "D:\\AI-STAR v1\\carla-web-control",
+    "status":  "service-ports-released",
+    "preservedPorts":  [
+                           2000,
+                           6379
+                       ],
+    "services":  [
+                     {
+                         "port":  5173,
+                         "captured":  [
+                                          {
+                                              "created":  639340190910904375,
+                                              "pid":  39700
+                                          }
+                                      ],
+                         "stopped":  [
+                                         39700
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  8010,
+                         "captured":  [
+                                          {
+                                              "created":  639340191049492448,
+                                              "pid":  36268
+                                          }
+                                      ],
+                         "stopped":  [
+                                         36268
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  8000,
+                         "captured":  [
+                                          {
+                                              "created":  639340190850322751,
+                                              "pid":  2660
+                                          }
+                                      ],
+                         "stopped":  [
+                                         2660
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  8001,
+                         "captured":  [
+                                          {
+                                              "created":  639340190720410662,
+                                              "pid":  12388
+                                          }
+                                      ],
+                         "stopped":  [
+                                         12388
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  18101,
+                         "captured":  [
+                                          {
+                                              "created":  639340189898441647,
+                                              "pid":  35720
+                                          }
+                                      ],
+                         "stopped":  [
+                                         35720
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  18102,
+                         "captured":  [
+                                          {
+                                              "created":  639340189959655429,
+                                              "pid":  20392
+                                          }
+                                      ],
+                         "stopped":  [
+                                         20392
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  18107,
+                         "captured":  [
+                                          {
+                                              "created":  639340190626014028,
+                                              "pid":  38824
+                                          }
+                                      ],
+                         "stopped":  [
+                                         38824
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     },
+                     {
+                         "port":  18106,
+                         "captured":  [
+                                          {
+                                              "created":  639340189928714064,
+                                              "pid":  27632
+                                          }
+                                      ],
+                         "stopped":  [
+                                         27632
+                                     ],
+                         "exited":  [
+
+                                    ],
+                         "released":  true
+                     }
+                 ],
+    "productionAccepted":  false,
+    "gatewayDrain":  {
+                         "at":  "2026-12-28T01:45:25.929188+00:00",
+                         "gatewayPids":  [
+                                             12388
+                                         ],
+                         "productionAccepted":  false,
+                         "status":  "idle",
+                         "cleanupClaimed":  false,
+                         "reservationOwner":  "version-switch/728cd6bf-c66e-4607-b9f6-95986cba11bf"
+                     },
+    "completedAt":  "2026-12-28T01:45:39.3750715Z",
+    "startupExitCode":  0
+}

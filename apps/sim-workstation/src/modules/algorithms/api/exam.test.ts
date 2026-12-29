@@ -26,6 +26,15 @@ it('四车发布将被测编号与空脚本主车分开发送，不拼接JSON流
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({document:{actors:[{id:'vut-1',route:[]}]},testedVehicleIds:['vut-1','vut-2','vut-3','vut-4']})
 })
 
+it('官方精确历史版本只读编码场景与版本编号，不触发发布或冻结', async () => {
+  const record={id:'scene/one',scenarioId:'scene/one',versionId:'v?2',plan:{testedVehicleIds:['A','B','C','D']}}
+  const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify({code:0,data:record}),{status:200}))
+  vi.stubGlobal('fetch',fetch)
+  expect(await examApi.officialScene('scene/one','v?2')).toEqual(record)
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/exam/official-scenes/scene%2Fone/versions/v%3F2')
+  expect(fetch.mock.calls[0][1].method).toBeUndefined()
+})
+
 it('版本对比编码两个独立Run并保留可比性、规则与指标，不触发运行', async () => {
   const data = { comparable: false, reasons: ['sensor-config differs'], runs: [{ runId: 'one', algorithmVerdict: 'passed', sceneVerdict: 'inconclusive' }], metricDeltas: [] }
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 0, data }), { status: 200 }))

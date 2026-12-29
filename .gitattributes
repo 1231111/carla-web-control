@@ -1,4 +1,5 @@
 # Preserve the upstream bytes used by the vehicle model checksum checks.
+start_all.bat text eol=crlf
 docs/models/research-suv-source/* -text
 
 # SHA-256 in the four-VUT reports covers the on-disk JSON bytes, including CRLF.

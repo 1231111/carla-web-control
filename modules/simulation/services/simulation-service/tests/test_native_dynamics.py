@@ -106,8 +106,39 @@ FULL_PARAMS = {
     ],
 }
 
+EXTRA_PARAMS = {
+    "idleRpm": 700.0, "engineBrakeEffect": .75, "revDownRate": 700.0,
+    "differentialType": 1, "frontRearSplit": .6,
+    "changeUpRpm": 5000.0, "changeDownRpm": 1500.0, "transmissionEfficiency": .92,
+    "chassisWidthM": 1.9, "chassisHeightM": 1.45, "downforceCoefficient": .4,
+    "dragAreaM2": 2.6, "inertiaTensorScale": {"x": 1.1, "y": 1.2, "z": .9},
+    "sleepThresholdMps": .15, "sleepSlopeLimit": .8,
+}
+
+
+def extended_physics():
+    return physics(idle_rpm=500.0, brake_effect=1.0, rev_down_rate=600.0,
+        differential_type=3, front_rear_split=.5, change_up_rpm=4500.0,
+        change_down_rpm=2000.0, transmission_efficiency=.9, chassis_width=180.0,
+        chassis_height=140.0, downforce_coefficient=.3, drag_area=0.0,
+        inertia_tensor_scale=NS(x=1.0, y=1.0, z=1.0), sleep_threshold=10.0,
+        sleep_slope_limit=.866)
+
 
 class ValidateParamsTests(unittest.TestCase):
+    def test_additional_parameters_validate_units_vectors_and_enum(self):
+        self.assertEqual(validate_params(deepcopy(EXTRA_PARAMS)), EXTRA_PARAMS)
+        for patch in ({"differentialType": True}, {"differentialType": 1.0}, {"differentialType": 4},
+                      {"frontRearSplit": 1.01}, {"transmissionEfficiency": -.1},
+                      {"chassisWidthM": 0}, {"chassisHeightM": -1}, {"dragAreaM2": float("inf")},
+                      {"sleepThresholdMps": -1}, {"sleepSlopeLimit": 1.01},
+                      {"inertiaTensorScale": {"x": 1, "y": 1}},
+                      {"inertiaTensorScale": {"x": 1, "y": 1, "z": 0}},
+                      {"idleRpm": 6000, "maxRpm": 5000},
+                      {"changeUpRpm": 1500, "changeDownRpm": 2000}):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                validate_params(patch)
+
     def test_sparse_params_normalized(self):
         self.assertEqual(validate_params({"massKg": 1600}), {"massKg": 1600.0})
         self.assertEqual(validate_params({}), {})
@@ -210,6 +241,64 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.ego.store.drag_coefficient, 0.3)
         self.assertEqual([p.y for p in self.ego.store.torque_curve], [200., 400., 300.])
         self.assertEqual(len(self.ego.writes), 2)
+
+    def test_additional_parameters_apply_and_restore_in_native_units(self):
+        self.ego = DynamicsActor(extended_physics())
+        before = deepcopy(self.ego.store)
+        tx = prepare(v2_resource(deepcopy(EXTRA_PARAMS)), self.ego)
+        receipt = tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(receipt["readbackParams"], EXTRA_PARAMS)
+        self.assertEqual(set(receipt["paramsApplied"]), set(EXTRA_PARAMS))
+        self.assertEqual(self.ego.store.chassis_width, 190.0)
+        self.assertEqual(self.ego.store.chassis_height, 145.0)
+        self.assertEqual(self.ego.store.sleep_threshold, 15.0)
+        self.assertEqual(self.ego.store.differential_type, 1)
+        self.assertEqual(self.ego.store.inertia_tensor_scale.y, 1.2)
+        tx.verify(self.ego)
+        self.ego.store.front_rear_split = .2
+        with self.assertRaises(ExecutionNotApplied):
+            tx.verify(self.ego)
+        restored = tx.restore(self.ego, self.guard, self.advance)
+        self.assertEqual(restored["readbackParams"], receipt["beforeParams"])
+        for field in ("chassis_width", "chassis_height", "sleep_threshold", "differential_type",
+                      "idle_rpm", "front_rear_split"):
+            self.assertEqual(getattr(self.ego.store, field), getattr(before, field))
+        self.assertEqual(self.ego.store.inertia_tensor_scale.z, before.inertia_tensor_scale.z)
+
+    def test_missing_additional_native_field_is_rejected_before_write(self):
+        self.ego = DynamicsActor(extended_physics())
+        del self.ego.store.drag_area
+        tx = prepare(v2_resource({"massKg": 1600., "dragAreaM2": 2.0}), self.ego)
+        with self.assertRaises(ExecutionError) as caught:
+            tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(caught.exception.code, "dynamics_field_unavailable")
+        self.assertEqual(self.ego.writes, [])
+
+    def test_unconfirmed_additional_field_write_can_restore_original_control(self):
+        class IgnoredFieldActor(DynamicsActor):
+            def apply_physics_control(self, value):
+                super().apply_physics_control(value)
+                self.store.front_rear_split = .5
+
+        self.ego = IgnoredFieldActor(extended_physics())
+        tx = prepare(v2_resource(deepcopy(EXTRA_PARAMS)), self.ego)
+        with self.assertRaises(ExecutionError) as caught:
+            tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(caught.exception.code, "dynamics_readback_failed")
+        restored = tx.restore(self.ego, self.guard, self.advance, rollback=True)
+        self.assertEqual(restored["state"], "rolled-back")
+        self.assertEqual(self.ego.store.idle_rpm, 500.)
+        self.assertEqual(self.ego.store.chassis_width, 180.)
+        self.assertEqual(self.ego.store.sleep_threshold, 10.)
+        self.assertEqual(self.ego.store.inertia_tensor_scale.z, 1.)
+
+    def test_sparse_rpm_change_retains_unspecified_native_parameters(self):
+        self.ego = DynamicsActor(extended_physics())
+        tx = prepare(v2_resource({"idleRpm": 700.}), self.ego)
+        receipt = tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(receipt["readbackParams"], {"idleRpm": 700.})
+        self.assertEqual(self.ego.store.max_rpm, 6000.)
+        self.assertEqual(self.ego.store.change_up_rpm, 4500.)
 
     def test_v2_without_mass_keeps_mass_receipt_compatible(self):
         tx = prepare(v2_resource({"dragCoefficient": 0.5}), self.ego)

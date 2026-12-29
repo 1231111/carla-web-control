@@ -2,6 +2,8 @@ import { createRenderer, h, nextTick, ref, type Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VehicleDynamicsEditor from './VehicleDynamicsEditor.vue'
 import VehicleActorDialog from './VehicleActorDialog.vue'
+import ActorEditorDialog from './ActorEditorDialog.vue'
+import DynamicsValueInput from './DynamicsValueInput.vue'
 import AssetFrameReview from './AssetFrameReview.vue'
 import { VehicleDynamicsFailure } from './vehicleDynamics'
 import { AssetFailure } from './assetTypes'
@@ -39,6 +41,54 @@ beforeEach(() => { calls.saveDynamics.mockReset(); calls.readDynamics.mockReset(
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlobals() })
 
 describe('制作写事务生产边界', () => {
+  it('差速器下拉展示原生四种中文枚举并发送数值，零不会变成空值', () => {
+    const update = vi.fn(), value = mount(DynamicsValueInput, { field: 'differentialType', modelValue: 0, 'onUpdate:modelValue': update })
+    const select = all(value.root, 'select')[0]!, options = all(value.root, 'option').filter(row => typeof row.props.value === 'number')
+    expect(select.props['aria-label']).toBe('差速器驱动类型'); expect(select.props.value).toBe(0)
+    expect(options.map(row => [row.props.value, text(row)])).toEqual([[0, '0 · 未定义（原生值）'], [1, '1 · 四轮驱动'], [2, '2 · 前轮驱动'], [3, '3 · 后轮驱动']])
+    for (const number of [0, 1, 2, 3]) {
+      select.props.onChange({ target: { value: String(number) } })
+      expect(update).toHaveBeenLastCalledWith(number)
+    }
+    expect(update.mock.calls.every(([number]) => typeof number === 'number')).toBe(true)
+    select.props.onChange({ target: { value: '4' } }); expect(update).toHaveBeenCalledTimes(4)
+  })
+  it('禁用差速器下拉时陈旧change事件不发送数值', () => {
+    const update = vi.fn(), value = mount(DynamicsValueInput, { field: 'differentialType', modelValue: 2, disabled: true, 'onUpdate:modelValue': update })
+    const select = all(value.root, 'select')[0]!
+    expect(select.props.disabled).toBe(true); expect(select.props.value).toBe(2)
+    select.props.onChange({ target: { value: '3' } }); expect(update).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['massKg', 1800], ['useAutomaticGears', true],
+    ['torqueCurve', [[0, 100], [1000, 200]]], ['forwardGearRatios', [3, 2]],
+  ])('禁用%s时忽略迟到的输入和曲线按钮事件', (field, modelValue) => {
+    const update = vi.fn(), value = mount(DynamicsValueInput, { field, modelValue, disabled: true, 'onUpdate:modelValue': update })
+    for (const control of [...all(value.root, 'input'), ...all(value.root, 'select')]) {
+      control.props.onInput?.({ target: { value: '2' } })
+      control.props.onChange?.({ target: { value: 'false' } })
+    }
+    for (const control of all(value.root, 'button')) control.props.onClick?.()
+    expect(update).not.toHaveBeenCalled()
+  })
+  it('原生对象动力学子写未知时不可应用，明确退出保留未决，重开仍锁定且核对后才能绑定', async () => {
+    const actor = { id: 'native-ui-car', name: '软件原生车', kind: 'vehicle', role: 'ego', assetId: 'carla-native-' + 'c'.repeat(64), assetVersion: 1, assetDigest: 'c'.repeat(64), blueprintId: config.nativePhysics.blueprintId,
+      pose: { x: 1, y: 2, z: 0, yawDeg: 0 }, speedMps: 0, route: [], behaviors: [], dynamicsProfile: { resourceId: profile.resourceId, resourceVersion: 1, resourceType: 'vehicle' } }
+    calls.saveDynamics.mockRejectedValueOnce(new VehicleDynamicsFailure('软件夹具未知', true))
+    const close = vi.fn(), apply = vi.fn(), first = mount(ActorEditorDialog, { actor, actors: [actor], nativeDynamics: true, onClose: close, onApply: apply })
+    all(first.root, 'button').find(row => text(row).startsWith('资产详情'))!.props.onClick(); await settle(); await design(first.root); await click(first.root, '保存动力学档案并绑定')
+    expect(button(first.root, '应用修改').props.disabled).toBe(true)
+    button(first.root, '应用修改').props.onClick(); expect(apply).not.toHaveBeenCalled()
+    await click(first.root, '取消'); expect(close).not.toHaveBeenCalled()
+    await click(first.root, '确认退出并保留未决记录'); expect(close).toHaveBeenCalledWith(true)
+    first.app.unmount()
+    const second = mount(ActorEditorDialog, { actor, actors: [actor], nativeDynamics: true, onApply: apply }); all(second.root, 'button').find(row => text(row).startsWith('资产详情'))!.props.onClick(); await settle()
+    expect(button(second.root, '应用修改').props.disabled).toBe(true); expect(calls.saveDynamics).toHaveBeenCalledOnce()
+    calls.readDynamics.mockResolvedValueOnce({ ...profile, resourceVersion: 2, name: '修改档案', config: { ...config, nativePhysics: { ...config.nativePhysics, params: { massKg: 1900 } } } })
+    await click(second.root, '只读核对原提交目标'); await click(second.root, '应用修改')
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ dynamicsProfile: { resourceId: profile.resourceId, resourceVersion: 2, resourceType: 'vehicle' } }))
+    expect(actor.dynamicsProfile.resourceVersion).toBe(1); expect(calls.saveDynamics).toHaveBeenCalledOnce()
+  })
   it('动力学写结果未知后重新开始设计不能解除锁，关闭再开仍保持未决', async () => {
     calls.saveDynamics.mockRejectedValue(new VehicleDynamicsFailure('测试：结果未知', true))
     const first = mount(VehicleDynamicsEditor, { blueprintId: config.nativePhysics.blueprintId, modelValue: profile }); await design(first.root); await click(first.root, '保存动力学档案并绑定')

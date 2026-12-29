@@ -92,6 +92,20 @@ describe('手动车辆动力学设计', () => {
     draft.values.reverseGearRatios = [-2]
     expect(buildDynamicsConfig(draft, matrix()).nativePhysics.params).toEqual({ torqueCurve: [[0, 100], [1000, 200]], reverseGearRatios: [-2] })
   })
+  it('惯量缩放完整三轴按能力矩阵组装并可从档案重开，不借用质心的米单位', () => {
+    const capabilities = matrix(); capabilities.parameters.push({ key: 'inertiaTensorScale', labelZh: '惯量缩放', unit: 'ratio', versions: { '1.0': { status: 'supported', evidence: 'software only' } } })
+    const draft = emptyDynamicsDraft(blueprint); Object.assign(draft, { targetCarlaVersion: '1.0', source: '软件测试比例' })
+    draft.enabled = { 'inertiaTensorScale.x': true }; draft.values = { 'inertiaTensorScale.x': 1.1 }
+    expect(() => buildDynamicsConfig(draft, capabilities)).toThrow('完整')
+    draft.enabled['inertiaTensorScale.y'] = true; draft.enabled['inertiaTensorScale.z'] = true
+    draft.values['inertiaTensorScale.y'] = .9; draft.values['inertiaTensorScale.z'] = 1.2
+    const built = buildDynamicsConfig(draft, capabilities)
+    expect(built.nativePhysics.params).toEqual({ inertiaTensorScale: { x: 1.1, y: .9, z: 1.2 } })
+    const reopened = dynamicsDraftFromProfile({ ...row(), config: built })
+    expect(reopened.values).toEqual(draft.values); expect(reopened.enabled).toEqual(draft.enabled)
+    draft.values['inertiaTensorScale.z'] = 0
+    expect(() => buildDynamicsConfig(draft, capabilities)).toThrow('正无量纲比例')
+  })
   it('精确绑定拒绝额外字段、空编号和零版本', () => {
     expect(validateDynamicsProfileRef({ resourceId: 'profile', resourceVersion: 2, resourceType: 'vehicle' })).toEqual({ resourceId: 'profile', resourceVersion: 2, resourceType: 'vehicle' })
     expect(() => validateDynamicsProfileRef({ resourceId: '', resourceVersion: 1, resourceType: 'vehicle' })).toThrow('精确')

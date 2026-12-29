@@ -1,5 +1,17 @@
 # 假设与取舍 (docs/assumptions.md)
 
+## V1.2.98 · 用户要求根 BAT 直接包含完整编排
+
+总规格 §78.50 按用户最新明确要求取代 §78.49 的委派结构：完整启动编排直接写在根 `start_all.bat`，删除 `deploy/windows/start_all.py` 与 `restart_services.ps1`，不保留另一个总启动器或兼容转委派。参数、互斥、八服务先停后启、退出/端口释放、依赖准备次序、实际启动、就绪/失败、日志与浏览器均由 BAT 串行控制；BAT 可内联 PowerShell 执行单进程 Windows 操作，Python 可继续配置/凭据/依赖准备、一次业务请求和只读探测，不能由 helper 再做整套生命周期编排或启动应用/引擎。
+
+这是用户直接授权的入口重构，不需重复确认。八端口、CARLA/Redis保护、PID/创建时间确认、竞争中新监听者保护、forced-unconfirmed、历史数据/凭据与持久占用门禁仍沿用原规则；`--check`、`--help`、`carla-only` 无应用停止。旧报告与原验收结论保留，不能移作新 BAT 验证。本轮最终源两轮现场普通启动及检查已通过，详见[报告](verification/bat-startup-20261228/report.md)；真实活跃Run清理、实际跨版本、工作站带车恢复和页面版本操作未作为本轮实机通过项，`productionAccepted=false`。
+
+## V1.2.97 · 用户明确的本机服务强制重启策略
+
+本段保留历史决策；其中 BAT/PowerShell/Python 的总入口委派结构由上文 V1.2.98 替换，服务停止范围和真实性门禁继续有效。
+
+每次普通start_all先停止八个应用服务，即使其旧源码/配置或进程记录不同；这覆盖旧“仅复用或保留不匹配进程”的本机启动限制。CARLA/Redis及正式Run的原生/持久门禁不被取消。不可确认旧Run清理时可强制结束服务，但forced-unconfirmed不能写成原生停车、release或评价通过，残留世界/持久占用仍阻断新正式Run；没有引入自动销毁未知Actor或重写封存的恢复方案。启停生命周期由BAT/PowerShell承担，Python继续现应用环境/初始化和清理协议客户端。
+
 ## V1.2.96 · 编辑器原生引用与自制资产不能互相冒名
 
 当前缺口一按§78.48实施，尚未验收。官方内容寻址引用carla-native-完整manifestSHA@1将以真实目录版本和精确digest绑定，现有custom ID始终按原登记GLB语义处理，不允许省digest后由官方builder补值洗成native。不能只看carla-map、blueprint存在或前端前缀授予资格。原editor发布snapshot的scenarioId/versionId/document hash必须一路保留，考试独立publish的新UUID不算原版本闭环。

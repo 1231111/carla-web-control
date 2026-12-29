@@ -1,5 +1,19 @@
 # 进度 (docs/progress.md)
 
+## V1.2.98 · 根 BAT 完整编排，删除旧 Python 总入口
+
+按用户要求，参数/模式、八应用先停后启、清理协议次序、实际服务命令、就绪重试和超时、错误退出及浏览器入口直接写入根 `start_all.bat`。删除 `deploy/windows/start_all.py` 和本轮曾创建的 `restart_services.ps1`，没有改名总启动器。内嵌 PowerShell 只负责系统锁和固定进程操作；Python helper 仅配置/依赖及单次协议/原生探测，启动不再委派其生命周期函数。平台版本调用方同步根 BAT；精确 SDK、身份/data overrides、mTLS及长密钥子环境注入保持。缺失凭据不自动创建，`--check`不启停应用或写配置/探测记录。
+
+185项/178子测试通过；平台调用方和独立发行隔离另10项通过；Python AST及差异检查通过。最终固定源码真实两轮启动分别239.031s/257.531s，随后检查31.344s/31.000s，全部exit0；八应用PID每次全更换，CARLA26184/Redis24312/world保持，世界异步无车/行人/传感器，341历史/35受保护文件SHA相同。并发第二启动被锁拒绝。报告与[证据](verification/bat-startup-20261228/report.md)单独保存，不借用旧PS实现结果。活跃正式Run清理、跨版本/工作站恢复及页面版本切换未做本轮实机验收，明确列未验证项。productionAccepted=false；未提交推送。以下V1.2.97为历史实现，编排结构由本节替换。
+
+## V1.2.97 · start_all默认先停应用服务再启动
+
+按用户明确要求，将每次普通启动的停止/重启流程放在BAT调用的PowerShell运维入口。八个应用服务先停止并确认退出/端口释放，再由现有Python准备环境和初始化当前应用；CARLA2000与Redis6379保留。旧源码摘要、旧进程记录或旧配置不同不再要求用户手动停进程。`--check`、帮助和`carla-only`不停止应用服务，直接运行Python正常入口也委派同一运维流程，没有保留另一份Python杀进程实现。
+
+Python仅沿现协议尝试停止旧Run、核清理/世界恢复及归档持久release；不可认证/无响应/超时仍按用户策略强制结束服务，但明确forced-unconfirmed并保留旧持久占用，不伪造原生恢复或正式通过。PowerShell固定八端口、预先捕获PID/创建时间与句柄、保护CARLA/Redis、串行化到初始化退出，竞争中新listener不追杀。BAT输出改UTF-8。
+
+最终关联84项/30子测试通过（含12项PowerShell模拟与真实临时锁/原子报告写入），独立源码复核无剩余P1。首开发轮服务实际启动成功，但PowerShell5.1在最后写报告时失败，原日志保留；修复后的最终源连续两次真实BAT启动均退出0，八服务每次全换新PID，CARLA26184/Redis24312及world保持，341历史/35受保护文件SHA未改。实测160.812s/167.344s，不宣称性能已优化。最终--check退出0且前后十端口PID一致，原生异步无参与者。[报告](verification/startup-restart-20261228/report.md)、[证据](verification/startup-restart-20261228/evidence-index.json)。两轮均空闲重启，未外推真实活跃Run/挂起后原生恢复通过。本轮不改仿真合同/算法/业务判据，productionAccepted=false，当前启动器修改尚未提交推送。
+
 ## 本次源码交付说明
 
 用户已授权提交并推送当前代码。此前各段“未提交、未推送”是历史时点记录；本次范围及验证见[代码交付说明](verification/code-submission-20261228.md)。按用户后续纠正，新增冻结准备段支线暂停，未获批准、未实现；后续回到受支持初态的编辑场景正式业务主流程，另发版本保留原失败。缺口一仍未通过，productionAccepted=false。源码、测试、规格与验收摘要入库，本机运行数据和大型取证原件保留本地。

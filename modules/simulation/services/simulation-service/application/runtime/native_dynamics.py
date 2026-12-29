@@ -32,7 +32,11 @@ _POSITIONS = ("FL", "FR", "RL", "RR")
 # Canonical params order used for paramsApplied and readbackParams.
 _ORDER = ("massKg", "centerOfMassM", "dragCoefficient", "maxRpm", "maxTorqueNm",
           "torqueCurve", "finalRatio", "forwardGearRatios", "reverseGearRatios",
-          "useAutomaticGears", "gearChangeTimeS", "revUpMoi", "steeringCurve", "wheels")
+          "useAutomaticGears", "gearChangeTimeS", "revUpMoi", "steeringCurve",
+          "idleRpm", "engineBrakeEffect", "revDownRate", "differentialType", "frontRearSplit",
+          "changeUpRpm", "changeDownRpm", "transmissionEfficiency", "chassisWidthM",
+          "chassisHeightM", "downforceCoefficient", "dragAreaM2", "inertiaTensorScale",
+          "sleepThresholdMps", "sleepSlopeLimit", "wheels")
 # params key -> (VehiclePhysicsControl attribute, low, high, low-inclusive)
 _SCALARS = {
     "massKg": ("mass", 0.0, 10000.0, False),
@@ -41,7 +45,22 @@ _SCALARS = {
     "finalRatio": ("final_ratio", 0.0, 20.0, False),
     "gearChangeTimeS": ("gear_change_time", 0.0, 5.0, True),
     "revUpMoi": ("rev_up_moi", 0.0, 100.0, True),
+    "idleRpm": ("idle_rpm", 0.0, 30000.0, True),
+    "engineBrakeEffect": ("brake_effect", 0.0, 100.0, True),
+    "revDownRate": ("rev_down_rate", 0.0, 100000.0, True),
+    "frontRearSplit": ("front_rear_split", 0.0, 1.0, True),
+    "changeUpRpm": ("change_up_rpm", 0.0, 30000.0, True),
+    "changeDownRpm": ("change_down_rpm", 0.0, 30000.0, True),
+    "transmissionEfficiency": ("transmission_efficiency", 0.0, 1.0, True),
+    "chassisWidthM": ("chassis_width", 0.0, 20.0, False),
+    "chassisHeightM": ("chassis_height", 0.0, 20.0, False),
+    "downforceCoefficient": ("downforce_coefficient", 0.0, 10.0, True),
+    "dragAreaM2": ("drag_area", 0.0, 1000.0, True),
+    "sleepThresholdMps": ("sleep_threshold", 0.0, 10.0, True),
+    # Native raw threshold: the source default is .866 (30 degrees), not radians.
+    "sleepSlopeLimit": ("sleep_slope_limit", 0.0, 1.0, True),
 }
+_SCALES = {"chassisWidthM": 100.0, "chassisHeightM": 100.0, "sleepThresholdMps": 100.0}
 _MAX_TORQUE_RANGE = (0.0, 10000.0, False)
 # params key -> (WheelPhysicsControl attribute, low, high, low-inclusive, scale to engine units)
 _WHEEL_NUMBERS = {
@@ -129,6 +148,15 @@ def validate_params(params):
                 raise ValueError("centerOfMassM must carry at least one of x/y/z")
             normalized[key] = {axis: _number(value[axis], -5.0, 5.0, True, f"centerOfMassM.{axis}")
                                for axis in "xyz" if axis in value}
+        elif key == "inertiaTensorScale":
+            if type(value) is not dict or set(value) != {"x", "y", "z"}:
+                raise ValueError("inertiaTensorScale must carry exactly x/y/z positive scale factors")
+            normalized[key] = {axis: _number(value[axis], 0.0, 100.0, False,
+                                           f"inertiaTensorScale.{axis}") for axis in "xyz"}
+        elif key == "differentialType":
+            if type(value) is not int or value not in (0, 1, 2, 3):
+                raise ValueError("differentialType must be 0, 1, 2 or 3")
+            normalized[key] = value
         elif key == "torqueCurve":
             normalized[key] = _curve(value, (0.0, 30000.0, True), (0.0, 10000.0, True), key,
                                      min_points=2, max_points=32, strict_x=True)
@@ -142,6 +170,14 @@ def validate_params(params):
             normalized[key] = value
         elif key == "wheels":
             normalized[key] = _validate_wheels(value)
+    # Check only explicitly selected values; sparse profiles retain native settings.
+    for low, high, equality in (("idleRpm", "maxRpm", False),
+                                ("changeDownRpm", "changeUpRpm", True),
+                                ("changeUpRpm", "maxRpm", True),
+                                ("changeDownRpm", "maxRpm", True)):
+        if low in normalized and high in normalized and (normalized[low] > normalized[high]
+                or not equality and normalized[low] == normalized[high]):
+            raise ValueError(f"{low} must be {'at most' if equality else 'below'} {high}")
     return normalized
 
 
@@ -259,13 +295,18 @@ def _extract(physics, expected):
             value = getattr(physics, attribute, None)
             if not hasattr(physics, attribute) or not _is_number(value):
                 raise _FieldUnavailable(key)
-            observed[key] = float(value)
-        elif key == "centerOfMassM":
-            com = getattr(physics, "center_of_mass", None)
+            observed[key] = float(value) / _SCALES.get(key, 1.0)
+        elif key in ("centerOfMassM", "inertiaTensorScale"):
+            com = getattr(physics, "center_of_mass" if key == "centerOfMassM" else "inertia_tensor_scale", None)
             parts = {axis: getattr(com, axis, None) for axis in "xyz"}
             if com is None or not all(_is_number(part) for part in parts.values()):
                 raise _FieldUnavailable(key)
             observed[key] = {axis: float(parts[axis]) for axis in "xyz"}
+        elif key == "differentialType":
+            value = getattr(physics, "differential_type", None)
+            if type(value) is not int or value not in (0, 1, 2, 3):
+                raise _FieldUnavailable(key)
+            observed[key] = value
         elif key == "maxTorqueNm":
             if hasattr(physics, "max_torque"):
                 if not _is_number(physics.max_torque):
@@ -353,8 +394,10 @@ def _preflight(physics, expected):
         if key in _SCALARS:
             if not hasattr(physics, native_field(physics, _SCALARS[key][0])):
                 raise _FieldUnavailable(key)
-        elif key == "centerOfMassM":
-            if not hasattr(physics, "center_of_mass"):
+        elif key in ("centerOfMassM", "inertiaTensorScale", "differentialType"):
+            attribute = {"centerOfMassM": "center_of_mass", "inertiaTensorScale": "inertia_tensor_scale",
+                         "differentialType": "differential_type"}[key]
+            if not hasattr(physics, attribute):
                 raise _FieldUnavailable(key)
         elif key in ("maxTorqueNm", "torqueCurve"):
             if key == "maxTorqueNm" and hasattr(physics, "max_torque"):
@@ -394,9 +437,13 @@ def _encode(physics, expected):
             continue
         value = expected[key]
         if key in _SCALARS:
-            setattr(physics, native_field(physics, _SCALARS[key][0]), value)
+            setattr(physics, native_field(physics, _SCALARS[key][0]), value * _SCALES.get(key, 1.0))
         elif key == "centerOfMassM":
             physics.center_of_mass = _make_center_of_mass(physics.center_of_mass, value)
+        elif key == "inertiaTensorScale":
+            physics.inertia_tensor_scale = _make_center_of_mass(physics.inertia_tensor_scale, value)
+        elif key == "differentialType":
+            physics.differential_type = value
         elif key == "torqueCurve":
             template = list(physics.torque_curve)
             physics.torque_curve = [_make_point(template, x, y) for x, y in value]

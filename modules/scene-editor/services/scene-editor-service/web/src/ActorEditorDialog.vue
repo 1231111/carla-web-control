@@ -1,14 +1,18 @@
 <script lang="ts">
 import type { SceneActor } from './sceneComposer'
-export type ActorEditFields = Pick<SceneActor,'id'|'name'|'pose'|'speedMps'|'route'|'behaviors'>
+export type ActorEditFields = Pick<SceneActor,'id'|'name'|'pose'|'speedMps'|'route'|'behaviors'|'dynamicsProfile'>
 </script>
 <script setup lang="ts">
-import { computed, onMounted, ref, toRaw } from 'vue'
+import { computed, onMounted, ref, toRaw, watch } from 'vue'
 import { assetKindLabels } from './assetTypes'
 import VehicleDynamicsSummary from './VehicleDynamicsSummary.vue'
+import VehicleDynamicsEditor from './VehicleDynamicsEditor.vue'
+import { nativeReference } from './nativeAssets'
+import { authoringWriteState, operationState, type AuthoringOperation } from './authoringWriteState'
+import type { DynamicsProfileRef } from './vehicleDynamics'
 import { normalizeBehaviorAction, normalizeBehaviorTrigger, type SceneBehavior, type SceneTrigger, type MigrationActorDraft } from './sceneComposer'
-const props = defineProps<{ actor: SceneActor | MigrationActorDraft; actors: readonly (SceneActor | MigrationActorDraft)[]; readonly?: boolean; error?: string }>()
-const emit = defineEmits<{ close: []; apply: [actor: ActorEditFields] }>()
+const props = defineProps<{ actor: SceneActor | MigrationActorDraft; actors: readonly (SceneActor | MigrationActorDraft)[]; nativeDynamics?: boolean; readonly?: boolean; applying?: boolean; error?: string }>()
+const emit = defineEmits<{ close: [preserveUnknown?: boolean]; apply: [actor: ActorEditFields]; 'operation-state': [operation: AuthoringOperation] }>()
 const draft = ref<ActorEditFields & Pick<SceneActor,'role'> & Partial<Pick<SceneActor,'kind'>>>({ id: props.actor.id, name: props.actor.name ?? '', role: props.actor.role, kind: props.actor.kind,
   pose: structuredClone(toRaw(props.actor.pose)), speedMps: props.actor.speedMps, route: structuredClone(toRaw(props.actor.route)), behaviors: structuredClone(toRaw(props.actor.behaviors)) }), tab = ref<'pose' | 'route' | 'behavior' | 'asset'>('pose'), host = ref<HTMLElement>()
 const roles = { ego: '主车', traffic: '交通参与者', static: '静态对象' }
@@ -16,14 +20,33 @@ const actions: Record<SceneBehavior['action'], string> = { follow: '跟车', 'cu
 const triggers: Record<SceneTrigger['type'], string> = { time: '时间', distance: '距离', speed: '速度' }
 const others = computed(() => props.actors.filter(actor => actor.id !== draft.value.id))
 const poseFixed = computed(() => 'nativeBinding' in props.actor && !!props.actor.nativeBinding)
+const nativeDynamics = computed(() => props.nativeDynamics && props.actor.kind === 'vehicle' && 'assetDigest' in props.actor && nativeReference(props.actor as SceneActor))
+const dynamicsProfile = ref<DynamicsProfileRef | undefined>(props.actor.dynamicsProfile ? structuredClone(toRaw(props.actor.dynamicsProfile)) : undefined)
+const dynamicsOperation = ref<AuthoringOperation>({ pending: false, unknown: false })
+const confirmUnknownClose = ref(false)
+const operationLocked = computed(() => props.applying || dynamicsOperation.value.pending || dynamicsOperation.value.unknown)
+function operationChanged(value: AuthoringOperation) { dynamicsOperation.value = value; emit('operation-state', value) }
+// A remounted dialog must observe the existing write lock before its asset tab is opened.
+watch(() => nativeDynamics.value ? operationState(authoringWriteState('vehicle-dynamics:' + props.actor.blueprintId)) : { pending: false, unknown: false }, operationChanged, { immediate: true, flush: 'sync' })
+function profileChanged(value: DynamicsProfileRef | undefined) { if (!props.readonly && !props.applying) dynamicsProfile.value = value }
+function close() {
+  if (dynamicsOperation.value.pending) return
+  if (dynamicsOperation.value.unknown) { confirmUnknownClose.value = true; return }
+  emit('close')
+}
+function exitUnknown() { if (!dynamicsOperation.value.pending && dynamicsOperation.value.unknown) emit('close', true) }
 function actionChanged(index: number) { const behavior = draft.value.behaviors[index]; draft.value.behaviors[index] = normalizeBehaviorAction(behavior, behavior.action) }
 function triggerChanged(index: number) { const behavior = draft.value.behaviors[index]; draft.value.behaviors[index] = normalizeBehaviorTrigger(behavior, behavior.trigger.type) }
 function addBehavior() { draft.value.behaviors.push({ action: 'set-speed', speedMps: 0, trigger: { type: 'time', value: 0, comparison: 'at-least' } }) }
 function addPoint() { const { x, y, z } = draft.value.pose; draft.value.route.push({ x, y, z }) }
 function optionalSpeed(index: number) { if ((draft.value.behaviors[index].speedMps as unknown) === '') delete draft.value.behaviors[index].speedMps }
-function apply() { const {id,name,pose,speedMps,route,behaviors}=toRaw(draft.value); emit('apply', structuredClone({id,name,pose,speedMps,route,behaviors})) }
+function apply() {
+  if (props.readonly || operationLocked.value) return
+  const {id,name,pose,speedMps,route,behaviors}=toRaw(draft.value)
+  emit('apply', structuredClone({id,name,pose,speedMps,route,behaviors, ...(nativeDynamics.value ? { dynamicsProfile: dynamicsProfile.value ? toRaw(dynamicsProfile.value) : undefined } : {})}))
+}
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') { event.preventDefault(); emit('close'); return }
+  if (event.key === 'Escape') { event.preventDefault(); close(); return }
   if (event.key !== 'Tab') return
   const nodes = [...host.value!.querySelectorAll<HTMLElement>('button,input,select,textarea,[tabindex="0"]')].filter(node => !node.matches(':disabled') && node.getClientRects().length), first = nodes[0], last = nodes[nodes.length - 1]
   if (event.shiftKey && (document.activeElement === first || document.activeElement === host.value)) { event.preventDefault(); last?.focus() }
@@ -33,10 +56,10 @@ onMounted(() => host.value?.focus())
 </script>
 <template>
   <div class="editor-scrim"><section ref="host" class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="actor-title" tabindex="-1" @keydown="keydown">
-    <header><div><h2 id="actor-title">{{ readonly ? '对象只读详情' : '编辑对象' }}</h2><p>{{ actor.name||'名称待补充' }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ roles[actor.role] }}</p></div><button @click="emit('close')" aria-label="关闭对象编辑">×</button></header>
-    <nav aria-label="对象编辑页签"><button v-for="(label,key) in {pose:'位置与速度',route:'路线点',behavior:'触发与动作',asset:'资产详情'}" :key="key" :class="{active:tab===key}" @click="tab=key">{{ label }}<small v-if="key==='route'">{{ draft.route.length }}</small><small v-if="key==='behavior'">{{ draft.behaviors.length }}</small></button></nav>
+    <header><div><h2 id="actor-title">{{ readonly ? '对象只读详情' : '编辑对象' }}</h2><p>{{ actor.name||'名称待补充' }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ roles[actor.role] }}</p></div><button :disabled="dynamicsOperation.pending" @click="close" aria-label="关闭对象编辑">×</button></header>
+    <nav aria-label="对象编辑页签"><button v-for="(label,key) in {pose:'位置与速度',route:'路线点',behavior:'触发与动作',asset:'资产详情'}" :key="key" :class="{active:tab===key}" :disabled="applying || dynamicsOperation.pending" @click="tab=key">{{ label }}<small v-if="key==='route'">{{ draft.route.length }}</small><small v-if="key==='behavior'">{{ draft.behaviors.length }}</small></button></nav>
     <div class="body">
-      <fieldset :disabled="readonly">
+      <fieldset :disabled="readonly || operationLocked">
         <section v-if="tab==='pose'" class="fields">
           <label class="wide">对象名称<input v-model="draft.name" maxlength="256"/></label><label>冻结角色<input :value="roles[draft.role]" readonly/></label>
           <div class="caption wide">世界坐标采用东、北、上（米）；航向由正东向正北逆时针增加。</div>
@@ -46,10 +69,10 @@ onMounted(() => host.value?.focus())
         <section v-else-if="tab==='route'"><div class="section-head"><b>路线点 · 世界坐标</b><button @click="addPoint" :disabled="readonly || draft.role==='static' || draft.route.length>=4096">添加当前位置</button></div><p class="caption">也可在视口选择“路线”工具放置或拖动点。完整路线至少两点，相邻点不能重合。</p><p v-if="!draft.route.length" class="empty">尚未设置路线，未生成示意路径。</p><div v-for="(point,index) in draft.route" :key="index" class="point-row"><b>{{ index+1 }}</b><label>东<input v-model.number="point.x" type="number" step="any"/></label><label>北<input v-model.number="point.y" type="number" step="any"/></label><label>上<input v-model.number="point.z" type="number" step="any"/></label><button @click="draft.route.splice(index,1)" aria-label="删除路线点">删除</button></div></section>
         <section v-else-if="tab==='behavior'"><div class="section-head"><b>条件触发与动作</b><button @click="addBehavior" :disabled="readonly || draft.role==='static' || draft.behaviors.length>=256">添加动作</button></div><p class="caption">这里只编排场景文档；尚未向 CARLA 下发或执行。动作按当前文档顺序保存。</p><p v-if="!draft.behaviors.length" class="empty">尚未编排动作。</p><div v-for="(behavior,index) in draft.behaviors" :key="index" class="behavior-row"><div class="section-head"><b>动作 {{ index+1 }}</b><button class="remove" @click="draft.behaviors.splice(index,1)">移除动作</button></div><div class="fields"><label>动作<select v-model="behavior.action" @change="actionChanged(index)"><option v-for="(label,key) in actions" :key="key" :value="key">{{ label }}</option></select></label><label>触发类型<select v-model="behavior.trigger.type" @change="triggerChanged(index)"><option v-for="(label,key) in triggers" :key="key" :value="key">{{ label }}</option></select></label><label>触发阈值（{{ behavior.trigger.type==='time'?'秒':behavior.trigger.type==='distance'?'米':'米/秒' }}）<input v-model.number="behavior.trigger.value" type="number" step="any" min="0"/></label><label>比较条件<select v-model="behavior.trigger.comparison"><option value="at-least">不小于</option><option value="at-most">不大于</option></select></label><label v-if="behavior.trigger.type==='distance'">距离参照（必选）<select v-model="behavior.trigger.targetId"><option :value="undefined">请选择参照对象</option><option v-for="other in others" :key="other.id" :value="other.id">{{ other.name }}</option></select></label><label>{{ behavior.action==='follow'?'跟随车辆（必选）':'动作参照（可选）' }}<select v-model="behavior.targetId"><option :value="undefined">不指定</option><option v-for="other in others.filter(row=>behavior.action!=='follow'||row.kind==='vehicle')" :key="other.id" :value="other.id">{{ other.name }}</option></select></label><label v-if="behavior.action!=='stop'">目标速度（米/秒{{ behavior.action==='set-speed'?'，必填':'，可选' }}）<input v-model.number="behavior.speedMps" type="number" step="any" min="0" @change="optionalSpeed(index)"/></label><p v-else class="caption">停车动作的目标速度为零。</p></div></div></section>
       </fieldset>
-      <section v-if="tab==='asset'" class="asset-details"><dl><dt>资产编号</dt><dd>{{ actor.assetId||'未绑定，须显式选择已登记资产' }}</dd><dt>冻结资产版本</dt><dd>{{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本缺失，不猜测' }}</dd><dt>蓝图标识（仅详情，待引擎核验）</dt><dd>{{ actor.blueprintId||'未提供' }}</dd><dt>场景对象编号</dt><dd>{{ actor.id }}</dd></dl><VehicleDynamicsSummary v-if="actor.kind === 'vehicle'" :profile="actor.dynamicsProfile" :blueprint-id="actor.blueprintId ?? ''"/><p class="caption">资产与蓝图绑定来自已登记精确版本。此弹窗不修改资产库，不假定引擎已经接入。</p></section>
+      <section v-if="tab==='asset'" class="asset-details"><dl><dt>资产编号</dt><dd>{{ actor.assetId||'未绑定，须显式选择已登记资产' }}</dd><dt>冻结资产版本</dt><dd>{{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本缺失，不猜测' }}</dd><dt>蓝图标识（仅详情，待引擎核验）</dt><dd>{{ actor.blueprintId||'未提供' }}</dd><dt>场景对象编号</dt><dd>{{ actor.id }}</dd></dl><VehicleDynamicsEditor v-if="nativeDynamics && !readonly" :blueprint-id="actor.blueprintId ?? ''" :model-value="dynamicsProfile" :disabled="readonly || applying" @update:model-value="profileChanged" @operation-state="operationChanged"/><VehicleDynamicsSummary v-else-if="actor.kind === 'vehicle'" :profile="actor.dynamicsProfile" :blueprint-id="actor.blueprintId ?? ''"/><p class="caption">{{ nativeDynamics ? '原生车辆可选择同蓝图的精确动力学版本；应用修改后随场景保存，未绑定时保留原生默认参数。' : '动力学继承已登记资产的精确版本；修改资产须在资产制作入口显式保存新版本。' }}</p></section>
       <details v-if="'legacyBehavior' in actor" class="legacy-details"><summary>原始行为与触发（只读，须逐项复核）</summary><pre>{{ JSON.stringify({behavior:actor.legacyBehavior,trigger:actor.legacyTrigger},null,2) }}</pre></details>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-    </div><footer><span>{{ readonly?'当前历史或档案只读；另存并解析后才可编辑。':'编辑副本，应用后作为一次可撤销操作。' }}</span><button @click="emit('close')">{{ readonly?'关闭':'取消' }}</button><button v-if="!readonly" class="primary" @click="apply">应用修改</button></footer>
+      <section v-if="confirmUnknownClose && dynamicsOperation.unknown" class="error" role="alert"><p>动力学写入结果未知。退出不会应用本次对象修改；未决记录仍在本会话保留，重新打开同蓝图设计仍会锁定，禁止重复提交。</p><button :disabled="dynamicsOperation.pending" @click="exitUnknown">确认退出并保留未决记录</button><button @click="confirmUnknownClose=false">继续只读核对</button></section><p v-if="error" class="error" role="alert">{{ error }}</p>
+    </div><footer><span>{{ readonly?'当前历史或档案只读；另存并解析后才可编辑。':'编辑副本，应用后作为一次可撤销操作。' }}</span><button :disabled="dynamicsOperation.pending" @click="close">{{ readonly?'关闭':'取消' }}</button><button v-if="!readonly" class="primary" :disabled="operationLocked" @click="apply">{{ applying ? '核对精确版本中…' : '应用修改' }}</button></footer>
   </section></div>
 </template>
 <style scoped>

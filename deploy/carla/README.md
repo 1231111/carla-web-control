@@ -18,7 +18,7 @@
 
 注意：**PyPI 上的 `carla` 包只到 0.9.16**，那些是 UE4 客户端，连不上 1.0
 服务器。因此 `modules/platform/services/platform-api/requirements.txt` 里**不再列出** `carla`，
-改由 `deploy/windows/start_all.py` 从 CARLA 包内
+改由根 `start_all.bat` 编排，调用只负责依赖准备的 `deploy/windows/carla_gateway.py` helper，从 CARLA 包内
 `PythonAPI/carla/dist/carla-1.0-cp312-cp312-win_amd64.whl` 安装，版本自动跟随包。
 
 ## 2. Docker 方式
@@ -47,8 +47,11 @@ curl -f http://localhost:8000/api/v1/engine/status
    注意 1.0 把引擎改名了，**不再是 `CarlaUE4.exe`**。
 3. 把解压目录设为 `CARLA_ROOT`（默认 `U:\tool\Carla-1.0-Win64-Shipping`），
    然后 `start_all.bat` 即可；它会把包里的 `carla-1.0-*.whl` 装进
-   `.venv312`，客户端与服务器版本自动一致。
+   `%LOCALAPPDATA%\AI-STAR\runtime\carla-python\1.0` 的独立 Python 环境，安装后复验包版本。
+   0.9.16 使用 `carla-python\0.9`，不在管理服务环境中混装另一个 SDK。
 4. 只跑后端时连接 host 填 `127.0.0.1`，port `2000`。
+
+Windows 当前完整启动编排直接位于根 BAT，旧 Python 总入口和独立 PowerShell 重启入口已移除；新入口重构仍待本轮验收。普通启动保留 CARLA 和 Redis；已运行引擎与请求版本不一致时明确阻断并保留原引擎，需先显式停止原引擎再选择目标版本，不使用未实现的 `--switch-version`。版本管理页面调用相同根 BAT，不能视为原生版本切换已经实测通过。详见[本机启动说明](../windows/EXAM_STARTUP.md)。
 
 ## 5. 验证清单（在 GPU 机器上）
 

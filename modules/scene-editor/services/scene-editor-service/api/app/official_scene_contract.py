@@ -1,7 +1,9 @@
 """Independent official CARLA source contract; no uploaded-asset qualification.
 
 Manifest digests identify complete native directory metadata, not GLB bytes.
-Physics and road friction remain native defaults and require native readback.
+Version 1 preserves native physics defaults. Version 2 closes explicitly bound
+vehicle profiles while preserving native asset manifests as baseline identity.
+Road friction still remains native; neither version claims physical accuracy.
 This contract does not weaken authoring-plan/1 or /2 content-package gates.
 """
 from __future__ import annotations
@@ -12,10 +14,14 @@ import json
 import math
 import re
 
-from .schemas import SceneDocument
+from .schemas import SceneDocument, VehicleDynamicsReference
 
 PLAN_SCHEMA = "aw-hil.official-scene-plan/1"
+DYNAMICS_PLAN_SCHEMA = "aw-hil.official-scene-plan/2"
 FOUR_PLAN_SCHEMA = "aw-hil.official-four-vut-plan/1"
+FOUR_DYNAMICS_PLAN_SCHEMA = "aw-hil.official-four-vut-plan/2"
+FOUR_PLAN_SCHEMAS = (FOUR_PLAN_SCHEMA, FOUR_DYNAMICS_PLAN_SCHEMA)
+OFFICIAL_PLAN_SCHEMAS = (PLAN_SCHEMA, DYNAMICS_PLAN_SCHEMA, *FOUR_PLAN_SCHEMAS)
 SOURCE_SCHEMA = "aw-hil.official-native-source/1"
 NATIVE_DEFAULTS = "carla-native-defaults"
 EDITOR_SOURCE = "carla-official-editor/1"
@@ -177,6 +183,7 @@ def validate_native_source(value):
 
 
 def official_actor_manifest(actor, native_source):
+    """Identify the native asset baseline, independently of v2 profile overrides."""
     _need(type(actor) is dict and {"id", "kind", "assetId", "assetVersion", "blueprintId", "pose"} <= actor.keys(),
           "complete official actor identity and pose required")
     if actor.get("nativeBinding"):
@@ -205,16 +212,90 @@ def official_actor_manifest(actor, native_source):
             "manifestSha256": official_hash(manifest), "defaults": NATIVE_DEFAULTS}
 
 
+def dynamics_config_hash(value):
+    """Match the existing platform resource hash, including ASCII JSON escaping."""
+    def visit(item, depth=0):
+        _need(depth <= 32, "native_dynamics_json：动力学JSON嵌套过深")
+        if type(item) is dict:
+            _need(all(type(key) is str for key in item), "native_dynamics_json：JSON字段名须为字符串")
+            for child in item.values(): visit(child, depth + 1)
+        elif type(item) is list:
+            for child in item: visit(child, depth + 1)
+        else:
+            _need(type(item) in (str, int, float, bool, type(None)), "native_dynamics_json：须为有限JSON值")
+            if type(item) is float: _need(math.isfinite(item), "native_dynamics_json：数值须有限")
+    visit(value)
+    raw = json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False,
+                     separators=(",", ":")).encode("utf8")
+    _need(len(raw) <= 4 * 1024 * 1024, "native_dynamics_json：动力学档案超过闭包预算")
+    return sha256(raw).hexdigest()
+
+
+def _validate_dynamics_directory(rows, document, source):
+    """Check closure identity; parameter values are checked by platform/runtime."""
+    references = [actor for actor in document["actors"] if actor.get("dynamicsProfile")]
+    _need(bool(references) and type(rows) is list and 0 < len(rows) <= len(references),
+          "native_dynamics_directory：须有车辆精确引用和完整冻结档案目录")
+    profiles = {}
+    family = ("0.9.16" if source["serverVersion"].startswith("0.9.16") else
+              "1.0" if source["serverVersion"].startswith("1.0") else None)
+    models = {"tesla-model3": "vehicle.tesla.model3", "nissan-patrol": "vehicle.nissan.patrol"}
+    for row in rows:
+        _keys(row, {"resourceId", "resourceVersion", "configSha256", "config"})
+        reference = VehicleDynamicsReference.model_validate({"resourceId": row["resourceId"],
+            "resourceVersion": row["resourceVersion"], "resourceType": "vehicle"})
+        key = (reference.resourceId, reference.resourceVersion)
+        _need(key not in profiles, "native_dynamics_directory：动力学档案身份重复")
+        config = row["config"]
+        _keys(config, {"model", "nativePhysics"})
+        _need(type(config["model"]) is str and config["model"] in models,
+              "native_dynamics_model：动力学车型尚未接入")
+        settings = config["nativePhysics"]
+        _need(type(settings) is dict and type(settings.get("schemaVersion")) is str and settings["schemaVersion"] in
+              {"aw-hil.native-mass/1", "aw-hil.native-dynamics/2"}, "native_dynamics_schema：动力学合同版本无效")
+        mass_only = settings["schemaVersion"] == "aw-hil.native-mass/1"
+        _keys(settings, {"schemaVersion", "blueprintId", "source", "massKg" if mass_only else "params"}
+              | ({"targetCarlaVersion"} if "targetCarlaVersion" in settings else set()))
+        _need(settings["blueprintId"] == models[config["model"]], "native_dynamics_model：车型与原生蓝图不一致")
+        _need(type(settings["source"]) is str and bool(settings["source"].strip())
+              and re.fullmatch(r"[^\x00-\x1f\x7f]{1,160}", settings["source"]) is not None,
+              "native_dynamics_source：须有明确且有界的参数来源")
+        if "targetCarlaVersion" in settings:
+            _need(family is not None and settings["targetCarlaVersion"] == family,
+                  "native_dynamics_target：动力学目标CARLA版本与原生来源不同")
+        if mass_only:
+            _number(settings["massKg"])
+            _need(settings["massKg"] > 0, "native_dynamics_mass：质量须为正数")
+        else:
+            _need(type(settings["params"]) is dict and bool(settings["params"]),
+                  "native_dynamics_params：须有非空的显式动力学参数")
+        _sha(row["configSha256"])
+        _need(row["configSha256"] == dynamics_config_hash(config), "native_dynamics_digest：档案配置摘要不一致")
+        profiles[key] = settings
+    used = set()
+    for actor in references:
+        _need(actor["kind"] == "vehicle", "native_dynamics_actor：仅车辆可绑定动力学档案")
+        reference = actor["dynamicsProfile"]
+        key = (reference["resourceId"], reference["resourceVersion"])
+        _need(key in profiles and profiles[key]["blueprintId"] == actor["blueprintId"],
+              "native_dynamics_binding：缺少同蓝图、同编号及同版本的动力学档案")
+        used.add(key)
+    _need(used == set(profiles), "native_dynamics_directory：目录存在未引用的动力学档案")
+
+
 def validate_official_scene_plan(value):
-    four = type(value) is dict and value.get("schemaVersion") == FOUR_PLAN_SCHEMA
+    four = type(value) is dict and value.get("schemaVersion") in FOUR_PLAN_SCHEMAS
+    dynamics = type(value) is dict and value.get("schemaVersion") in {DYNAMICS_PLAN_SCHEMA, FOUR_DYNAMICS_PLAN_SCHEMA}
     _keys(value, {"schemaVersion", "scenarioId", "scenarioVersionId", "document", "documentSha256",
-                  "nativeSource", "actors", "productionAccepted"} | ({"testedVehicleIds"} if four else set()))
-    _need(value["schemaVersion"] in {PLAN_SCHEMA, FOUR_PLAN_SCHEMA} and value["productionAccepted"] is False,
+                  "nativeSource", "actors", "productionAccepted"} | ({"testedVehicleIds"} if four else set())
+          | ({"dynamics"} if dynamics else set()))
+    _need(value["schemaVersion"] in OFFICIAL_PLAN_SCHEMAS and value["productionAccepted"] is False,
           "independent unaccepted official scene plan required")
     _text(value["scenarioId"]); _text(value["scenarioVersionId"])
     source = validate_native_source(value["nativeSource"])
     document = SceneDocument.model_validate(value["document"]).model_dump(mode="json", exclude_none=True)
     _need(document == value["document"] and official_hash(document) == value["documentSha256"], "canonical scene document digest differs")
+    _need(not dynamics or is_native_editor_document(document), "native_dynamics_provenance：动力学场景须来自显式原生编辑文档")
     if is_native_editor_document(document):
         validate_native_editor_document(document,source,require_all_native=True)
     road = document["road"]
@@ -224,11 +305,13 @@ def validate_official_scene_plan(value):
     _need(native_weather is not None and native_weather["parameters"] == source["weather"], "official weather must remain exact native source defaults")
     expected = []
     for actor in document["actors"]:
-        _need(not actor.get("dynamicsProfile"), "official native defaults cannot carry a custom dynamics profile")
+        _need(dynamics or not actor.get("dynamicsProfile"), "official native defaults cannot carry a custom dynamics profile")
         manifest = official_actor_manifest(actor, source)
         _need(actor.get("assetDigest") == manifest["manifestSha256"], "official assetDigest must identify full native metadata, never GLB")
         expected.append(manifest)
     _need(value["actors"] == expected, "official per-actor manifest/defaults declaration differs")
+    if dynamics:
+        _validate_dynamics_directory(value["dynamics"], document, source)
     for event in document.get("script",{}).get("events",[]):
         if event["action"]["type"]=="signal-state":
             actor=next(actor for actor in document["actors"] if actor["id"]==event["actorId"])
@@ -266,13 +349,19 @@ def build_official_scene_plan(scenario_id, version_id, document, native_source):
 
 
 def validate_official_four_vut_plan(value):
-    _need(type(value) is dict and value.get("schemaVersion") == FOUR_PLAN_SCHEMA, "independent official four-VUT plan version required")
+    _need(type(value) is dict and value.get("schemaVersion") in FOUR_PLAN_SCHEMAS, "independent official four-VUT plan version required")
     return validate_official_scene_plan(value)
 
 
-def build_official_four_vut_plan(scenario_id, version_id, document, native_source, tested_vehicle_ids):
-    value = build_official_scene_plan(scenario_id, version_id, document, native_source)
-    value.update(schemaVersion=FOUR_PLAN_SCHEMA, testedVehicleIds=deepcopy(tested_vehicle_ids))
+def build_official_four_vut_plan(scenario_id, version_id, document, native_source, tested_vehicle_ids, *, dynamics=None, custom_asset_ids=()):
+    if dynamics is not None:
+        value = build_editor_official_scene_plan(scenario_id, version_id, document, native_source,
+            dynamics=dynamics, custom_asset_ids=custom_asset_ids)
+        schema = FOUR_DYNAMICS_PLAN_SCHEMA if value["schemaVersion"] == DYNAMICS_PLAN_SCHEMA else FOUR_PLAN_SCHEMA
+    else:
+        value = build_official_scene_plan(scenario_id, version_id, document, native_source)
+        schema = FOUR_PLAN_SCHEMA
+    value.update(schemaVersion=schema, testedVehicleIds=deepcopy(tested_vehicle_ids))
     return validate_official_four_vut_plan(value)
 
 
@@ -363,7 +452,8 @@ def validate_native_editor_document(document, native_source=None, *, custom_asse
         _sha(actor.get("assetDigest"))
         _need(asset_id == NATIVE_ASSET_PREFIX + actor["assetDigest"] and actor["assetVersion"] == 1,
               "native_asset_identity：原生资产编号、精确版本与完整manifest摘要不符")
-        _need(not actor.get("dynamicsProfile"), "native_asset_defaults：原生资产不可携带自制动力学引用")
+        _need(not actor.get("dynamicsProfile") or actor["kind"] == "vehicle",
+              "native_dynamics_actor：仅原生车辆可引用动力学档案，保存引用不授予执行资格")
         _need(actor["kind"] in {"vehicle", "pedestrian", "obstacle", "traffic-light"}, "native_asset_kind：该种类未接入原生目录")
         if actor.get("nativeBinding"):
             _need(actor["kind"]=="traffic-light" and actor["blueprintId"]=="traffic.traffic_light",
@@ -379,10 +469,18 @@ def validate_native_editor_document(document, native_source=None, *, custom_asse
     return {"nativeActors": natives, "customActors": customs}
 
 
-def build_editor_official_scene_plan(scenario_id, version_id, document, native_source, *, custom_asset_ids=()):
+def build_editor_official_scene_plan(scenario_id, version_id, document, native_source, *, custom_asset_ids=(), dynamics=None):
     """Close the exact published editor document; do not republish or fill fields."""
     validate_native_editor_document(document, native_source, custom_asset_ids=custom_asset_ids, require_all_native=True)
-    plan = build_official_scene_plan(scenario_id, version_id, document, native_source)
+    references = [actor for actor in document["actors"] if actor.get("dynamicsProfile")]
+    if references:
+        plan = validate_official_scene_plan({"schemaVersion": DYNAMICS_PLAN_SCHEMA, "scenarioId": scenario_id,
+            "scenarioVersionId": version_id, "document": deepcopy(document), "documentSha256": official_hash(document),
+            "nativeSource": deepcopy(native_source), "actors": [official_actor_manifest(actor, native_source)
+                for actor in document["actors"]], "dynamics": deepcopy(dynamics), "productionAccepted": False})
+    else:
+        _need(dynamics in (None, []), "native_dynamics_directory：默认场景不能携带未引用的档案")
+        plan = build_official_scene_plan(scenario_id, version_id, document, native_source)
     _need(plan["document"] == document and plan["documentSha256"] == official_hash(document),
           "native_editor_document：运行闭包不得改变编辑器发布原文")
     return plan

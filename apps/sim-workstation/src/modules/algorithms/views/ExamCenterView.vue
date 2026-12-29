@@ -58,12 +58,18 @@ const officialVehicles = computed(() => nativeCatalog.value?.assets.filter(row =
 const officialSelectedAsset = computed(() => officialVehicles.value.find(row => row.blueprintId === officialBlueprint.value))
 const officialFileInput = ref<HTMLInputElement | null>(null), officialFileName = ref(''), officialFileReading = ref(false), officialFileError = ref('')
 const importedOfficial = ref<OfficialDocumentImport | null>(null)
+const importedTestedVehicleIds = ref(['', '', '', ''])
+const importedVehicleChoices = computed(() => {
+  const actors = importedOfficial.value?.document.actors
+  return Array.isArray(actors) ? actors.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row))
+    .filter(row => row.kind === 'vehicle' && typeof row.id === 'string').map(row => ({ id: row.id as string, role: row.role })) : []
+})
 let officialReadGeneration = 0, officialReader: FileReader | null = null
 function invalidateOfficialRead() {
   officialReadGeneration += 1
   const reader = officialReader; officialReader = null
   if (reader?.readyState === FileReader.LOADING) reader.abort()
-  officialFileReading.value = false; importedOfficial.value = null
+  officialFileReading.value = false; importedOfficial.value = null; importedTestedVehicleIds.value = ['', '', '', '']
 }
 onBeforeUnmount(invalidateOfficialRead)
 function clearOfficialImport() {
@@ -113,7 +119,11 @@ const officialImportProblem = computed(() => {
   if (officialFileError.value) return officialFileError.value
   if (!importedOfficial.value) return ''
   if (nativeSource.value && importedOfficial.value.mapName !== nativeSource.value.mapName) return `导入地图 ${importedOfficial.value.mapName} 与当前原生地图 ${nativeSource.value.mapName} 不符；请核对原件并重新选择，不会替换地图或模型。`
-  if (mode.value === 'cloud-four') return '此导入入口尚未配置四车被测清单，不能作为四车考题发布；请清空导入并使用原生四车配置。'
+  if (mode.value === 'cloud-four') {
+    const ids = importedTestedVehicleIds.value
+    if (ids.some(id => !id) || new Set(ids).size !== 4 || ids.some(id => !importedVehicleChoices.value.some(row => row.id === id))) return '请从导入文档中显式选择四辆互不重复的被测车辆；保留原车辆编号，不自动猜测或改名。'
+    if (importedVehicleChoices.value.some(row => row.role === 'ego' && !ids.includes(row.id))) return '四车被测清单必须包含场景主车。'
+  }
   return ''
 })
 const officialPublishReady = computed(() => {
@@ -124,10 +134,69 @@ const officialPublishReady = computed(() => {
 })
 const fourSpawns = ref([-1, -1, -1, -1]), cloudPriority = ref([...fourVehicleIds])
 const zones = ref<Array<{ id: string; polygon: Array<{ x: number; y: number; z: number }> }>>([])
+const activeFourVehicleIds = ref([...fourVehicleIds])
 const perVehicleRoutes = ref(fourVehicleIds.map(vehicleId => ({ vehicleId, waypoints: [{ x: '' as number | string, y: '' as number | string, z: '' as number | string }, { x: '' as number | string, y: '' as number | string, z: '' as number | string }] })))
 const officialVersions = reactive<Record<string, { id: string; version: string }>>({})
+const officialPlans = reactive<Record<string, { scenarioId: string; versionId: string; testedVehicleIds?: string[] }>>({})
+const officialPlanLoading = ref(false), officialPlanError = ref('')
+let officialPlanGeneration = 0
+
+function fourRouteRows(ids: string[], existing = perVehicleRoutes.value) {
+  const prior = new Map(existing.map(row => [row.vehicleId, row]))
+  return ids.map(vehicleId => {
+    const row = prior.get(vehicleId)
+    return row ? { vehicleId, waypoints: row.waypoints.map(point => ({ ...point })) } :
+      { vehicleId, waypoints: [{ x: '' as number | string, y: '' as number | string, z: '' as number | string }, { x: '' as number | string, y: '' as number | string, z: '' as number | string }] }
+  })
+}
+
+function setActiveFourVehicleIds(ids: string[]) {
+  if (ids.length !== 4 || new Set(ids).size !== 4 || ids.some(id => !id.trim())) throw new Error('官方四车计划缺少四个唯一的被测车辆编号')
+  activeFourVehicleIds.value = [...ids]
+  const prior = new Set(cloudPriority.value)
+  cloudPriority.value = [...cloudPriority.value.filter(id => ids.includes(id)), ...ids.filter(id => !prior.has(id))]
+  perVehicleRoutes.value = fourRouteRows(ids)
+}
+
+function resetActiveFourVehicleIds() {
+  setActiveFourVehicleIds([...fourVehicleIds])
+}
+
+function officialPlanKey(scenarioId: string, versionId: string) { return scenarioId + ':' + versionId }
+
+function readOfficialTestedVehicleIds(value: unknown): string[] | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const plan = (value as { plan?: unknown }).plan
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return undefined
+  const schema = (plan as { schemaVersion?: unknown }).schemaVersion
+  if (schema !== 'aw-hil.official-four-vut-plan/1' && schema !== 'aw-hil.official-four-vut-plan/2') return undefined
+  const ids = (plan as { testedVehicleIds?: unknown }).testedVehicleIds
+  if (!Array.isArray(ids) || ids.length !== 4 || ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== 4) throw new Error('官方四车计划的被测车辆清单无效，拒绝猜测或替换车辆编号')
+  const document = (plan as { document?: { actors?: Array<{ id?: string; kind?: string; role?: string }> } }).document
+  if (!Array.isArray(document?.actors) || ids.some(id => !document.actors!.some(actor => actor.id === id && actor.kind === 'vehicle')) || document.actors.some(actor => actor.role === 'ego' && !ids.includes(actor.id))) throw new Error('官方四车清单与精确文档车辆身份不符')
+  return [...ids]
+}
+
+async function loadOfficialPlan(sceneId: string, sceneVersionId: string) {
+  const generation = ++officialPlanGeneration
+  officialPlanLoading.value = true; officialPlanError.value = ''
+  const current = () => generation === officialPlanGeneration && sceneId === scenarioId.value && sceneVersionId === versionId.value && !controller.signal.aborted
+  try {
+    const record = await examApi.officialScene(sceneId, sceneVersionId, controller.signal)
+    if (!current()) return
+    if (record.id !== sceneId || record.scenarioId !== sceneId || record.versionId !== sceneVersionId) throw new Error('官方场景历史回执身份不符')
+    const testedVehicleIds = readOfficialTestedVehicleIds(record)
+    officialPlans[officialPlanKey(sceneId, sceneVersionId)] = { scenarioId: sceneId, versionId: sceneVersionId, ...(testedVehicleIds ? { testedVehicleIds } : {}) }
+    if (testedVehicleIds) setActiveFourVehicleIds(testedVehicleIds)
+    else resetActiveFourVehicleIds()
+  } catch (cause) {
+    if (current()) { officialPlanError.value = cause instanceof Error ? cause.message : String(cause); error.value = officialPlanError.value }
+  } finally { if (current()) officialPlanLoading.value = false }
+}
 async function loadNativeSource() { await action(async () => {
   nativeCatalog.value = null; officialBlueprint.value = ''; officialSpawn.value = -1; fourSpawns.value = [-1, -1, -1, -1]
+  officialPlanGeneration += 1; officialPlanLoading.value = false; officialPlanError.value = ''
+  Object.keys(officialPlans).forEach(key => delete officialPlans[key]); resetActiveFourVehicleIds()
   nativeCatalog.value = checkedNativeExamCatalog(await examApi.nativeAssets(controller.signal))
   const rows = await examApi.officialScenes(controller.signal)
   for (const row of rows.scenarios) { officialVersions[row.id] = { id: row.versionId, version: '官方不可变版本' }; if (!scenarios.value.some(item => item.id === row.id)) scenarios.value.push(row) }
@@ -141,13 +210,22 @@ async function publishOfficial() { await action(async () => {
   if (!importedOfficial.value && mode.value !== 'cloud-four' && !spawn) throw new Error('请选择当前原生地图出生点')
   const four = !importedOfficial.value && mode.value === 'cloud-four' ? officialFourDocument(source, officialName.value, officialBlueprint.value, fourSpawns.value, routePoints.value, frameCount.value / 20, catalog) : null
   const document = importedOfficial.value?.document || four?.document || officialDocument(source, officialName.value, officialBlueprint.value, spawn!, routePoints.value, frameCount.value / 20, catalog)
-  const row = await examApi.publishOfficial(document, controller.signal, four?.testedVehicleIds)
+  const testedVehicleIds = four?.testedVehicleIds || (importedOfficial.value && mode.value === 'cloud-four' ? [...importedTestedVehicleIds.value] : undefined)
+  const row = await examApi.publishOfficial(document, controller.signal, testedVehicleIds)
+  officialPlans[officialPlanKey(row.id, row.versionId)] = { scenarioId: row.id, versionId: row.versionId, ...(testedVehicleIds ? { testedVehicleIds: [...testedVehicleIds] } : {}) }
   officialVersions[row.id] = { id: row.versionId, version: '官方不可变版本' }; scenarios.value.push(row); scenarioId.value = row.id
   await Promise.resolve(); versionId.value = row.versionId; notice.value = '官方资产场景已发布并绑定原生来源摘要，尚未完成正式 Run。'
 }) }
 const scenarioId = ref(''), versionId = ref(''), mode = ref('single'), algorithmIds = ref<string[]>([]), frameCount = ref(100), targetSpeed = ref(5), seed = ref(1)
 const supportAlgorithmIds = ref<string[]>([])
-watch(mode, () => { supportAlgorithmIds.value = [] })
+watch(mode, () => {
+  supportAlgorithmIds.value = []
+  const plan = officialPlans[officialPlanKey(scenarioId.value, versionId.value)]
+  if (mode.value === 'cloud-four') {
+    if (plan?.testedVehicleIds) setActiveFourVehicleIds(plan.testedVehicleIds)
+    else resetActiveFourVehicleIds()
+  }
+})
 const routePoints = ref([{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }])
 const sensorEdits = reactive<Record<string, { enabled: boolean; x: number; y: number; z: number; yawRad: number; frequencyHz: number; width: number; height: number; rangeM: number; channels: number }>>({})
 const metricEdits = reactive<Record<string, { enabled: boolean; value: number }>>({})
@@ -192,7 +270,7 @@ function preparedInputs() {
   return { route, sensorConfig: advanced.value ? JSON.parse(sensorJson.value) : sensorConfig, evaluation: advanced.value ? JSON.parse(evaluationJson.value) : { contractVersion: 'aw-hil.exam-criteria/1', thresholds, parameters } }
 }
 const ready = computed(() => algorithms.value.filter(row => row.state === 'ready' || row.state === 'released'))
-const freezeReady = computed(() => !!scenarioId.value && !!versionId.value && algorithmIds.value.length > 0 && !busy.value)
+const freezeReady = computed(() => !!scenarioId.value && !!versionId.value && algorithmIds.value.length > 0 && !busy.value && !officialPlanLoading.value && !officialPlanError.value)
 const scenePreflight = ref<SceneExecutionReadiness | null>(null)
 watch([scenarioId, versionId], () => { scenePreflight.value = null })
 async function inspectScenario() {
@@ -207,13 +285,27 @@ async function inspectScenario() {
 }
 async function checkScenario() { await action(async () => { await inspectScenario() }) }
 watch(scenarioId, async id => {
-  versionId.value = ''; versions.value = []
+  const generation = ++officialPlanGeneration
+  versionId.value = ''; versions.value = []; resetActiveFourVehicleIds(); officialPlanLoading.value = false; officialPlanError.value = ''
   if (!id) return
-  if (officialVersions[id]) { versions.value = [officialVersions[id]!]; versionId.value = officialVersions[id]!.id; return }
-  try { versions.value = (await examApi.versions(id, controller.signal)).versions } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+  if (officialVersions[id]) {
+    const version = officialVersions[id]!
+    versions.value = [version]; versionId.value = version.id
+    const cached = officialPlans[officialPlanKey(id, version.id)]
+    if (cached) { if (cached.testedVehicleIds) setActiveFourVehicleIds(cached.testedVehicleIds) }
+    else await loadOfficialPlan(id, version.id)
+    return
+  }
+  try {
+    const loaded = (await examApi.versions(id, controller.signal)).versions
+    if (generation !== officialPlanGeneration || id !== scenarioId.value) return
+    versions.value = loaded
+  } catch (cause) { if (generation === officialPlanGeneration && id === scenarioId.value) error.value = cause instanceof Error ? cause.message : String(cause) }
 })
 async function freeze() { await action(async () => {
   if (!scenarioId.value || !versionId.value || !algorithmIds.value.length) throw new Error('请选择已发布的场景版本和体检通过对象')
+  if (officialPlanLoading.value || officialPlanError.value) throw new Error(officialPlanError.value || '正在读取官方精确历史版本，请稍后冻结')
+  if (mode.value === 'cloud-four' && officialVersions[scenarioId.value] && !officialPlans[officialPlanKey(scenarioId.value, versionId.value)]?.testedVehicleIds) throw new Error('所选官方版本没有四车被测清单，请选择四车场景版本')
   const readiness = await inspectScenario()
   if (!readiness.readyToFreeze) throw new Error('场景正式资格未通过，请按预检原因和下一步处理；任务未冻结')
   if (supportAlgorithmIds.value.some(id => algorithmIds.value.includes(id))) throw new Error('输入上游与被测对象不能重复选择')
@@ -222,7 +314,7 @@ async function freeze() { await action(async () => {
   if (!Number.isInteger(seed.value) || seed.value < 0 || seed.value > 0xffffffff) throw new Error('随机种子须为0到4294967295的整数')
   const graceFrames = checkedEventGraceFrames(eventGraceFrames.value)
   const observationFault = makeObservationFault(observationFaultKind.value, observationFaultParticipant.value, observationDelayFrames.value, observationConflictingDuplicate.value, observationOccurrence.value)
-  const task = await examApi.freeze({ scenarioId: scenarioId.value, scenarioVersionId: versionId.value, algorithmIds: [...algorithmIds.value], ...(supportAlgorithmIds.value.length ? { supportAlgorithmIds: [...supportAlgorithmIds.value] } : {}), mode: mode.value, frameCount: frameCount.value, seed: seed.value, eventGraceFrames: graceFrames, ...(observationFault ? { observationFault } : {}), sensorConfig, evaluation, route, targetSpeedMps: targetSpeed.value, ...(mode.value === 'cloud-four' ? { cloudConstraints: cloudConstraints(targetSpeed.value, cloudPriority.value, zones.value), vehicleRoutes: cloudVehicleRoutes(perVehicleRoutes.value) } : {}) }, controller.signal)
+  const task = await examApi.freeze({ scenarioId: scenarioId.value, scenarioVersionId: versionId.value, algorithmIds: [...algorithmIds.value], ...(supportAlgorithmIds.value.length ? { supportAlgorithmIds: [...supportAlgorithmIds.value] } : {}), mode: mode.value, frameCount: frameCount.value, seed: seed.value, eventGraceFrames: graceFrames, ...(observationFault ? { observationFault } : {}), sensorConfig, evaluation, route, targetSpeedMps: targetSpeed.value, ...(mode.value === 'cloud-four' ? { cloudConstraints: cloudConstraints(targetSpeed.value, cloudPriority.value, zones.value, activeFourVehicleIds.value), vehicleRoutes: cloudVehicleRoutes(perVehicleRoutes.value) } : {}) }, controller.signal)
   tasks.value.unshift(task); notice.value = `任务已冻结：seed=${seed.value}；安全来源、参与者清单与原生几何策略已写入不可变快照。`
 }) }
 const run = ref<ExamRun | null>(null), runId = ref(''), evidence = ref<Record<string, unknown> | null>(null), evidenceKind = ref('')
@@ -339,6 +431,7 @@ onMounted(refresh)
           <p>已编辑的官方蓝图文档；不作为自制资产内容包接入证明。位姿、路线、触发、行为和判定按文件原件发布，下方任务导航路线另行冻结。</p>
           <table><thead><tr><th>Actor ID / 蓝图</th><th>精确资产引用</th><th>ENU 位姿</th><th>场景路线</th></tr></thead><tbody><tr v-for="actor in importedOfficial.actors" :key="actor.id"><td>{{ actor.id }}<small>{{ actor.blueprintId }}</small></td><td>{{ actor.asset }}</td><td>{{ actor.pose }}</td><td>{{ actor.routeCount }} 点<small v-if="actor.routeCount > 4">仅显示首尾各两点，完整路线仍保留</small><code>{{ actor.routePreview }}</code></td></tr></tbody></table>
           <p>场景判定：{{ importedOfficial.evaluationCount }} 项</p><pre>{{ importedOfficial.evaluations }}</pre>
+          <fieldset v-if="mode === 'cloud-four'"><legend>导入场景四车被测清单</legend><p>从原件中明确选择四辆车，保留原 Actor ID；不自动将交通车辆改为被测对象。</p><div class="fields"><label v-for="(_,index) in importedTestedVehicleIds" :key="index">被测车辆 {{ index + 1 }}<select v-model="importedTestedVehicleIds[index]" :disabled="busy" :aria-label="'导入被测车辆 ' + (index + 1)"><option value="">请选择</option><option v-for="vehicle in importedVehicleChoices" :key="vehicle.id" :value="vehicle.id">{{ vehicle.id }}{{ vehicle.role === 'ego' ? ' · 场景主车' : '' }}</option></select></label></div></fieldset>
         </section>
         <template v-if="nativeSource">
           <p>{{ nativeSource.serverVersion }} · {{ nativeSource.mapName }} · 世界 {{ nativeSource.worldId }}</p><p v-if="nativeCatalog">服务端规范目录：{{ nativeCatalog.sourceSha256 }}<small v-if="officialSelectedAsset">精确资产 {{ officialSelectedAsset.assetId }} @ {{ officialSelectedAsset.assetVersion }} · {{ officialSelectedAsset.assetDigest }}</small></p>
@@ -354,7 +447,7 @@ onMounted(refresh)
       <div class="binding-list"><label v-for="item in ready" :key="item.id"><input v-model="algorithmIds" type="checkbox" :value="item.id" />{{ item.configuration.name }} · {{ examLabels[item.type] }}<small>执行顺序 {{ algorithmIds.indexOf(item.id) < 0 ? '未选' : algorithmIds.indexOf(item.id) + 1 }}</small></label></div><p v-if="!ready.length">没有体检通过的对象。</p>
       <section aria-label="场景正式资格" class="scene-preflight"><div class="exam-actions"><button :disabled="busy || !scenarioId || !versionId" @click="checkScenario">检查场景正式资格</button><span v-if="scenePreflight">{{ scenePreflight.readyToFreeze ? '精确发布版本与原生资产闭包检查通过；冻结时仍重新核验' : '正式资格阻断 · 任务未冻结' }}</span></div><p v-if="!scenePreflight">选取场景编辑器已发布的同一版本，检查精确资产原件与原生资格。前端预览和官方相似模型不替代自制资产。</p><p v-if="scenePreflight?.assetReferences?.length">精确资产：{{ scenePreflight.assetReferences.map(row => row.assetId + '@' + row.assetVersion + '（' + row.id + '）').join('，') }}</p><ul v-if="scenePreflight?.checks.length"><li v-for="issue in scenePreflight.checks" :key="issue.code + issue.field"><b>{{ issue.code }}</b> · {{ issue.field }}<p>{{ issue.message }}</p><p>下一步：{{ issue.nextStep }}</p></li></ul></section>
       <h3 v-if="mode === 'single'">输入上游（仅提供数据）</h3><p v-if="mode === 'single'">按实际执行顺序选择已体检上游。上游输入与输出同样冻结归档，本次评价只针对上方被测对象。</p><div v-if="mode === 'single'" class="binding-list"><label v-for="item in ready.filter(row => ['perception','localization','planning'].includes(row.type))" :key="item.id"><input v-model="supportAlgorithmIds" type="checkbox" :value="item.id" :disabled="algorithmIds.includes(item.id)" :aria-label="'输入上游 ' + item.id" />{{ item.configuration.name }} · {{ examLabels[item.type] }}<small>提供顺序 {{ supportAlgorithmIds.indexOf(item.id) < 0 ? '未选' : supportAlgorithmIds.indexOf(item.id) + 1 }}</small></label></div>
-      <fieldset v-if="mode === 'cloud-four'"><legend>四车云控约束</legend><p>最大车速使用上方目标速度；未核验车道不开放任意换道标识。按真实考场填写冲突区域，无区域时不能评价区域冲突。</p><div class="fields"><label v-for="(_,index) in cloudPriority" :key="index">通行优先 {{ index + 1 }}<select v-model="cloudPriority[index]" :aria-label="'通行优先 ' + (index + 1)"><option v-for="vehicle in fourVehicleIds" :key="vehicle" :value="vehicle">{{ vehicle }}</option></select></label></div><p v-if="!zones.length">未配置冲突区域，冲突类评价将缺少区域证据。</p><section v-for="(zone,index) in zones" :key="index"><label>区域编号<input v-model="zone.id" /></label><div v-for="(point,vertex) in zone.polygon" :key="vertex" class="fields"><label>X m<input v-model.number="point.x" type="number" /></label><label>Y m<input v-model.number="point.y" type="number" /></label><label>Z m<input v-model.number="point.z" type="number" /></label><button :disabled="zone.polygon.length <= 3" @click="zone.polygon.splice(vertex,1)">删除区域点</button></div><button @click="zone.polygon.push({x:0,y:0,z:0})">添加区域点</button><button @click="zones.splice(index,1)">删除区域</button></section><button @click="zones.push({id:'zone-' + (zones.length + 1),polygon:[{x:0,y:0,z:0},{x:0,y:0,z:0},{x:0,y:0,z:0}]})">添加冲突区域</button></fieldset>
+      <fieldset v-if="mode === 'cloud-four'"><legend>四车云控约束</legend><p>最大车速使用上方目标速度；未核验车道不开放任意换道标识。按真实考场填写冲突区域，无区域时不能评价区域冲突。</p><p v-if="officialPlanLoading" role="status">正在读取所选官方精确版本的四车清单。</p><div class="fields"><label v-for="(_,index) in cloudPriority" :key="index">通行优先 {{ index + 1 }}<select v-model="cloudPriority[index]" :aria-label="'通行优先 ' + (index + 1)"><option v-for="vehicle in activeFourVehicleIds" :key="vehicle" :value="vehicle">{{ vehicle }}</option></select></label></div><p v-if="!zones.length">未配置冲突区域，冲突类评价将缺少区域证据。</p><section v-for="(zone,index) in zones" :key="index"><label>区域编号<input v-model="zone.id" /></label><div v-for="(point,vertex) in zone.polygon" :key="vertex" class="fields"><label>X m<input v-model.number="point.x" type="number" /></label><label>Y m<input v-model.number="point.y" type="number" /></label><label>Z m<input v-model.number="point.z" type="number" /></label><button :disabled="zone.polygon.length <= 3" @click="zone.polygon.splice(vertex,1)">删除区域点</button></div><button @click="zone.polygon.push({x:0,y:0,z:0})">添加区域点</button><button @click="zones.splice(index,1)">删除区域</button></section><button @click="zones.push({id:'zone-' + (zones.length + 1),polygon:[{x:0,y:0,z:0},{x:0,y:0,z:0},{x:0,y:0,z:0}]})">添加冲突区域</button></fieldset>
       <fieldset v-if="mode === 'cloud-four'"><legend>四车独立导航路线 · 世界 ENU（米）</legend><p>分别填写当前地图上穿越同一共享区域的路线。每辆车仅收到自己的冻结路线；不以全局主车路线代替，也不由剧本控制车辆。</p><section v-for="row in perVehicleRoutes" :key="row.vehicleId"><h4>{{ row.vehicleId }}</h4><div v-for="(point,index) in row.waypoints" :key="index" class="fields"><label>X m<input v-model.number="point.x" type="number" step="0.1" :aria-label="row.vehicleId + ' 路线点 ' + (index+1) + ' X'" /></label><label>Y m<input v-model.number="point.y" type="number" step="0.1" :aria-label="row.vehicleId + ' 路线点 ' + (index+1) + ' Y'" /></label><label>Z m<input v-model.number="point.z" type="number" step="0.1" :aria-label="row.vehicleId + ' 路线点 ' + (index+1) + ' Z'" /></label><button :disabled="row.waypoints.length <= 2" @click="row.waypoints.splice(index,1)">删除点</button></div><button @click="row.waypoints.push({x:'',y:'',z:''})">添加 {{ row.vehicleId }} 路线点</button></section></fieldset>
       <h3>导航路线 · 世界 ENU（米）</h3><p>填入当前道路上的真实路线点，至少两个；发布场景与地图不符会被预检拒绝。</p><div v-for="(point,index) in routePoints" :key="index" class="fields route-row"><label>点 {{ index + 1 }} X<input v-model.number="point.x" type="number" step="0.1" /></label><label>Y<input v-model.number="point.y" type="number" step="0.1" /></label><label>Z<input v-model.number="point.z" type="number" step="0.1" /></label><button :disabled="routePoints.length <= 2" @click="routePoints.splice(index,1)">删除点</button></div><button @click="routePoints.push({ ...routePoints[routePoints.length - 1]! })">添加路线点</button>
       <h3>所选传感器与安装位姿</h3><section v-for="row in sensorChoices" :key="row.inputId"><label><input v-model="sensorEdits[row.inputId]!.enabled" type="checkbox" />{{ row.name }}</label><div v-if="sensorEdits[row.inputId]!.enabled" class="fields"><label>X m<input v-model.number="sensorEdits[row.inputId]!.x" type="number" step="0.1" /></label><label>Y m<input v-model.number="sensorEdits[row.inputId]!.y" type="number" step="0.1" /></label><label>Z m<input v-model.number="sensorEdits[row.inputId]!.z" type="number" step="0.1" /></label><label>偏航 rad<input v-model.number="sensorEdits[row.inputId]!.yawRad" type="number" step="0.1" /></label><label>Hz<input v-model.number="sensorEdits[row.inputId]!.frequencyHz" type="number" min="0.1" step="0.1" max="20" /></label><template v-if="row.inputId === 'camera_image'"><label>图像宽<input v-model.number="sensorEdits[row.inputId]!.width" type="number" min="1" /></label><label>图像高<input v-model.number="sensorEdits[row.inputId]!.height" type="number" min="1" /></label></template><label v-if="['lidar_points','radar_detections'].includes(row.inputId)">量程 m<input v-model.number="sensorEdits[row.inputId]!.rangeM" type="number" min="0.1" /></label><label v-if="row.inputId === 'lidar_points'">线数<input v-model.number="sensorEdits[row.inputId]!.channels" type="number" min="1" /></label></div></section><p v-if="!sensorChoices.length">所选对象没有原生传感器输入；仍须按目录提供必需的状态和上游输出。</p>

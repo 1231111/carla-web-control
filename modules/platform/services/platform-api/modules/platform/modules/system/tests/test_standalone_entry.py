@@ -10,6 +10,7 @@ for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -59,6 +60,13 @@ class PlatformEntryTests(unittest.TestCase):
         shutil.copyfile(source / "main.py", package / "main.py")
         for module in (source / "app").glob("*.py"):
             shutil.copyfile(module, package / "app" / module.name)
+        # The isolated release carries the exact public modules declared by its
+        # current release manifest; it cannot borrow checkout parents at runtime.
+        (package / "cluster_runtime").mkdir()
+        shared = json.loads((source / "release.json").read_text(encoding="utf-8"))["shared"]
+        for name in shared:
+            shutil.copyfile(_REPOSITORY_ROOT / "cluster_runtime" / (name + ".py"),
+                            package / "cluster_runtime" / (name + ".py"))
         module_root = package / "modules/algorithm_center"
         module_root.mkdir(parents=True)
         source_module = Path(_LEGACY_FILE).resolve().parent / "modules/algorithm_center"
@@ -79,8 +87,7 @@ class PlatformEntryTests(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source_file, target)
         (root / "modules/algorithm_center/examples/foreign").mkdir(parents=True)
-        (root / "deploy/windows").mkdir(parents=True)
-        (root / "deploy/windows/start_all.py").write_text("raise AssertionError('launcher invoked')")
+        (root / "start_all.bat").write_text("@echo off\necho fixture root BAT")
         script = """
 import os, pathlib, sys
 from unittest.mock import patch

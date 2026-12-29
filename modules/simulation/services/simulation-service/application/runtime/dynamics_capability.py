@@ -15,6 +15,10 @@ TARGET_CARLA_VERSIONS = ("1.0", "0.9.16")
 _PARAMS = ("massKg", "centerOfMassM", "dragCoefficient", "maxRpm", "maxTorqueNm",
            "torqueCurve", "finalRatio", "forwardGearRatios", "reverseGearRatios",
            "useAutomaticGears", "gearChangeTimeS", "revUpMoi", "steeringCurve")
+_PARAMS += ("idleRpm", "engineBrakeEffect", "revDownRate", "differentialType", "frontRearSplit",
+            "changeUpRpm", "changeDownRpm", "transmissionEfficiency", "chassisWidthM",
+            "chassisHeightM", "downforceCoefficient", "dragAreaM2", "inertiaTensorScale",
+            "sleepThresholdMps", "sleepSlopeLimit")
 _WHEEL_FIELDS = ("frictionMultiplier", "radiusM", "maxSteerAngleDeg", "maxBrakeTorqueNm",
                  "maxHandbrakeTorqueNm", "steeringEnabled", "brakeEnabled",
                  "handbrakeEnabled", "engineEnabled", "absEnabled", "tractionControlEnabled")

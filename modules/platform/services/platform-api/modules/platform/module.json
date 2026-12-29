@@ -8,6 +8,7 @@
   "tests": "tests",
   "deploy": "deploy",
   "components": [
+    "modules/agent_memory",
     "modules/business_loop",
     "modules/evaluation",
     "modules/projects",

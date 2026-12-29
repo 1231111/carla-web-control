@@ -64,6 +64,34 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         if any(row.get("assetId") in registered for row in document.get("actors",[])):
             raise ValueError("native_asset_collision：官方场景引用了已登记自制资产编号；保留历史只读，禁止冒充该资产新冻结或启动正式Run")
 
+    def native_dynamics_directory(document):
+        from modules.platform.modules.resource_library.api.ports import actor_assets
+        rows={}
+        for participant in document.get("actors",[]):
+            reference=participant.get("dynamicsProfile")
+            if reference is None:continue
+            try:
+                row=actor_assets.freeze_vehicle_dynamics(runtime._actor_asset_registry.resources,reference,participant["blueprintId"])
+            except (actor_assets.AssetError,ValueError) as exc:
+                raise ValueError("native_dynamics_invalid："+str(exc)) from exc
+            rows[(row["resourceId"],row["resourceVersion"])]=row
+        return list(rows.values())
+
+    def verify_official_dynamics(plan,source):
+        # Historical GET remains self-contained; a new execution must verify
+        # the same live source and authoritative exact profiles again.
+        if "dynamics" not in plan:return
+        from modules.platform.modules.scenarios.contracts.official_scene_contract import (
+            build_editor_official_scene_plan,build_official_four_vut_plan,FOUR_PLAN_SCHEMAS)
+        settings={"custom_asset_ids":runtime._actor_asset_registry.registered_asset_ids(),
+                  "dynamics":native_dynamics_directory(plan["document"])}
+        if plan["schemaVersion"] in FOUR_PLAN_SCHEMAS:
+            current=build_official_four_vut_plan(plan["scenarioId"],plan["scenarioVersionId"],plan["document"],source,
+                plan["testedVehicleIds"],**settings)
+        else:
+            current=build_editor_official_scene_plan(plan["scenarioId"],plan["scenarioVersionId"],plan["document"],source,**settings)
+        if current!=plan:raise ValueError("native_dynamics_version_changed：官方场景精确动力学版本与已发布内容不同，禁止执行")
+
     def resolve_scene(scenario_id, version_id, actor, native_source=None):
         """Use the sole published scene store; never substitute official assets."""
         from modules.platform.modules.tasks.domain.authoring_execution import plan_hash, authoring_blocker
@@ -71,6 +99,7 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         if not rows:
             official=official_scenes.get(scenario_id,version_id,actor)
             reject_custom_native_alias(official["plan"]["document"])
+            verify_official_dynamics(official["plan"],native_source)
             return {"scenarioId":official["scenarioId"],"versionId":official["versionId"],"sourceKind":"carla-official"},official["plan"]
         if len(rows)!=1:raise ValueError("已发布场景版本不唯一")
         row=rows[0]
@@ -94,6 +123,9 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         # synchronous immutable store or a historical GET of the document.
         rows=[r for r in runtime.scenario_versions.get(scenario_id,[]) if r["id"]==version_id]
         needs_native=any(is_native_editor_document(((row["snapshot"].get("metadata") or {}).get("authoringDocument") or {}).get("document")) for row in rows)
+        if not rows:
+            official=await call(official_scenes.get,scenario_id,version_id,actor)
+            needs_native="dynamics" in official["plan"]
         source=await current_native_source(runtime.gateway_client) if needs_native else None
         return await call(resolve_scene,scenario_id,version_id,actor,source)
 
@@ -170,6 +202,9 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         def strict_publish():
             validate_native_editor_document(value["document"],source,
                 custom_asset_ids=runtime._actor_asset_registry.registered_asset_ids(),require_all_native=True,require_canonical=False)
+            if any(row.get("dynamicsProfile") is not None for row in value["document"].get("actors",[])):
+                return official_scenes.publish(value["document"],source,actor,value.get("testedVehicleIds"),
+                    dynamics=native_dynamics_directory(value["document"]))
             return official_scenes.publish(value["document"],source,actor,value.get("testedVehicleIds"))
         return runtime.ok(await call(strict_publish))
 
@@ -215,7 +250,7 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         configs=[await algorithm("GET","/algorithms/"+str(identity)) for identity in supports+identities]
         if scene.get("sourceKind") in {"carla-official","editor-carla-official"}:
             observed=await current_native_source(runtime.gateway_client)
-            if scene.get("sourceKind")=="editor-carla-official" and observed!=closure["nativeSource"]:
+            if (scene.get("sourceKind")=="editor-carla-official" or "dynamics" in closure) and observed!=closure["nativeSource"]:
                 raise HTTPException(409,"native_source_changed：场景闭包读取后原生来源已变化；未冻结任务")
             source={"worldConnected":True,"map":{"name":observed["mapName"],"opendriveSha256":observed["opendriveSha256"]}}
         else: source=await runtime.gateway_client.preparation_source()
@@ -231,6 +266,9 @@ def build_exam_router(runtime, *, store=None, algorithm_endpoint=None, archive_e
         elif task["scene"].get("sourceKind")=="carla-official":
             original=await call(official_scenes.get,task["scenarioId"],task["scenarioVersionId"],actor)
             await call(reject_custom_native_alias,original["plan"]["document"])
+            if "dynamics" in original["plan"]:
+                observed=await current_native_source(runtime.gateway_client)
+                await call(verify_official_dynamics,original["plan"],observed)
             if original["plan"]!=task["frozen"]["scenario"]["authoringPlan"]:raise HTTPException(409,"官方场景版本已变化")
         else:
             await call(runtime._freeze_authoring_plan,task["scene"],task["frozen"]["scenario"]["authoringPlan"])

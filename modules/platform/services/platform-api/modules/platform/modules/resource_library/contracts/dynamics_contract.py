@@ -36,6 +36,21 @@ PARAMETER_META = {
     "gearChangeTimeS": {"labelZh": "换挡时间", "unit": "s"},
     "revUpMoi": {"labelZh": "发动机转动惯量", "unit": "kg·m²"},
     "steeringCurve": {"labelZh": "转向曲线", "unit": "km/h → 倍率"},
+    "idleRpm": {"labelZh": "怠速转速", "unit": "r/min"},
+    "engineBrakeEffect": {"labelZh": "发动机制动系数", "unit": ""},
+    "revDownRate": {"labelZh": "发动机降转速率（原生值）", "unit": ""},
+    "differentialType": {"labelZh": "差速器类型", "unit": ""},
+    "frontRearSplit": {"labelZh": "前后驱动力分配（原生比例）", "unit": ""},
+    "changeUpRpm": {"labelZh": "升挡转速", "unit": "r/min"},
+    "changeDownRpm": {"labelZh": "降挡转速", "unit": "r/min"},
+    "transmissionEfficiency": {"labelZh": "传动效率", "unit": ""},
+    "chassisWidthM": {"labelZh": "车身物理宽度", "unit": "m"},
+    "chassisHeightM": {"labelZh": "车身物理高度", "unit": "m"},
+    "downforceCoefficient": {"labelZh": "下压力系数", "unit": ""},
+    "dragAreaM2": {"labelZh": "迎风面积", "unit": "m²"},
+    "inertiaTensorScale": {"labelZh": "惯量张量缩放", "unit": ""},
+    "sleepThresholdMps": {"labelZh": "休眠速度阈值", "unit": "m/s"},
+    "sleepSlopeLimit": {"labelZh": "休眠坡度阈值（原生值）", "unit": ""},
     "wheels": {"labelZh": "车轮参数", "unit": ""},
 }
 WHEEL_PARAMETER_META = {
@@ -128,6 +143,8 @@ def parameter_meta(key):
         return {"labelZh": key, "unit": ""}
     if key.startswith("centerOfMassM.") and key.rsplit(".", 1)[1] in ("x", "y", "z"):
         return {"labelZh": f"重心位置 {key.rsplit('.', 1)[1].upper()} 轴", "unit": "m"}
+    if key.startswith("inertiaTensorScale.") and key.rsplit(".", 1)[1] in ("x", "y", "z"):
+        return {"labelZh": f"惯量张量 {key.rsplit('.', 1)[1].upper()} 轴缩放", "unit": ""}
     match = re.fullmatch(r"(forwardGearRatios|reverseGearRatios)\[(\d+)\]", key)
     if match:
         label = PARAMETER_META[match.group(1)]["labelZh"]
@@ -172,7 +189,12 @@ _POSITIONS = ("FL", "FR", "RL", "RR")
 # Inclusive upper limit and whether zero is allowed.
 _SCALARS = {"massKg": (10000, False), "dragCoefficient": (2, True),
             "maxRpm": (30000, False), "maxTorqueNm": (10000, False),
-            "finalRatio": (20, False), "gearChangeTimeS": (5, True), "revUpMoi": (100, True)}
+            "finalRatio": (20, False), "gearChangeTimeS": (5, True), "revUpMoi": (100, True),
+            "idleRpm": (30000, True), "engineBrakeEffect": (100, True), "revDownRate": (100000, True),
+            "frontRearSplit": (1, True), "changeUpRpm": (30000, True), "changeDownRpm": (30000, True),
+            "transmissionEfficiency": (1, True), "chassisWidthM": (20, False), "chassisHeightM": (20, False),
+            "downforceCoefficient": (10, True), "dragAreaM2": (1000, True),
+            "sleepThresholdMps": (10, True), "sleepSlopeLimit": (1, True)}
 _WHEELS = {"frictionMultiplier": (10, True), "radiusM": (2, False),
            "maxSteerAngleDeg": (90, True), "maxBrakeTorqueNm": (100000, True),
            "maxHandbrakeTorqueNm": (100000, True)}
@@ -193,6 +215,11 @@ def _valid_param(key, value):
     if key == "centerOfMassM":
         return (type(value) is dict and bool(value) and set(value) <= {"x", "y", "z"}
                 and all(_number(n, 5, signed=True) for n in value.values()))
+    if key == "inertiaTensorScale":
+        return (type(value) is dict and set(value) == {"x", "y", "z"}
+                and all(_number(n, 100, False) for n in value.values()))
+    if key == "differentialType":
+        return type(value) is int and value in (0, 1, 2, 3)
     if key in ("forwardGearRatios", "reverseGearRatios"):
         return (type(value) is list and 1 <= len(value) <= 12
                 and all(_number(n, 20, False, signed=key == "reverseGearRatios") for n in value))
@@ -255,6 +282,14 @@ def validate_profile(config, *, enforce_capability=True):
     for key, value in params.items():
         if not _valid_param(key, value):
             raise ValueError(f"invalid or unsupported nativePhysics parameter: {key}")
+    # Relations apply only when both fields are explicitly selected in this sparse profile.
+    for low, high, equality in (("idleRpm", "maxRpm", False),
+                                ("changeDownRpm", "changeUpRpm", True),
+                                ("changeUpRpm", "maxRpm", True),
+                                ("changeDownRpm", "maxRpm", True)):
+        if low in params and high in params and (params[low] > params[high]
+                or not equality and params[low] == params[high]):
+            raise ValueError(f"{low} must be {'at most' if equality else 'below'} {high}")
     if enforce_capability:
         check_target_capability(params, target_carla_version(settings))
     return settings

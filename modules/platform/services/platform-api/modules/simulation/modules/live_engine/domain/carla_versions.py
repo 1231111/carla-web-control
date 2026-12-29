@@ -1,4 +1,4 @@
-"""Local Windows engine selection. The existing launcher owns process replacement."""
+"""Local Windows engine selection. The root BAT owns engine process orchestration."""
 from __future__ import annotations
 
 import asyncio
@@ -34,11 +34,11 @@ def _local_only(request):
 
 
 def _manifest():
-    if ROOT is None or os.name != "nt" or not (ROOT / "deploy/windows/start_all.py").is_file():
+    if ROOT is None or os.name != "nt" or not (ROOT / "start_all.bat").is_file():
         raise HTTPException(503, "This management service has no local Windows CARLA launcher")
     if str(ROOT) not in sys.path:
         sys.path.append(str(ROOT))
-    # This optional adapter exists only in the local Windows checkout.
+    # This read-only adapter only discovers installed packages and preference.
     from deploy.windows.local_carla_versions import installed_versions
     return installed_versions()
 
@@ -87,16 +87,17 @@ class LocalCarlaVersions:
 
     @staticmethod
     def _launch(version, state):
-        if ROOT is None:
+        if ROOT is None or not (ROOT / "start_all.bat").is_file():
             raise RuntimeError("The standalone management service cannot launch CARLA")
         log = state / "logs/version-switch.log"
         log.parent.mkdir(parents=True, exist_ok=True)
-        argv = [sys.executable, str(ROOT / "deploy/windows/start_all.py"), "carla", "--no-browser",
-                "--carla-version", version, "--switch-version"]
+        # BAT alone owns the verified idle reservation and explicit engine switch.
+        argv = [str(ROOT / "start_all.bat"), "carla", "--no-browser", "--carla-version", version,
+                "--switch-version"]
         with log.open("wb") as output:
             result = subprocess.run(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output,
                                     stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
-                                    env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                                    shell=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         if result.returncode:
             with log.open("rb") as source:
                 source.seek(max(0, log.stat().st_size - 8192))

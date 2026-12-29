@@ -1,0 +1,42 @@
+{
+  "scope": "in-memory adapters and mocked Docker only; no services, engines or external candidate processes started",
+  "commit_cancel_race": {
+    "cancel": {
+      "shadowId": "96b6f724-6db4-4d38-8189-6ee81d8904b2",
+      "state": "cancelled",
+      "activeUnaffected": true
+    },
+    "commitSucceeded": true,
+    "activeReleased": true,
+    "candidateReleased": true,
+    "shadowState": "committed"
+  },
+  "health_budget_bypass": {
+    "slots": 1,
+    "peakWorkers": 2,
+    "ready": 2
+  },
+  "capacity_before_cleanup": {
+    "capacity": 1,
+    "oldAdapterClosed": false,
+    "newLeaseSucceeded": true,
+    "oldReleasedFlag": true
+  },
+  "relative_artifact_not_frozen": {
+    "registeredArtifacts": [
+      "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-memory-test-env\\Scripts\\python.exe"
+    ],
+    "changedCandidateLeased": true,
+    "configurationHashUnchanged": true
+  },
+  "two_instances_same_directory": {
+    "firstInstanceCount": 1,
+    "secondInstanceCount": 1,
+    "persistedCount": 1,
+    "firstRegistrationLost": true
+  },
+  "container_inspect_timeout": {
+    "exception": "TimeoutExpired",
+    "finalState": "checking"
+  }
+}

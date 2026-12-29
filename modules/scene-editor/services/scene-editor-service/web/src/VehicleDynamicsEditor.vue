@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue
 import DynamicsValueInput from './DynamicsValueInput.vue'
 import VehicleDynamicsSelect from './VehicleDynamicsSelect.vue'
 import { buildDynamicsConfig, dynamicsDraftFromProfile, dynamicsModel, emptyDynamicsDraft, fieldCapability, loadVehicleDynamicsCapabilities,
-  readVehicleDynamics, loadVehicleDynamics, saveVehicleDynamics, VehicleDynamicsFailure, wheelPositions,
+  dynamicsVectorFields, readVehicleDynamics, loadVehicleDynamics, saveVehicleDynamics, VehicleDynamicsFailure, wheelPositions,
   type DynamicsCapability, type DynamicsProfileRef, type NativeDynamicsConfig, type VehicleDynamicsCapabilities, type VehicleDynamicsProfile } from './vehicleDynamics'
 import { authoringWriteState, beginAuthoringCheck, beginAuthoringWrite, finishAuthoringCheck, finishAuthoringWrite, interruptAuthoringWrite,
   operationState, sameAuthoringValue, writeBlocked, type AuthoringOperation } from './authoringWriteState'
@@ -21,15 +21,15 @@ const unresolvedTarget = computed(() => JSON.stringify(transaction.value.target,
 const controller = new AbortController(); let revision = 0, closed = false
 watch(() => operationState(transaction.value), value => emit('operation-state', value), { immediate: true, flush: 'sync' })
 const groups = [
-  { name: '车身与空气阻力', keys: ['massKg', 'centerOfMassM', 'dragCoefficient'] },
-  { name: '动力总成与传动', keys: ['maxRpm', 'maxTorqueNm', 'torqueCurve', 'finalRatio', 'forwardGearRatios', 'reverseGearRatios', 'useAutomaticGears', 'gearChangeTimeS', 'revUpMoi'] },
+  { name: '车身与空气阻力', keys: ['massKg', 'centerOfMassM', 'dragCoefficient', 'chassisWidthM', 'chassisHeightM', 'downforceCoefficient', 'dragAreaM2', 'inertiaTensorScale', 'sleepThresholdMps', 'sleepSlopeLimit'] },
+  { name: '动力总成与传动', keys: ['maxRpm', 'maxTorqueNm', 'torqueCurve', 'finalRatio', 'forwardGearRatios', 'reverseGearRatios', 'useAutomaticGears', 'gearChangeTimeS', 'revUpMoi', 'idleRpm', 'engineBrakeEffect', 'revDownRate', 'differentialType', 'frontRearSplit', 'changeUpRpm', 'changeDownRpm', 'transmissionEfficiency'] },
   { name: '转向', keys: ['steeringCurve'] },
 ]
 const wheelFields = computed(() => matrix.value?.parameters.filter(row => row.key.startsWith('wheels.')) ?? [])
 const modelSupported = computed(() => !!dynamicsModel(props.blueprintId))
 const selectedCount = computed(() => Object.values(draft.enabled).filter(Boolean).length)
 function fields(keys: string[]) { return matrix.value?.parameters.filter(row => keys.includes(row.key)) ?? [] }
-function paths(field: DynamicsCapability) { return field.key === 'centerOfMassM' ? ['x','y','z'].map(axis => `centerOfMassM.${axis}`) : [field.key] }
+function paths(field: DynamicsCapability) { return dynamicsVectorFields.some(key => key === field.key) ? ['x','y','z'].map(axis => `${field.key}.${axis}`) : [field.key] }
 function capability(path: string) { return fieldCapability(matrix.value, path, draft.targetCarlaVersion) }
 function capabilityLabel(path: string) { const support = capability(path); return support?.status === 'supported' ? '可配置 · 运行前仍需逐字段核验' : support?.status === 'needs-verification' ? '待真机核验 · 禁止写入' : '未接入 · 禁止写入' }
 function toggle(path: string, event: Event) {
@@ -73,7 +73,7 @@ async function save() {
     if (!finishAuthoringWrite(state, generation, 'confirmed') || closed || controller.signal.aborted || props.blueprintId !== blueprint) return
     emit('update:modelValue', { resourceId: row.resourceId, resourceVersion: row.resourceVersion, resourceType: 'vehicle' })
     selectorRevision.value++; editing.value = false
-    status.value = `已保存「${row.name}」第 ${row.resourceVersion} 版；仍需保存车辆资产才能绑定。未向 CARLA 写入。`
+    status.value = `已保存「${row.name}」第 ${row.resourceVersion} 版；仍需应用修改并保存使用它的场景或资产。未向 CARLA 写入。`
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : '保存未确认', unknown = cause instanceof VehicleDynamicsFailure ? cause.outcomeUnknown : true
     if (generation!==undefined&&finishAuthoringWrite(state, generation, unknown ? 'unknown' : 'rejected', message) && !closed && props.blueprintId === blueprint) {
@@ -114,9 +114,9 @@ onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(trans
       <div class="identity"><label>档案名称<input v-model="draft.name" :disabled="busy || locked" maxlength="256" placeholder="填写车辆及参数工况名称"/></label><label>目标 CARLA 版本<select aria-label="目标 CARLA 版本" v-model="draft.targetCarlaVersion" :disabled="busy || locked || !matrix"><option disabled value="">请选择目标版本</option><option v-for="version in matrix?.targetCarlaVersions" :key="version" :value="version">{{ version }}</option></select></label><label class="wide">参数来源<input v-model="draft.source" :disabled="busy || locked" maxlength="160" placeholder="实测档案、厂家资料或明确标识的工程设计记录"/></label></div>
       <p class="hint">蓝图 {{ blueprintId }}。仅勾选的字段写入稀疏参数；留空及未勾选项不生成默认车参数。修改目标版本会保留输入，并在保存时拦截不支持项。</p>
       <button v-if="!matrix" type="button" @click="capabilities" :disabled="loading">{{ loading ? '读取能力中…' : '重新读取能力矩阵' }}</button>
-      <details v-for="group in groups" :key="group.name" open><summary>{{ group.name }}</summary><div v-for="field in fields(group.keys)" :key="field.key" class="parameter"><div class="field-title"><b>{{ field.labelZh }}</b><span>{{ field.unit }}</span></div><div v-for="path in paths(field)" :key="path" class="field"><label class="enable"><input type="checkbox" :checked="!!draft.enabled[path]" :disabled="busy || locked || !draft.targetCarlaVersion || capability(path)?.status !== 'supported' && !draft.enabled[path]" @change="toggle(path, $event)"/>{{ field.key === 'centerOfMassM' ? path.slice(path.lastIndexOf('.') + 1).toUpperCase() + ' 轴写入' : '写入此参数' }}</label><DynamicsValueInput :field="field.key" :model-value="draft.values[path]" :disabled="busy || locked || !draft.enabled[path] || capability(path)?.status !== 'supported'" @update:model-value="draft.values[path] = $event"/><small :title="capability(path)?.evidence">{{ capabilityLabel(path) }}</small></div></div></details>
+      <details v-for="group in groups" :key="group.name" open><summary>{{ group.name }}</summary><div v-for="field in fields(group.keys)" :key="field.key" class="parameter"><div class="field-title"><b>{{ field.labelZh }}</b><span>{{ field.unit }}</span></div><div v-for="path in paths(field)" :key="path" class="field"><label class="enable"><input type="checkbox" :checked="!!draft.enabled[path]" :disabled="busy || locked || !draft.targetCarlaVersion || capability(path)?.status !== 'supported' && !draft.enabled[path]" @change="toggle(path, $event)"/>{{ dynamicsVectorFields.some(key => key === field.key) ? path.slice(path.lastIndexOf('.') + 1).toUpperCase() + ' 轴写入' : '写入此参数' }}</label><DynamicsValueInput :field="field.key" :model-value="draft.values[path]" :disabled="busy || locked || !draft.enabled[path] || capability(path)?.status !== 'supported'" @update:model-value="draft.values[path] = $event"/><small :title="capability(path)?.evidence">{{ capabilityLabel(path) }}</small></div></div></details>
       <details v-for="(label,position) in wheelPositions" :key="position"><summary>{{ label }} · 轮胎、制动与驱动</summary><div v-for="field in wheelFields" :key="field.key" class="parameter"><div class="field-title"><b>{{ field.labelZh }}</b><span>{{ field.unit }}</span></div><div class="field"><label class="enable"><input type="checkbox" :checked="!!draft.enabled[`wheels.${position}.${field.key.slice(7)}`]" :disabled="busy || locked || !draft.targetCarlaVersion || capability(`wheels.${position}.${field.key.slice(7)}`)?.status !== 'supported' && !draft.enabled[`wheels.${position}.${field.key.slice(7)}`]" @change="toggle(`wheels.${position}.${field.key.slice(7)}`, $event)"/>写入此轮参数</label><DynamicsValueInput :field="field.key" :model-value="draft.values[`wheels.${position}.${field.key.slice(7)}`]" :disabled="busy || locked || !draft.enabled[`wheels.${position}.${field.key.slice(7)}`] || capability(`wheels.${position}.${field.key.slice(7)}`)?.status !== 'supported'" @update:model-value="draft.values[`wheels.${position}.${field.key.slice(7)}`] = $event"/><small :title="capability(`wheels.${position}.${field.key.slice(7)}`)?.evidence">{{ capabilityLabel(`wheels.${position}.${field.key.slice(7)}`) }}</small></div></div></details>
-      <section class="read-only"><h4>轮胎、悬架与惯量边界</h4><p>轮胎宽度、侧偏刚度、弹簧刚度、悬架阻尼比：仅支持有来源的只读记录或未接入状态，不能经此设计表写入。车身惯量张量尚未接入；“发动机转动惯量”不代表车身惯量。</p></section>
+      <section class="read-only"><h4>轮胎、悬架与惯量边界</h4><p>轮胎宽度、侧偏刚度、弹簧刚度、悬架阻尼比：仅支持有来源的只读记录或未接入状态，不能经此设计表写入。惯量缩放为完整 X/Y/Z 正无量纲比例，不代表绝对车身惯量张量；“发动机转动惯量”也不代表车身惯量。</p></section>
       <footer><span>{{ selectedCount }} 个字段显式写入 · {{ previous ? `基于第 ${previous.resourceVersion} 版` : '创建首版' }}</span><button type="button" :disabled="busy || locked || loading || !matrix" @click="save">{{ busy ? '保存并核验中…' : '保存动力学档案并绑定' }}</button></footer>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="status" class="hint" role="status">{{ status }}</p>

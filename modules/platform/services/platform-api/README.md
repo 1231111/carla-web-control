@@ -24,3 +24,7 @@ curl -f http://localhost:8000/api/v1/precision/report
 网关不可用时，管理 API 仍提供业务数据。Run 仅接受 `carla-gateway`，开始前核对场景、算法版本及原生会话来源。传感器精度报告在缺少标定证据时显示未实测。场景草稿和已有历史归档通过正常业务接口查询。
 
 OpenAPI 见 `http://localhost:8000/docs`。真实车辆控制入口在工作站的 CARLA 面板。
+
+## Agent 记忆
+
+平台内可选的 PostgreSQL 记忆模块提供用户、会话和任务隔离的记忆读写、词法检索、上下文快照、版本冲突、检查点和未知操作恢复；Planner/Executor 只提供接入合同。配置、迁移、权限、API 和测试说明见 [Agent memory](modules/platform/modules/agent_memory/README.md)，独立制品部署见 [DEPLOY.md](DEPLOY.md)。未配置 PostgreSQL 不影响平台启动，不会连接默认数据库或执行车辆操作。

@@ -23,6 +23,7 @@ from modules.platform.modules.resource_library.api.ports import actor_asset_fram
 validate_asset_frame = _port_resource_library_actor_asset_frames.validate_frame
 from modules.platform.modules.resource_library.api.ports import actor_assets as _port_resource_library_actor_assets
 resolve_vehicle_dynamics = _port_resource_library_actor_assets.resolve_vehicle_dynamics
+freeze_vehicle_dynamics = _port_resource_library_actor_assets.freeze_vehicle_dynamics
 validate_carla_content = _port_resource_library_actor_assets.validate_carla_content
 AssetError = _port_resource_library_actor_assets.AssetError
 from modules.platform.modules.resource_library.api.ports import actor_asset_reviews as _port_resource_library_actor_asset_reviews
@@ -74,6 +75,8 @@ def authoring_blocker(error):
         field, step = "document.environment.nativeWeather", "原生编辑运行当前只验证并保持目录天气默认值；保留此手动天气制作版本，请在新版本中显式绑定原生回读天气，或待原生天气写入/回读/恢复能力验证后再运行。"
     elif code == "native_vut_double_control":
         field, step = "document.actors.route", "被测主车只由被测对象决策执行。请保留此制作版本，在新版本移除主车剧本/行为/Actor自动路线，将导航点显式填入任务route输入后重新发布冻结；NPC路线与触发保持独立。"
+    elif code.startswith("native_dynamics"):
+        field, step = "document.actors.dynamicsProfile", "核对车辆蓝图、动力学档案编号及精确版本、目标CARLA版本和登记摘要；保存新的场景版本后重新预检，不使用最新档案替代旧引用。"
     elif code.startswith("native_"):
         field, step = "document.provenance", "重新读取完整原生目录，显式绑定相同地图、资产、原生世界和配置并保存发布新版本；不得改写旧任务或借用自制资产编号。"
     elif code.startswith("authoring_support") or code == "script_runtime_unverified":
@@ -149,8 +152,18 @@ def freeze_native_editor_plan(scene, registry, native_source):
              "engine_mixed_runtime_not_integrated：自制与原生混合运行适配未接入；禁止用原生蓝图替代已登记自制资产")
     _require(document["environment"]["nativeWeather"]["parameters"]==native_source["weather"],
              "native_weather_edit_not_integrated：原生编辑运行尚未接入手动天气写入/回读/恢复；制作参数已保留但不能宣称生效")
+    dynamics = {}
+    for actor in refs["nativeActors"]:
+        reference = actor.get("dynamicsProfile")
+        if reference is not None:
+            try:
+                row = freeze_vehicle_dynamics(registry.resources, reference, actor["blueprintId"])
+            except (AssetError, ValueError) as exc:
+                raise ValueError("native_dynamics_invalid：" + str(exc)) from exc
+            dynamics[(row["resourceId"], row["resourceVersion"])] = row
     return build_editor_official_scene_plan(scene["scenarioId"],scene["versionId"],document,native_source,
-                                           custom_asset_ids=registry.registered_asset_ids())
+                                           custom_asset_ids=registry.registered_asset_ids(),
+                                           dynamics=list(dynamics.values()) if dynamics else None)
 
 
 def freeze_authoring_plan(scene, registry, source_files, resources):
@@ -212,15 +225,7 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
             actor_binding["dynamicsRef"] = deepcopy(reference)
             dyn_key = (reference["resourceId"], reference["resourceVersion"])
             if dyn_key not in seen_dyn:
-                digest = resolve_vehicle_dynamics(resources, reference, actor.blueprintId)
-                resource = resources[reference["resourceId"]]
-                matches = [entry for entry in [resource, *resource.get("history", [])]
-                           if type(entry.get("version")) is int and entry["version"] == reference["resourceVersion"]]
-                _require(len(matches) == 1, "authoring_dynamics：动力学历史缺失或重复")
-                config_value = deepcopy(matches[0]["config"])
-                validate_profile(config_value, enforce_capability=True)
-                row = {"resourceId": reference["resourceId"], "resourceVersion": reference["resourceVersion"],
-                       "configSha256": digest, "config": config_value}
+                row = freeze_vehicle_dynamics(resources, reference, actor.blueprintId)
                 dynamics.append(row)
                 seen_dyn[dyn_key] = row
         bindings.append(actor_binding)

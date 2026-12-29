@@ -28,7 +28,7 @@ S1 分别发布管理 API、仿真网关、场景编辑器和工作站静态站�
 
 ## 快速开始（本地运行）
 
-Windows 请双击仓库根目录的 `start_all.bat`。下方手工命令供单服务开发使用。
+Windows 请双击仓库根目录的 `start_all.bat`。参数、先停八个旧应用服务、退出与端口释放判断、依赖准备、进程启动和就绪检查均直接在根 BAT 编排；普通同版本启动保留 CARLA 与 Redis。`--check`、`--help`和`carla-only`不停止应用服务。旧 `deploy/windows/start_all.py` 和 `restart_services.ps1` 已删除，不再提供这两种总入口。本轮实测及边界见[根 BAT 迁移报告](docs/verification/bat-startup-20261228/report.md)，不借用旧实现的启动报告。下方手工命令供单服务开发使用。
 
 相机检测默认`YOLOX-S/640`、CPU4线程（`AISTAR_CAMERA_MODEL=yolox_s`、`AISTAR_CAMERA_INTRA_THREADS=4`）；可显式选`yolox_nano`基线，缺模型/校验失败不会静默回退。官方权重下载：`.venv312\Scripts\python.exe modules\algorithm_center\services\algorithm-service\tools\perception\download_model.py --model yolox_s`。此前用户授权重启后已真实观察到S640检出车前行人；本轮维护停止后的恢复状态需重新核对，不能把历史在线结果当作当前已运行。
 
@@ -64,15 +64,17 @@ start_all.bat --rebuild-scene-editor
 start_all.bat carla-only
 ```
 
-双击或指定 `carla` 会检查并补起完整本机考试链路：Redis（6379）、CARLA（2000）、仿真网关（8001）、平台（8000）、前端（5173）、场景编辑器（8010），以及独立算法（18101）、云控（18102）、归档（18106）和HIL网关（18107）。默认打开 `/ai-exam`，保持世界待命，不恢复主车、不创建实时观察相机、不创建Run。四个考试依赖各自使用独立环境和回环mTLS；首次准备凭据与依赖，之后核对源码/配置/进程身份再复用。HIL API可用不代表真实硬件已体检。
+双击或指定 `carla` 的目标是检查并启动完整本机考试链路：Redis（6379）、CARLA（2000）、仿真网关（8001）、平台（8000）、前端（5173）、场景编辑器（8010），以及独立算法（18101）、云控（18102）、归档（18106）和HIL网关（18107）。默认打开 `/ai-exam`，保持世界待命，不恢复主车、不创建实时观察相机、不创建Run。四个考试依赖各自使用独立环境和回环mTLS；已准备的依赖/配置继续核对，应用进程按每次先停后启执行。HIL API可用不代表真实硬件已体检。
 
 实时相机工作站使用 `start_all.bat --workstation`；`--restore-ego` 也会选择传统工作站与原车型恢复流程。正式考试要求世界没有既有车辆、行人和传感器，已有Actor保留并提示先显式释放，不自动销毁。NullRHI不提供RGB相机证据。详细入口、依赖准备、凭据/日志位置、进程冲突处理和世界门禁见[Windows本机AI考试启动说明](deploy/windows/EXAM_STARTUP.md)。
 
-Redis 默认由 `deploy/docker-compose.yml` 中的 `auth-redis` 容器提供，需要 Docker Desktop 正在运行；已有 Redis 可设 `AW_HIL_AUTH_REDIS_URL` 复用。Redis失败时不退化为内存登录。场景编辑器仍用自己的虚拟环境和进程；依赖缺失时按锁文件安装，前端缺失或输入变化时自动校验、类型检查和构建。重复启动在身份与配置一致时复用健康服务，源码未变时跳过前端重建。端口身份不明或配置过期会报告失败，不擅自结束未知进程。
+Redis 默认由 `deploy/docker-compose.yml` 中的 `auth-redis` 容器提供，需要 Docker Desktop 正在运行；已有 Redis 可设 `AW_HIL_AUTH_REDIS_URL` 复用。Redis失败时不退化为内存登录。场景编辑器仍用自己的虚拟环境和进程；依赖缺失时按锁文件安装，前端缺失或输入变化时校验、类型检查和构建，源码未变时可跳过重建。八个应用端口的旧服务按用户授权停止，不因旧配置或进程记录不同要求手工处理；只处理已捕获 PID/创建时间对应的进程，不按 Python/Node 名称全杀，不追杀竞争中的新监听者。清理未确认必须留痕并保持新正式 Run 门禁。
+
+根 BAT 可以内联 PowerShell 完成单个 Windows 进程操作，也可以调用 Python 准备配置/凭据/依赖、执行一次业务请求或只读探测；这些 helper 不再承担整套启动编排，实际应用/引擎启动命令直接位于 BAT。当前规范为 [PRODUCT_SPEC.md §78.50](PRODUCT_SPEC.md)，新入口的两轮现场启停、健康检查和历史数据保护仍待本轮验收。
 
 `--check` 只显示就绪情况和占用进程，不安装或构建。`--rebuild-scene-editor` 强制重建场景前端；构建前备份旧 `web/dist` 到本机运行目录，失败保留错误与回退制品。构建完成后已打开的场景页面按 `Ctrl+F5` 刷新。该选项不能与 `--check` 或 `carla-only` 合用。`--no-browser` 跳过打开浏览器。`carla-only` 仅启动或复用引擎。
 
-主平台登录状态存 Redis，15 天固定有效期。登录接口返回 `token`，前端只将 token 保存在当前标签页 `sessionStorage`，业务 HTTP 请求统一发送 `Authorization: Bearer <token>`，不使用 Cookie 认证。验证接口 `POST /api/v1/auth/verify` 仅接收 `{token}`；业务接口没有有效 token 返回401，前端清除 token 并跳 `/login`。登录复用既有用户编号与管理员签发的运行凭据，不新建密码账号，原始凭据不进入浏览器存储。主平台到 `http://127.0.0.1:8010/compose` 通过限时、单次 SSO code 换取目标模块 token。构建前端不会自动重启已健康的场景进程；修改 Python 服务代码后，须确认该编辑器无在途操作，再停止原实例并重新启动。
+主平台登录状态存 Redis，15 天固定有效期。登录接口返回 `token`，前端只将 token 保存在当前标签页 `sessionStorage`，业务 HTTP 请求统一发送 `Authorization: Bearer <token>`，不使用 Cookie 认证。验证接口 `POST /api/v1/auth/verify` 仅接收 `{token}`；业务接口没有有效 token 返回401，前端清除 token 并跳 `/login`。登录复用既有用户编号与管理员签发的运行凭据，不新建密码账号，原始凭据不进入浏览器存储。主平台到 `http://127.0.0.1:8010/compose` 通过限时、单次 SSO code 换取目标模块 token。单独构建前端不等于重启服务；执行普通 `start_all.bat` 则按八应用服务先停后启流程加载当前源码，并记录无法确认的清理结果。
 
 ### 画质档位（可配置）
 

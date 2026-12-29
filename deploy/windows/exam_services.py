@@ -11,10 +11,12 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import ssl
 import subprocess
 import time
 import uuid
+from urllib.parse import quote
 
 try:
     from . import launcher_runtime as runtime
@@ -26,12 +28,30 @@ except ImportError:
 ROLES = {"algorithm": ("algorithm-runtime", 18101), "archive": ("archive", 18106),
          "cloud": ("cloud-control", 18102), "hil": ("hil-gateway", 18107)}
 VERSION = "aw-hil.cluster/1"
+GATEWAY = "http://127.0.0.1:8001"
 IMPORTS = {"fastapi": "fastapi", "uvicorn": "uvicorn", "pillow": "PIL", "numpy": "numpy",
            "onnxruntime": "onnxruntime", "grpcio": "grpc", "protobuf": "google.protobuf"}
 
 
 def _state(state_dir):
     return Path(state_dir).resolve() / "exam-services"
+
+
+def _role(role):
+    if role not in ROLES:
+        raise ValueError("Unknown exam service role")
+    return role
+
+
+def _prepared(state_dir, *, complete=True):
+    value = _json(_state(state_dir) / "prepared.json")
+    if (type(value) is not dict or value.get("schemaVersion") != "aw-hil.local-exam-services/1"
+            or not isinstance(value.get("root"), str) or type(value.get("services")) is not dict
+            or value.get("productionAccepted") is not False
+            or set(value["services"]) - set(ROLES)
+            or (complete and set(value["services"]) != set(ROLES))):
+        raise RuntimeError("Four independent exam service preparation receipts are incomplete or invalid")
+    return value
 
 
 def _json(path):
@@ -41,6 +61,190 @@ def _json(path):
 def _hash(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
                                     allow_nan=False).encode("utf8")).hexdigest()
+
+
+def _execution_key(state_dir):
+    """Read the already-provisioned local key; never create or rotate it."""
+    path = Path(state_dir).resolve() / "execution-key.txt"
+    raw = runtime._read_key_bytes(path)
+    if len(raw) > 4098:
+        raise ValueError("Invalid execution key file length")
+    try:
+        key = runtime._valid_key(raw.decode("ascii").rstrip("\r\n"))
+    except UnicodeError:
+        raise ValueError("Invalid execution key file encoding") from None
+    configured = os.environ.get("AW_HIL_CARLA_EXECUTION_KEY")
+    if configured is not None:
+        runtime._valid_key(configured)
+        if not secrets.compare_digest(configured, key):
+            raise ValueError("Configured execution key and the existing local key file differ")
+    return key
+
+
+def _gateway_request(method, path, key=None, payload=None):
+    """One bounded loopback request with no redirect or credential forwarding."""
+    if not isinstance(path, str) or not path.startswith("/") or "//" in path[1:]:
+        raise ValueError("Invalid gateway control path")
+    connection = http.client.HTTPConnection("127.0.0.1", 8001, timeout=3.)
+    body = json.dumps(payload or {}, ensure_ascii=False).encode("utf8") if method == "POST" else None
+    headers = {"Content-Type": "application/json"}
+    if key is not None:
+        headers["X-AIStar-Execution-Key"] = key
+    try:
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        raw = response.read(4 * 1024 * 1024 + 1)
+        if response.status != 200 or len(raw) > 4 * 1024 * 1024:
+            raise RuntimeError("Gateway control HTTP response was not successful")
+        value = json.loads(raw)
+        if type(value) is not dict:
+            raise ValueError("Gateway control response must be an object")
+        return value
+    except (http.client.HTTPException, OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise RuntimeError("Gateway control request failed") from error
+    finally:
+        connection.close()
+
+
+def _safe_run_id(value):
+    if (not isinstance(value, str) or not value or len(value) > 160
+            or any(not 33 <= ord(character) <= 126 for character in value)):
+        return None
+    return value
+
+
+def _gateway_execution_key_status(key):
+    return _gateway_request("GET", "/api/engine/execution/status", key)
+
+
+def _gateway_is_idle(key, execution=None):
+    """Match the complete launcher idle gate, including manual/AI/queue state."""
+    execution = _gateway_execution_key_status(key) if execution is None else execution
+    gate = execution.get("mutationGate")
+    if type(gate) is not dict:
+        return False
+    status = _gateway_request("GET", "/api/status")
+    manual = _gateway_request("GET", "/api/manual-driving/traffic-review")
+    queue = status.get("operation_queue") or {}
+    tasks = (status.get("platform") or {}).get("tasks", [])
+    if (type(manual) is not dict or type(queue) is not dict or not isinstance(tasks, list)
+            or any(type(task) is not dict or not isinstance(task.get("status"), str) for task in tasks)):
+        return False
+    return (execution.get("enabled") is True and execution.get("inFlight") is False
+            and execution.get("lease", True) is None and gate.get("owned") is False
+            and gate.get("legacyInFlight") == gate.get("executionInFlight") == 0
+            and gate.get("safetyLatched") is False and manual.get("active") is False
+            and status.get("autopilot_enabled") is False and (status.get("ai_loop") or {}).get("enabled") is False
+            and (status.get("safety") or {}).get("emergency_stop") is False
+            and queue.get("pending_count") == 0 and queue.get("waiting") == []
+            and all(op is None or op.get("status") in {"succeeded", "failed", "cancelled"}
+                    for op in (queue.get("current"), status.get("operation")))
+            and not any(task.get("status") in {"pending", "queued", "running"} for task in tasks))
+
+
+def restart_probe(state_dir):
+    """Perform one read-only restart gate probe; BAT owns retries and deadlines."""
+    base = {"status": "forced-unconfirmed", "runId": None, "runStatus": None,
+            "cleanupClaimed": False, "productionAccepted": False}
+    try:
+        key = _execution_key(state_dir)
+        execution = _gateway_execution_key_status(key)
+        gate = execution.get("mutationGate")
+        if type(gate) is not dict:
+            raise ValueError("Gateway execution mutation gate is malformed")
+        owner = gate.get("ownerId")
+        run_id = _safe_run_id(execution.get("runId")) or _safe_run_id(owner)
+        run_status = execution.get("status") if isinstance(execution.get("status"), str) else None
+        if _gateway_is_idle(key, execution):
+            return {**base, "status": "idle", "runId": run_id, "runStatus": run_status}
+        return {**base, "status": "active", "runId": run_id, "runStatus": run_status}
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError) as error:
+        return {**base, "reason": type(error).__name__}
+
+
+def restart_stop(state_dir, run_id):
+    """Send one stop request for the exact retained run; never claim terminal cleanup."""
+    base = {"status": "forced-unconfirmed", "runId": None, "cleanupClaimed": False,
+            "productionAccepted": False}
+    run_id = _safe_run_id(run_id)
+    if run_id is None:
+        return {**base, "reason": "InvalidRunId"}
+    try:
+        key = _execution_key(state_dir)
+        value = _gateway_request("POST", "/api/engine/exam/runs/" + quote(run_id, safe="") + "/stop", key)
+        if _safe_run_id(value.get("runId")) != run_id or not isinstance(value.get("status"), str):
+            raise RuntimeError("Stop response identity or status did not match")
+        return {"status": "stop-requested", "runId": run_id, "runStatus": value["status"],
+                "cleanupClaimed": False, "productionAccepted": False}
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError) as error:
+        return {**base, "runId": run_id, "reason": type(error).__name__}
+
+
+def _archive_durable_release(state_dir, run_id, receipt):
+    prepared = _prepared(state_dir)
+    manifest = security.check(state_dir)
+    row = prepared["services"]["archive"]
+    code, durable = _request(row, manifest, "/internal/v1/exam/runs/" + quote(run_id, safe="") + "/execution")
+    return code == 200 and durable == receipt
+
+
+def restart_release(state_dir, run_id):
+    """Make one bounded release readback; pending returns false and is never polled here."""
+    base = {"status": "forced-unconfirmed", "runId": None, "released": False,
+            "cleanupClaimed": False, "requiresReconciliation": True, "productionAccepted": False}
+    run_id = _safe_run_id(run_id)
+    if run_id is None:
+        return {**base, "reason": "InvalidRunId"}
+    try:
+        key = _execution_key(state_dir)
+        retained = _gateway_request("GET", "/api/engine/exam/runs/" + quote(run_id, safe=""), key)
+        execution = _gateway_execution_key_status(key)
+        status = retained.get("status")
+        if retained.get("runId") != run_id or not isinstance(status, str):
+            raise RuntimeError("Restart release identity is malformed")
+        if retained.get("requiresReconciliation") is True or retained.get("worldLeaseRetained") is True:
+            raise RuntimeError("Restart release requires reconciliation")
+        if status not in {"completed", "failed", "stopped", "blocked"}:
+            return {"status": "pending", "runId": run_id, "released": False,
+                    "cleanupClaimed": False, "requiresReconciliation": False, "productionAccepted": False}
+        cleanup = retained.get("cleanup")
+        restoration = retained.get("worldRestoration")
+        receipt = retained.get("executionReceipt")
+        if (not isinstance(cleanup, dict) or not isinstance(restoration, dict)
+                or not isinstance(receipt, dict)):
+            raise RuntimeError("Restart release receipt is malformed")
+        quiet = _gateway_is_idle(key, execution)
+        if cleanup.get("confirmed") is not True or restoration.get("confirmed") is not True:
+            return {"status": "pending", "runId": run_id, "released": False,
+                    "cleanupClaimed": False, "requiresReconciliation": False, "productionAccepted": False}
+        if (receipt.get("runId") != run_id or receipt.get("released") is not True
+                or receipt.get("requiresReconciliation") is not False
+                or not isinstance(receipt.get("sealSha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", receipt["sealSha256"]) or not quiet
+                or not _archive_durable_release(state_dir, run_id, receipt)):
+            raise RuntimeError("Restart release readback is not confirmed")
+        return {"status": "exam-released", "runId": run_id, "released": True,
+                "cleanupClaimed": True, "requiresReconciliation": False,
+                "sealSha256": receipt["sealSha256"], "productionAccepted": False}
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError, http.client.HTTPException,
+            subprocess.SubprocessError) as error:
+        return {**base, "runId": run_id, "reason": type(error).__name__}
+
+
+def restart_reserve(state_dir):
+    """Claim one version-switch owner after release is confirmed."""
+    base = {"status": "forced-unconfirmed", "ownerId": None, "productionAccepted": False}
+    try:
+        key = _execution_key(state_dir)
+        request_id = str(uuid.uuid4())
+        value = _gateway_request("POST", "/api/engine/execution/reserve-version-switch", key,
+                                 {"requestId": request_id})
+        owner = "version-switch/" + request_id
+        if value.get("ownerId") != owner:
+            raise RuntimeError("Version-switch reservation owner did not match")
+        return {"status": "reserved", "ownerId": owner, "productionAccepted": False}
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError) as error:
+        return {**base, "reason": type(error).__name__}
 
 
 def _write(path, value):
@@ -175,14 +379,22 @@ def consumer_environment(scope, state_dir):
     for prefix, role, token in bindings: result.update(_endpoint_env(prefix, role, client, token, manifest))
     if client == "simulation": result["AW_HIL_EXAM_SHADOW_TOKEN_FILE"] = manifest["tokenFiles"]["shadow"]
     try:
-        prepared = _json(_state(state_dir) / "prepared.json")
+        prepared = _prepared(state_dir)
         result["AW_HIL_LOCAL_EXAM_REVISION"] = _hash({role: row["revision"] for role, row in prepared["services"].items()})
     except (OSError, ValueError, KeyError) as error:
         raise RuntimeError("Prepare four independent exam services before configuring consumers") from error
     return result
 
 
-def _service_env(row, manifest):
+def _secret_environment_files(role, manifest):
+    if role != "cloud":
+        return {}
+    return {"AW_CLOUD_ADMIN_KEY": manifest["tokenFiles"]["cloudAdmin"],
+        **{"AW_CLOUD_V" + str(number) + "_KEY": manifest["tokenFiles"]["cloudV" + str(number)]
+           for number in range(1, 5)}}
+
+
+def _service_env(row, manifest, *, include_secret_values=True):
     role = row["role"]; tokens = manifest["tokenFiles"]; project = Path(row["project"])
     env = {"AW_HIL_BIND_HOST": "127.0.0.1", "AW_HIL_BIND_PORT": str(row["port"]),
         "AW_HIL_TLS_CA_FILE": manifest["caFile"], "AW_HIL_TLS_CERT_FILE": manifest["servers"][role]["certFile"],
@@ -197,10 +409,10 @@ def _service_env(row, manifest):
     elif role == "hil":
         env.update(AW_HIL_HIL_TOKEN_FILE=tokens["hil"], AW_HIL_DEVICE_DIR=str(project / "data/exam"))
     else:
-        env.update(AW_CLOUD_MODE="production", AW_CLOUD_DATA_DIR=str(project / "data/exam"),
-                   AW_CLOUD_ADMIN_KEY=Path(tokens["cloudAdmin"]).read_text(encoding="ascii").strip())
-        for number in range(1, 5):
-            env["AW_CLOUD_V" + str(number) + "_KEY"] = Path(tokens["cloudV" + str(number)]).read_text(encoding="ascii").strip()
+        env.update(AW_CLOUD_MODE="production", AW_CLOUD_DATA_DIR=str(project / "data/exam"))
+        if include_secret_values:
+            for name, path in _secret_environment_files(role, manifest).items():
+                env[name] = Path(path).read_text(encoding="ascii").strip()
     return env
 
 
@@ -224,6 +436,97 @@ def prepare(root, python, state_dir):
               "productionAccepted": False}
     _write(_state(state_dir) / "prepared.json", result)
     return result
+
+
+def prepare_role(root, python, state_dir, role):
+    """Prepare one role's inputs/dependencies; never start a service or wait for it."""
+    _role(role)
+    root = Path(root).resolve()
+    path = _state(state_dir) / "prepared.json"
+    existing = _prepared(state_dir, complete=False) if path.is_file() else None
+    if existing is not None and Path(existing["root"]).resolve() != root:
+        raise RuntimeError("Exam preparation receipt belongs to another repository")
+    manifest = security.prepare(state_dir, readonly=True)
+    row = _projects(root)[role]
+    dependency = _prepare_python(python, state_dir, role, row["project"])
+    row.update(python=dependency["python"], dependency=dependency)
+    row["revision"] = _configuration(row, manifest, dependency, root)
+    rows = dict(existing["services"]) if existing is not None else {}
+    rows[role] = row
+    _write(path, {"schemaVersion": "aw-hil.local-exam-services/1", "root": str(root),
+        "services": rows, "productionAccepted": False})
+    return row
+
+
+def _prepared_role(role, state_dir):
+    _role(role)
+    prepared = _prepared(state_dir)
+    row = prepared["services"][role]
+    actual = _projects(prepared["root"])[role]
+    if type(row) is not dict or any(row.get(key) != value for key, value in actual.items()):
+        raise RuntimeError("Exam deployment registry changed: " + role)
+    if (row.get("python") != str(_venv(state_dir, role)) or type(row.get("dependency")) is not dict
+            or row["dependency"].get("python") != row["python"]):
+        raise RuntimeError("Exam dependency interpreter receipt is invalid: " + role)
+    requirements, digest = _requirements(row["project"])
+    if digest != row["dependency"].get("requirementsSha256"):
+        raise RuntimeError("Exam dependency receipt is stale: " + role)
+    manifest = security.check(state_dir)
+    revision_row = {key: value for key, value in row.items() if key != "revision"}
+    if _configuration(revision_row, manifest, row["dependency"], prepared["root"]) != row.get("revision"):
+        raise RuntimeError("Exam service inputs changed: " + role)
+    return prepared, row, manifest, requirements
+
+
+def launch_descriptor(role, state_dir):
+    """Return one BAT launch's public paths/options; secret values are never exported."""
+    prepared, row, manifest, _ = _prepared_role(role, state_dir)
+    environment = _service_env(row, manifest, include_secret_values=False)
+    if role == "algorithm":
+        environment.update(consumer_environment("algorithm", state_dir))
+    local = _local_checkout_environment(role, prepared["root"])
+    environment.update(local["environment"])
+    environment["AW_HIL_LOCAL_EXAM_REVISION"] = _hash({name: item["revision"]
+        for name, item in prepared["services"].items()})
+    manifest_path = Path(manifest["caFile"]).parent / "manifest.json"
+    return {"schemaVersion": "aw-hil.local-exam-launch/1", "role": role,
+        "port": row["port"], "python": row["python"], "project": row["project"], "entry": row["entry"],
+        "argv": local["argv"] if local["argv"] is not None else ["-u", row["entry"]],
+        "environment": environment, "secretEnvironmentFiles": _secret_environment_files(role, manifest),
+        "securityManifestFile": str(manifest_path),
+        "securityManifestSha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "revision": row["revision"], "productionAccepted": False}
+
+
+def write_launch_descriptor(role, state_dir):
+    """Atomically export one public launch description without starting a process."""
+    descriptor = launch_descriptor(role, state_dir)
+    path = _state(state_dir) / "batch-launch" / (role + ".json")
+    _write(path, descriptor)
+    return path
+
+
+def record_started(role, state_dir):
+    """Confirm and persist one externally launched listener; no spawn, stop, retry or sleep."""
+    _, row, manifest, requirements = _prepared_role(role, state_dir)
+    if _probe(row["python"], requirements) is None:
+        raise RuntimeError("Exam dependency imports/pinned versions changed: " + role)
+    owners = runtime.port_owners(row["port"])
+    if not owners:
+        raise RuntimeError("Exam mTLS listener has no confirmed owner: " + role)
+    identities = []
+    for pid in sorted(owners):
+        identity = runtime.gateway_process(pid, Path(row["project"]), Path(row["python"]))
+        if identity is None or identity.pid != pid:
+            raise RuntimeError("Exam listener process identity is not owned: " + role)
+        identities.append({"pid": identity.pid, "created": identity.created})
+    info = _ready(row, manifest)
+    record = {"revision": row["revision"], "instanceId": info["instanceId"], "owners": identities}
+    if not _owned(row, record):
+        raise RuntimeError("Exam listener process changed during readiness confirmation: " + role)
+    _write(_state(state_dir) / "processes" / (role + ".json"), record)
+    return {"role": role, "ready": True, "port": row["port"], "instanceId": info["instanceId"],
+        "revision": row["revision"], "productionAccepted": False}
 
 
 def _request(row, manifest, path, *, token=None):
@@ -289,7 +592,7 @@ def check(state_dir):
     """Return public readiness; fail closed without modifying disk or services."""
     result = {"ready": True, "services": [], "productionAccepted": False}
     try:
-        prepared = _json(_state(state_dir) / "prepared.json"); manifest = security.check(state_dir)
+        prepared = _prepared(state_dir); manifest = security.check(state_dir)
         actual_projects = _projects(prepared["root"])
     except (OSError, ValueError, RuntimeError, KeyError) as error:
         return {"ready": False, "services": [{"role": role, "port": port, "ready": False,

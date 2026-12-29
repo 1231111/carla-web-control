@@ -12,6 +12,128 @@ import unittest
 from unittest.mock import patch
 
 from deploy.windows import platform_services as services
+from deploy.windows import exam_services as batch_exam_services
+from deploy.windows import launcher_runtime as batch_runtime
+
+
+class BatchManagementDescriptorTests(unittest.TestCase):
+    def test_descriptor_keeps_digest_policy_and_scoped_endpoints_without_exporting_execution_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            state, python = root / "runtime", root / "venv/Scripts/python.exe"
+            secret = "protected-execution-fixture-" * 70
+            digest_policy = json.dumps({"ordinary-user": {"sha256": "a" * 64, "role": "operator"}})
+            consumers = {"AW_HIL_EXAM_ARCHIVE_READ_TOKEN_FILE": str(state / "archive-read.token"),
+                         "AW_HIL_LOCAL_EXAM_REVISION": "b" * 64}
+            with patch.object(batch_exam_services, "_execution_key", return_value=secret) as read_key, \
+                    patch.object(batch_exam_services, "consumer_environment", return_value=consumers) as consume, \
+                    patch("deploy.windows.local_identity.policy_overrides", return_value={"AW_HIL_RUN_IDENTITIES": digest_policy}), \
+                    patch.object(services.subprocess, "Popen", side_effect=AssertionError("BAT owns service start")), \
+                    patch.object(services.subprocess, "run", side_effect=AssertionError("No subprocess needed")), \
+                    patch.object(batch_runtime, "spawn_service", side_effect=AssertionError("BAT owns service start")):
+                path = services.write_batch_descriptor(root, python, state)
+                first = path.read_bytes()
+                self.assertEqual(services.write_batch_descriptor(root, python, state), path)
+            value = json.loads(first)
+            self.assertEqual(path, state / "batch-launch/platform.json")
+            self.assertEqual(first, path.read_bytes())
+            self.assertEqual(read_key.call_args.args, (state,))
+            consume.assert_called_with("platform", state)
+            self.assertEqual(value["python"], str(python))
+            self.assertEqual(value["project"], str(root / "modules/platform/services/platform-api"))
+            self.assertEqual(value["argv"][:3], ["-m", "uvicorn", "app.main:app"])
+            self.assertIn("--no-proxy-headers", value["argv"])
+            self.assertEqual(value["secretEnvironmentFiles"], {"AW_HIL_CARLA_EXECUTION_KEY": str(state / "execution-key.txt")})
+            self.assertNotIn(secret, first.decode("utf8"))
+            self.assertNotIn("AW_HIL_CARLA_EXECUTION_KEY", value["environment"])
+            self.assertEqual(value["environment"]["AW_HIL_RUN_IDENTITIES"], digest_policy)
+            self.assertEqual(value["environment"]["AW_HIL_EXAM_ARCHIVE_READ_TOKEN_FILE"], consumers["AW_HIL_EXAM_ARCHIVE_READ_TOKEN_FILE"])
+            self.assertEqual(value["environment"]["AW_HIL_REQUIRE_PLATFORM_SESSION"], "1")
+            self.assertEqual(value["environment"]["AW_HIL_ENABLE_GATEWAY_EXECUTION"], "1")
+            self.assertFalse(value["productionAccepted"])
+            self.assertFalse(list(path.parent.glob("*.pending")))
+
+    def test_failed_consumer_or_atomic_publish_keeps_prior_descriptor_without_secret_spill(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            state = root / "runtime"
+            destination = state / "batch-launch/platform.json"
+            destination.parent.mkdir(parents=True)
+            destination.write_bytes(b'{"prior":"preserve"}')
+            with patch.object(batch_exam_services, "_execution_key", return_value="x" * 64), \
+                    patch("deploy.windows.local_identity.policy_overrides", return_value={}):
+                with patch.object(batch_exam_services, "consumer_environment", side_effect=RuntimeError("four roles incomplete")):
+                    with self.assertRaisesRegex(RuntimeError, "four roles incomplete"):
+                        services.write_batch_descriptor(root, root / "python.exe", state)
+                self.assertEqual(destination.read_bytes(), b'{"prior":"preserve"}')
+                with patch.object(batch_exam_services, "consumer_environment", return_value={}), \
+                        patch.object(Path, "replace", side_effect=OSError("injected publication failure")):
+                    with self.assertRaisesRegex(OSError, "publication failure"):
+                        services.write_batch_descriptor(root, root / "python.exe", state)
+            self.assertEqual(destination.read_bytes(), b'{"prior":"preserve"}')
+            self.assertFalse(list(destination.parent.glob("*.pending")))
+
+    def test_missing_or_invalid_key_never_creates_credentials_or_replaces_descriptor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            state = root / "runtime"
+            destination = state / "batch-launch/platform.json"
+            with patch.object(batch_runtime, "execution_key", side_effect=AssertionError("No credential provisioning")), \
+                    patch.object(batch_exam_services, "consumer_environment") as consumer:
+                with self.assertRaises(FileNotFoundError):
+                    services.write_batch_descriptor(root, root / "python.exe", state)
+                self.assertFalse(state.exists())
+                destination.parent.mkdir(parents=True)
+                destination.write_bytes(b'{"prior":"preserve"}')
+                credential = state / "execution-key.txt"
+                credential.write_bytes(b"invalid-key")
+                with self.assertRaises(ValueError):
+                    services.write_batch_descriptor(root, root / "python.exe", state)
+                self.assertEqual(credential.read_bytes(), b"invalid-key")
+                self.assertEqual(destination.read_bytes(), b'{"prior":"preserve"}')
+                consumer.assert_not_called()
+
+    def test_memory_database_locator_is_optional_and_never_exports_dsn_contents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            state, python = root / "runtime", root / "python.exe"
+            private_path = root / "private config" / "agent-memory.dsn"
+            for configured in (None, "", str(private_path)):
+                environment = {} if configured is None else {"AW_HIL_MEMORY_DSN_FILE": configured}
+                with self.subTest(configured=configured), \
+                        patch.dict(os.environ, {**environment, "AW_HIL_MEMORY_DSN": "must-not-export"}, clear=True), \
+                        patch.object(batch_exam_services, "_execution_key", return_value="x" * 64), \
+                        patch.object(batch_exam_services, "consumer_environment", return_value={}):
+                    value = json.loads(services.write_batch_descriptor(root, python, state).read_bytes())
+                if configured is None:
+                    self.assertNotIn("AW_HIL_MEMORY_DSN_FILE", value["environment"])
+                else:
+                    self.assertEqual(value["environment"]["AW_HIL_MEMORY_DSN_FILE"], configured)
+                self.assertNotIn("AW_HIL_MEMORY_DSN_FILE", value["secretEnvironmentFiles"])
+                self.assertNotIn("AW_HIL_MEMORY_DSN", value["environment"])
+                self.assertNotIn("must-not-export", json.dumps(value))
+                # Descriptor creation must neither read nor provision database credentials.
+                self.assertFalse(private_path.exists())
+
+    def test_explicit_identity_policy_and_store_locators_survive_scoped_child_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            state, python = root / "runtime", root / "python.exe"
+            explicit = {name: str(root / "外部数据" / name) for name in services.PLATFORM_DATA_LOCATORS}
+            explicit["AW_HIL_REPLAY_DIR"] = ""
+            for policy in ("", json.dumps({"operator": {"sha256": "b" * 64, "role": "operator"}})):
+                with self.subTest(policy=policy), \
+                        patch.dict(os.environ, {**explicit, "AW_HIL_RUN_IDENTITIES": policy,
+                                               "AW_HIL_OTHER_RAW_TOKEN": "must-not-export"}), \
+                        patch.object(batch_exam_services, "_execution_key", return_value="x" * 64), \
+                        patch.object(batch_exam_services, "consumer_environment", return_value={}), \
+                        patch("deploy.windows.local_identity.policy_overrides", return_value={}):
+                    value = json.loads(services.write_batch_descriptor(root, python, state).read_bytes())
+                self.assertEqual(value["environment"]["AW_HIL_RUN_IDENTITIES"], policy)
+                for name, expected in explicit.items():
+                    self.assertEqual(value["environment"][name], expected)
+                self.assertNotIn("AW_HIL_OTHER_RAW_TOKEN", value["environment"])
+                self.assertNotIn("must-not-export", json.dumps(value))
 
 
 class Handler(BaseHTTPRequestHandler):

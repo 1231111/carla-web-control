@@ -140,6 +140,21 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(snapshot["effectiveness"], "configured_not_applied")
         self.assertEqual(len(snapshot["sha256"]), 64)
 
+    def test_extended_dynamics_roundtrips_through_vehicle_draft_without_engine_claim(self):
+        params = {"idleRpm": 700, "differentialType": 0, "dragAreaM2": 2.6,
+                  "chassisWidthM": 1.9, "sleepThresholdMps": .15,
+                  "inertiaTensorScale": {"x": 1.1, "y": 1.2, "z": .9}}
+        response = self.post("/api/v1/scene-editor/modeling/drafts", json={
+            "name": "扩展参数协议夹具", "type": "vehicle", "route": "parametric", "params": {},
+            "dynamics": {"targetCarlaVersion": "1.0", "source": "software fixture, not calibration", "params": params}})
+        self.assertEqual(response.status_code, 201, response.text)
+        draft = response.json()["data"]
+        self.assertEqual(draft["dynamics"]["params"], params)
+        self.assertFalse(draft["engineVerified"])
+        read = self.client.get(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}", headers=HEADERS)
+        self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(read.json()["data"]["dynamics"], draft["dynamics"])
+
     @unittest.skipUnless(blender_available(), "Blender 未接入，车辆动力学全链未验证")
     def test_vehicle_dynamics_frozen_into_reviewed_package_unpublished_bind_rejected(self):
         created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "aw-hil.bat-startup-verification/1",
+  "productionAccepted": false,
+  "scope": "same-version idle-world application restart; no formal Run acceptance",
+  "tests": {
+    "launcher": 185,
+    "launcherSubtests": 178,
+    "platformCaller": 10
+  },
+  "rounds": [
+    {
+      "number": 1,
+      "passed": true,
+      "startupSeconds": 239.031,
+      "checkSeconds": 31.344
+    },
+    {
+      "number": 2,
+      "passed": true,
+      "startupSeconds": 257.531,
+      "checkSeconds": 31.0
+    }
+  ],
+  "files": {
+    "concurrent-start.json": {
+      "sha256": "04300613af5f93781f6307d8f3d5b1f52ece81a51d4160103d8154179e739326",
+      "bytes": 403
+    },
+    "concurrent-start.log": {
+      "sha256": "cf1a3890b413ef6642d841eaba95ae13b72b3ef58a6a14b9ebd2d03aad96193c",
+      "bytes": 39
+    },
+    "independent-review.md": {
+      "sha256": "e9baf63c268c1870be4e40623880b899fc163f60c773d4bbe81fdd2784376dc2",
+      "bytes": 1736
+    },
+    "launcher-tests.xml": {
+      "sha256": "18f4ff9bfc10bfafbfb9d1606e3136893d4eeefa0e39ec563d7ad4fb948d1987",
+      "bytes": 30219
+    },
+    "platform-caller-tests.log": {
+      "sha256": "b9f3dc541e8a343c4d7a81e37c409700a7e20b47db3313283d2195047884f4a3",
+      "bytes": 114
+    },
+    "report.md": {
+      "sha256": "0ddbfb4231e92bb9cdf9371965aab8875d1501ba543c7c3b20daea585b478ef1",
+      "bytes": 7419
+    },
+    "round1-check.log": {
+      "sha256": "daa22b46d0f57e036082ceb9a274d1fae91efd55e1bb776e2fdb305cdd6a4434",
+      "bytes": 848
+    },
+    "round1.log": {
+      "sha256": "765ed9ff6daacf5fa9142ff80a1fd80480865421c015ae1f83963bc07c18ea2f",
+      "bytes": 1332
+    },
+    "round2-check.log": {
+      "sha256": "85d2ddbfcfe944dcfdc1701b7991c584434b1de9cfdfba248549646c1d41004b",
+      "bytes": 848
+    },
+    "round2.log": {
+      "sha256": "99e9a8705b03ba67be57b7d448671f8082338940234603a7295282fa0285d096",
+      "bytes": 1332
+    },
+    "source-lock.json": {
+      "sha256": "e7acf1aca4520aa3a5e15114864f854a7920e94a80856e695c0e94ce61a4dff3",
+      "bytes": 1939
+    },
+    "stabilize.log": {
+      "sha256": "e6b7de5c599079a9c98019614a3d667acf3226ab30bd7fccf5bb70dc56372d1b",
+      "bytes": 1080
+    },
+    "two-round-results.json": {
+      "sha256": "144897eaa720c53d6c75e0aefe4b39e9be82744e09bc90a62e8cdd32d1316917",
+      "bytes": 16732
+    },
+    "verify_rounds.py": {
+      "sha256": "eeabfaa4da812241f1d756b1a1a78145dc825a413c01c94ffed190c909ed7676",
+      "bytes": 4005
+    }
+  }
+}

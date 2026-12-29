@@ -1,0 +1,24 @@
+{
+  "productionAccepted": false,
+  "files": {
+    "start_all.bat": "a839842032c48b0b736294659a0525ccdaa65b8f055b1ea8918947baff65e669",
+    ".gitattributes": "80554478b30b8b423305e2c9adc32d60be2adcd581894c80d55866b1aa312a6d",
+    "deploy/windows/carla_gateway.py": "3e512deb006702738c319cfd089e22c3d1a8f129ea69317d80d7e3c27b63e342",
+    "deploy/windows/carla_version_switch.py": "0dceb5b5f0ef3c99d95da80a114ce28b145da496c4998f173b038e85b5313e2d",
+    "deploy/windows/exam_services.py": "2a3a39af59ec34a88eaf3f27200efddf7ec098a9fe3f3b6710a1b599ea5f07fa",
+    "deploy/windows/platform_services.py": "9fd989a3ab200796b02dc60352364b36534e00fe04b6c358b1b21662bfb0fdb2",
+    "deploy/windows/test_carla_gateway.py": "d525980d60d1f14a17dd176722721c7d45a72917d3d75a0bb17c43356aa013d5",
+    "deploy/windows/test_carla_version_switch.py": "1a3bb50950c2a85b229fc13d27dee16d6f32ad29e3c91874b47eeb0bf88de476",
+    "deploy/windows/test_exam_services.py": "8a8e26718a06cfb9c115d2f8dad7ff730e2ca79012e835283ca58bff75675367",
+    "deploy/windows/test_platform_services.py": "f442a409aa3c2edcd2187309a29efb8ff9aa91b9753c4b0a54434a89e70e7a35",
+    "deploy/windows/test_start_all.py": "9c8b3b0b3e85b7d6b67b4cc86318e40b12198a61d122fa1221055c5d4aa89fcd",
+    "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_standalone_entry.py": "8acc39064f5c2e8b20853655fd0dde512cd932d4c9a4793f84f3d1c91ae55ae3",
+    "modules/platform/services/platform-api/modules/simulation/modules/live_engine/domain/carla_versions.py": "4148c051954beee8ea712cd036450a0a206aa43e41fb192414bae9f2c698093e",
+    "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_carla_versions.py": "e0872ec454adb099c0e7644c0dce30f41790aa2fe1e6eee34ecf014f43ac27a9"
+  },
+  "deleted": [
+    "deploy/windows/start_all.py",
+    "deploy/windows/restart_services.ps1",
+    "deploy/windows/test_restart_services.py"
+  ]
+}

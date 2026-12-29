@@ -693,6 +693,7 @@ onBeforeUnmount(() => {
         <p v-else class="muted">尚无当前原件的有效测量结果；请在 Blender 完成制作并提交校验。</p>
       </section>
       <ModelingDynamicsPanel v-if="form.type === 'vehicle' && specs"
+        :key="current?.id ?? 'new-model'"
         v-model="dynamics" :specs="specs.dynamics" :geometry="dynamicsGeometry"
         :editable="!formLocked" />
       <div class="row">

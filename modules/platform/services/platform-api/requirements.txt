@@ -11,3 +11,5 @@ pydantic==2.10.4
 # production video path is WebRTC - see docs/architecture-carla.md).
 pillow==11.0.0
 redis==5.2.1
+# PostgreSQL Agent memory; binary wheel includes libpq for Python 3.12/Windows.
+psycopg[binary]==3.3.11
