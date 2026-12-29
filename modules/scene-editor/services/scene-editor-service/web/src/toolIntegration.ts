@@ -1,4 +1,4 @@
-import { saveAssetDocument, validateAssetDocument, type ActorAssetRecord, type AssetDimension } from './assetTypes'
+import { saveAssetDocument, validateAssetDocument } from './assetTypes'
 import { verifyBlenderPackage, type BlenderCandidate, type BlenderLicense } from './blenderAssets'
 import { editorJsonRequest } from './editorHttp'
 
@@ -11,21 +11,6 @@ export interface OpenTool {
   detail: string
 }
 
-// Compatibility type for the old preview; creation uses a complete BlenderCandidate.
-export type ConversionKind = 'obstacle' | 'vehicle' | 'pedestrian' | 'traffic-light'
-export interface ModelCandidate {
-  kind: ConversionKind
-  fileName: string
-  bytes: Uint8Array
-  sha256: string
-  sourceSha256: string
-  report: {
-    kind: ConversionKind; sourceSha256: string; outputSha256: string
-    dimensions: AssetDimension; collision: ActorAssetRecord['collision']
-    meshCount: number; materials: string[]; blender: string
-    productionAccepted: false; engineVerified: false
-  }
-}
 export interface CandidateIdentity { assetId: string; name: string; blueprintId: string }
 
 export async function readOpenTools(signal?: AbortSignal): Promise<OpenTool[]> {
@@ -45,11 +30,6 @@ export async function readOpenTools(signal?: AbortSignal): Promise<OpenTool[]> {
         || !['name', 'license', 'detail'].every(key => typeof tool[key] === 'string' && tool[key].trim())))
     throw new Error('工具状态不完整，未确认开源工具就绪')
   return tools as OpenTool[]
-}
-
-/** Reject the old GLB-only workflow rather than lose profile and bundle evidence. */
-export async function convertModel(_file: File, _kind: ConversionKind, _signal?: AbortSignal): Promise<ModelCandidate> {
-  throw new Error('通用 GLB 转换入口已停用，请通过 Blender 资产制作选择已审核配置并生成完整候选包')
 }
 
 /** Reuse package verification and the authoritative versioned asset workflow. */

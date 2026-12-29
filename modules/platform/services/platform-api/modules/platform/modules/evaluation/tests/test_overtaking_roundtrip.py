@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_script_evaluation import evaluate_scene_script, frame, event, rule, script
+from modules.platform.modules.evaluation.tests.test_script_evaluation import evaluate_scene_script, frame, event, rule, script
 
 
 def evidence(outcome="completed"):

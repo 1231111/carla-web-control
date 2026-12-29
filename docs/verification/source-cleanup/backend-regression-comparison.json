@@ -1,0 +1,140 @@
+{
+  "before": {
+    "passed": 1301,
+    "error": 47,
+    "skipped": 29,
+    "failure": 155
+  },
+  "after": {
+    "passed": 1312,
+    "error": 47,
+    "skipped": 29,
+    "failure": 144
+  },
+  "missingCases": [],
+  "addedCases": [],
+  "newFailures": [],
+  "statusChanges": [
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_frozen_sensor_binding_and_native_packet_roundtrip",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_last_packet_missing_or_corrupt_never_publishes_a_partial_import",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_offline_publication_attaches_only_the_selected_frames_sensor_metadata",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_declared_gap_remains_partial_and_never_returns_a_neighbouring_scan",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_ownership_frame_sequence_and_coverage_must_match_the_run",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_missing_run_or_sample_and_invalid_lookup",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_manifest_changed_between_first_and_last_read_is_not_published",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_corrupt_copied_object_and_manifest_are_rejected",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_repointed_index_is_not_trusted_even_when_both_objects_exist",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_a_different_valid_archive_cannot_overwrite_a_published_manifest",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    },
+    {
+      "case": "modules.platform.modules.resource_library.tests.test_sensor_objects.SensorObjectTests::test_valid_packets_must_use_the_actual_recorded_frame_clock",
+      "before": {
+        "status": "failure",
+        "message": "AssertionError: 'partial' != 'complete'\n- partial\n+ complete"
+      },
+      "after": {
+        "status": "passed",
+        "message": ""
+      }
+    }
+  ]
+}

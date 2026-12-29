@@ -1,0 +1,68 @@
+{
+  "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "state": "PARTIAL_BLOCKED",
+  "sourceCleanup": "implemented-and-statically-checked",
+  "acceptance": "not-all-green",
+  "deletedFiles": 126,
+  "deletedOriginalBytes": 20769618,
+  "lint": {
+    "checked": 85,
+    "survivingPythonSources": 1221,
+    "errors": 0,
+    "toolTestsPassed": 12
+  },
+  "frontend": {
+    "source": "frontend-tests.json",
+    "total": 1234,
+    "passed": 1205,
+    "failed": 29,
+    "baselineAttribution": "frontend-cleanup.json"
+  },
+  "editor": {
+    "passed": 980,
+    "failed": 0,
+    "files": 59
+  },
+  "backend": {
+    "totalCases": 1532,
+    "assertionNodes": 5324,
+    "before": {
+      "passed": 1301,
+      "error": 47,
+      "skipped": 29,
+      "failure": 155
+    },
+    "after": {
+      "passed": 1312,
+      "error": 47,
+      "skipped": 29,
+      "failure": 144
+    },
+    "newFailures": 0,
+    "caseAdditions": 0,
+    "caseRemovals": 0
+  },
+  "build": {
+    "mainModules": 2008,
+    "editorModules": 1772,
+    "typesPassed": true,
+    "isolatedBuildsPassed": true,
+    "packageInputsValidated": 9
+  },
+  "localArtifacts": {
+    "targets": 10,
+    "bulkRemovalExecuted": false,
+    "automaticReview": "blocked by policy",
+    "retained": true
+  },
+  "stage1BrowserAccepted": false,
+  "sameSeedRunCompared": false,
+  "siteServicesReloaded": false,
+  "productionAccepted": false,
+  "gitStaged": false,
+  "committed": false,
+  "gitStateRecordedAt": "validation-before-user-requested-local-commit",
+  "localCommitRequestedByUser": true,
+  "acceptanceUnchangedByCommit": true,
+  "commitFormatting": "Removed extra blank lines at EOF from four split test helpers; raw pytest TXT/XML bytes preserved by scoped attributes."
+}

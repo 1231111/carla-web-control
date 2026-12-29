@@ -38,12 +38,12 @@ Port allocation (one uvicorn per file, no sharing): 8123 precision,
 
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_management.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -62,7 +62,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(_LEGACY_FILE)))
+sys.path.insert(0, str(_PLATFORM_ROOT))
 
 import app.main as main_module  # noqa: E402
 from app.main import (  # noqa: E402
@@ -73,7 +73,7 @@ from app.main import (  # noqa: E402
 )
 from app.management_store import JsonFileManagementStore  # noqa: E402
 from app.vehicle_physics import SCHEMA, seal_profile  # noqa: E402
-from test_run_access import credentials  # noqa: E402
+from modules.platform.modules.system.tests.test_run_access import credentials
 
 _tokens, _policy = credentials({"admin": "operator"})
 
@@ -136,150 +136,14 @@ def http(method: str, path: str, body: dict | None = None,
         return e.code, json.loads(e.read())
 
 
-class TestManagementStore(unittest.TestCase):
-    def test_save_load_list_delete(self):
-        with tempfile.TemporaryDirectory() as d:
-            store = JsonFileManagementStore(d)
-            rec = {"id": "p1", "code": "alpha", "name": "Alpha"}
-            store.save("projects", rec)
-            self.assertEqual(store.load("projects", "p1"), rec)
-            self.assertEqual([r["id"] for r in store.list("projects")], ["p1"])
-            self.assertTrue(store.delete("projects", "p1"))
-            self.assertEqual(store.list("projects"), [])
-            self.assertFalse(store.delete("projects", "p1"))
-            with self.assertRaises(FileNotFoundError):
-                store.load("projects", "p1")
-
-    def test_corrupt_file_skipped_in_list_rejected_on_load(self):
-        with tempfile.TemporaryDirectory() as d:
-            store = JsonFileManagementStore(d)
-            store.save("projects", {"id": "good", "code": "g"})
-            bad = store._path("projects", "bad")
-            bad.write_text("{not json", encoding="utf-8")
-            self.assertEqual([r["id"] for r in store.list("projects")], ["good"])
-            with self.assertRaises(ValueError):
-                store.load("projects", "bad")
 
 
-class TestScenarioMigration(unittest.TestCase):
-    def test_derive_code(self):
-        self.assertEqual(_derive_scenario_code("City Intersection Cruise", "x"),
-                         "city-intersection-cruise")
-        self.assertEqual(_derive_scenario_code("", "abcdef12-xxxx"), "sc-abcdef12")
-
-    def test_migrate_adds_fields(self):
-        sc = {"id": "s1", "name": "Old Scene"}
-        self.assertTrue(_migrate_scenario_fields(sc))
-        self.assertIsNone(sc["projectId"])
-        self.assertEqual(sc["code"], "old-scene")
-        self.assertEqual(sc["status"], "active")
-        self.assertEqual(sc["resourceIds"], [])
-        self.assertFalse(_migrate_scenario_fields(sc))
-
-    def test_assignment_validation(self):
-        # No projects exist in-process: any projectId is unknown.
-        self.assertIn("not found",
-                      _validate_scenario_assignment("nope", None, None) or "")
-        self.assertIn("must be one of",
-                      _validate_scenario_assignment(None, None, "weird") or "")
-        self.assertIsNone(_validate_scenario_assignment(None, None, "active"))
-        self.assertIsNone(_validate_scenario_assignment(None, "x-1", None))
 
 
-class TestResourceValidation(unittest.TestCase):
-    def test_vehicle(self):
-        self.assertEqual(_validate_resource_config(
-            "vehicle", {"model": "ferrari-488"}), [])
-        self.assertIn("config.model",
-                      _validate_resource_config("vehicle", {"model": "nope"})[0])
-        self.assertIn("unknown key",
-                      _validate_resource_config(
-                          "vehicle", {"model": "sedan", "bogus": 1})[0])
-        self.assertIn("config.role",
-                      _validate_resource_config(
-                          "vehicle", {"model": "sedan", "role": "ego"})[0])
-        self.assertIn("dynamicsModel",
-                      _validate_resource_config(
-                          "vehicle", {"model": "sedan",
-                                      "dynamics": {"dynamicsModel": "x"}})[0])
-
-    def test_sensor_and_environment(self):
-        self.assertEqual(_validate_resource_config(
-            "sensor", {"sensorType": "lidar", "params": {"frequencyHz": 10}}), [])
-        self.assertIn("config.sensorType",
-                      _validate_resource_config("sensor", {"sensorType": "x"})[0])
-        self.assertEqual(_validate_resource_config(
-            "environment", {"weather": "rain", "friction": 0.5}), [])
-        self.assertIn("config.weather",
-                      _validate_resource_config("environment", {"weather": "x"})[0])
-        self.assertIn("config.friction",
-                      _validate_resource_config(
-                          "environment", {"weather": "clear", "friction": 2})[0])
 
 
-class TestAlgorithmContract(unittest.TestCase):
-    GOOD = {"input": {"image": {"type": "object"}},
-            "output": {"trajectory": {"type": "array"}}}
-
-    def test_good_contract_passes(self):
-        checks = _check_algorithm_contract(
-            {"contract": self.GOOD, "protocol": "http"})
-        self.assertTrue(all(c["passed"] for c in checks))
-
-    def test_bad_field_type_fails(self):
-        bad = {"input": {"image": {"type": "banana"}},
-               "output": {"trajectory": {"type": "array"}}}
-        checks = _check_algorithm_contract({"contract": bad, "protocol": "http"})
-        self.assertTrue(any(not c["passed"] for c in checks))
-        self.assertTrue(all("connected" not in c["detail"].lower()
-                            for c in checks))
-
-    def test_protocol_none_is_not_connected(self):
-        checks = _check_algorithm_contract(
-            {"contract": self.GOOD, "protocol": "none"})
-        proto = [c for c in checks if c["name"] == "protocol"][0]
-        self.assertTrue(proto["passed"])
-        self.assertIn("not connected", proto["detail"])
 
 
-class TestTaskAggregation(unittest.TestCase):
-    def test_derived_status_from_history(self):
-        task = {"id": "t", "status": "submitted", "runIds": ["r1"]}
-        hist = {"runId": "r1", "runState": "COMPLETED", "scenarioId": "s",
-                "frames": 40, "simulationTime": 2.0,
-                "collisions": 0, "nearMisses": 0}
-        main_module.run_history.append(hist)
-        main_module.manager.run_record = None
-        try:
-            states = _task_run_states(task)
-            self.assertEqual(states[0]["state"], "COMPLETED")
-            self.assertEqual(states[0]["dataStatus"], "complete")
-            self.assertEqual(states[0]["frames"], 40)
-            self.assertEqual(_task_derived_status(task), "completed")
-        finally:
-            main_module.run_history.remove(hist)
-
-    def test_unknown_run_is_incomplete_never_pass(self):
-        task = {"id": "t", "status": "submitted", "runIds": ["missing"]}
-        main_module.manager.run_record = None
-        states = _task_run_states(task)
-        self.assertEqual(states[0]["state"], "unknown")
-        self.assertEqual(states[0]["dataStatus"], "incomplete")
-        self.assertEqual(_task_derived_status(task), "incomplete")
-
-    def test_execution_config_validation(self):
-        self.assertEqual(_validate_execution_config(
-            {"npcCount": 4, "timeScale": 1.0, "durationSec": 10}), [])
-        self.assertIn("npcCount",
-                      _validate_execution_config({"npcCount": 99})[0])
-        self.assertIn("durationSec",
-                      _validate_execution_config({"durationSec": 9999})[0])
-
-    def test_plan_case_validation(self):
-        self.assertIn("required", _validate_plan_cases([{}])[0])
-        self.assertIn("not found",
-                      _validate_plan_cases(
-                          [{"scenarioVersionId": "nope"}])[0])
 
 
 class TestHttpManagement(unittest.TestCase):
@@ -326,7 +190,7 @@ class TestHttpManagement(unittest.TestCase):
         cls.proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app",
              "--port", str(TEST_PORT), "--host", "127.0.0.1"],
-            cwd=os.path.dirname(os.path.abspath(_LEGACY_FILE)),
+            cwd=str(_PLATFORM_ROOT),
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.time() + 30
         while time.time() < deadline:

@@ -1,11 +1,11 @@
 """Temporary authoritative stores and explicit protocol fixtures; no engine calls."""
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_authoring_execution.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -26,8 +26,8 @@ from app.authoring_schema_v1 import SceneDocument
 from app.authoring_execution import (freeze_authoring_plan, verify_frozen_plan, verify_plan,
                                      load_road, plan_hash, canonical)
 from app.standard_scene_files import StandardSceneFiles
-from test_actor_assets import asset, glb
-from test_actor_asset_bundles import candidate, sha as bundle_sha
+from modules.platform.modules.resource_library.tests.test_actor_assets import asset, glb
+from modules.platform.modules.resource_library.tests.test_actor_asset_bundles import candidate, sha as bundle_sha
 
 
 ROAD = b'''<OpenDRIVE><header revMajor="1" revMinor="6" name="isolated-authoring"/><road name="main" id="1" junction="-1" length="80" rule="RHT"><planView><geometry s="0" x="0" y="0" hdg="0" length="80"><line/></geometry></planView><lanes><laneSection s="0"><left><lane id="1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></left><center><lane id="0" type="none"/></center><right><lane id="-1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></right></laneSection></lanes></road></OpenDRIVE>'''

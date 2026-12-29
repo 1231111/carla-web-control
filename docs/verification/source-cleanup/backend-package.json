@@ -1,0 +1,9 @@
+{
+  "command": "python -I -B deploy/cluster/package_service.py platform-api --output C:/Users/abc/AppData/Local/Temp/aw-hil-source-cleanup-platform.zip",
+  "exitCode": 0,
+  "archive": "C:\\Users\\abc\\AppData\\Local\\Temp\\aw-hil-source-cleanup-platform.zip",
+  "members": 432,
+  "pythonAstParsed": 407,
+  "testSourcesIncluded": false,
+  "serviceStarted": false
+}

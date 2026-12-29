@@ -1,0 +1,375 @@
+{
+  "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "sources": [
+    {
+      "path": ".gitattributes",
+      "sha256": "5657cb1363cb27086882992580b717d904ce2ba5f3016a96ad7ee91b8e5b723f"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "dd088e2e0de14f0dc95ac95591667b6a7086d990624bc5bbfaff47fe6309cbbb"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/layout.test.ts",
+      "sha256": "f4a1112a609be568f36323a728bb674ba9a6fe4abcbebb3355f114b551bb481a"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/views.test.ts",
+      "sha256": "6574a900fcfab5399f042e0ee928e51d848c61a1e64697812a2c6e13e1b33123"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/AlgorithmCenterView.vue",
+      "sha256": "6f6f0909320adcc7d699c34ed2d1067b0b072f157ea8f542f7a09719165ab617"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/algorithm-center.test.ts",
+      "sha256": "885bfb29a2f47e9574a1c7b32a8806018fd535918c070520ef4ccaba6dcef9f4"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/cloud-control/module.json",
+      "sha256": "ecaf46eb19f5bd63a529723bf05ff39c87943011326b1a5b7c9255bf37aa1368"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/nativeMass.test.ts",
+      "sha256": "908872c6dc08ff1d8cf1d256d643bf51c8d577ac60fccd1994d3d2c1db0ed2f3"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/simulation/views/viewport-p04.test.ts",
+      "sha256": "835dec5387ab983a61e9dcbe3f7616f79814d45667665a77ba1d269ebbab4f30"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/module.json",
+      "sha256": "485bd28342461ebe9db109fff581eba25d2801958cea7ae2d8b240652b66d65e"
+    },
+    {
+      "path": "apps/sim-workstation/tsconfig.json",
+      "sha256": "1c33a586106a8e449625b032842e299e06c84424aae6f8b915535dc3947f7c10"
+    },
+    {
+      "path": "docs/verification/source-cleanup/run_backend_cleanup.py",
+      "sha256": "514faec61ff92e11094b7fd8bccb6467d06d2741063504f9ae1c0a03af2455d6"
+    },
+    {
+      "path": "modules/platform/services/platform-api/module.json",
+      "sha256": "59c52062d4821fa44de7d5ef2978daefbd8ed2e47fd44b159b95cc3cfb33bac9"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_carla_wal.py",
+      "sha256": "50b5e12cd9b365261f8eecf3f871e38bd917f0cfffb15712960e48d8d18fb294"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_cleanup_expired.py",
+      "sha256": "005a15e39a26b59022c268bacbc0d0345e576027880309ea0211f8d0976501f6"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_data_center.py",
+      "sha256": "b67bddb21b0c3de50d1354fdb9631a3e1497d0f31de7f5f3ffca5f49f98f4288"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_data_plane.py",
+      "sha256": "7b62a820167308bb0c039cc83e2697e6cf3c803fb9374be153b2aebc9a31a6a8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/native_run_test_fixture.py",
+      "sha256": "a6987541b922c2e7491d7235cfe69b89d1f3d21b1796b11ae32d962b44ddd133"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/test_body_velocity.py",
+      "sha256": "4b51d4954a9d5bed88c416af9f23d8eb8711d944f3d507a146dcdecc58476748"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/test_replay.py",
+      "sha256": "bb7a770b50cc927c7d52404b4750ac83a07c285a398bfed50775382bafe5037b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/business_loop/tests/test_business_loop.py",
+      "sha256": "049d3abad731ec2a7f6fe756d25ff22936a4ef1d8bbeac72c8dc80131462fc22"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_brake_outcome.py",
+      "sha256": "69b288f13e491b6fe68301269027de7288b20d7191a974f46766b6ec9eeabcf5"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_evaluation.py",
+      "sha256": "b290f887380040700d50ecffc8fb89436dc49a8d2357415d25af335c276ce874"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_native_precision_report.py",
+      "sha256": "cbbe7fc56d02921a9fa772f8c59ddc33c648b9ccce6c5a980df63c4fd29ecc67"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_overtaking_roundtrip.py",
+      "sha256": "c512e4300a4649413ed477aba94a3fce8430939260e22648fe2f37d22d2bfc51"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_script_evaluation.py",
+      "sha256": "96d8b4f71ed8ba539c190a06a25d9015556c6d790d4bdce043fd4feb16f004f3"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_script_evaluation_integration.py",
+      "sha256": "ffba690a8b8a824ec889270b8858da9dc24235c147c042296da9e6703b38da8a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_script_evidence_pipeline.py",
+      "sha256": "ef63c0875114ea3d8b3307db1f26e0014e355e61e07fd58ac8df5ad7e7d5f29d"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/projects/tests/test_management.py",
+      "sha256": "4bef3ae9cde28f996bbd0054dadec6e7b3df7b2f0bcb33641dfe299ac374dfa9"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/projects/tests/test_management_models.py",
+      "sha256": "4151b249aab2bceea7c158f7744013e145c0e1ce668ede8d814d67c46a933667"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_bundles.py",
+      "sha256": "621199398cedf414a9be1ca87b9e1499a3e493cc97776427d44dce64ffef3cc0"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_cache.py",
+      "sha256": "1a430fbd2a523cb4d2e3b7fe7dce845d9616d87fccee0604a9592f865816c4cb"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_frames.py",
+      "sha256": "9aedef2e41b09bec5cf6f373039d9a27ac227b003628772a4e0eabdc5b20163e"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_integration.py",
+      "sha256": "2fbbb943bb4a18332eafcd2192db6badafed334d703f548cd34e65c5a7fec931"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_restart.py",
+      "sha256": "9a40143c56e29bb9703b426cabf5cf60c6dc0b54746d01c2f9792a5ae8678225"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_reviews.py",
+      "sha256": "a15b2cbcd3aed40fd50df0c9190ffa996cf16619079b7f70e4bf90328fee08a4"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_assets.py",
+      "sha256": "f22f48d70c2d9c6c4fec45d1cd4d4c3b283bbf68b18fdc7c093100e16b674270"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_vehicle_dynamics.py",
+      "sha256": "81806695fc841691c4a405fab64f11935f3518182e1e0c679cdadeac687aee4a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_model_studio.py",
+      "sha256": "cae6010df1b0d509bf51e7e952d09f70591162ca858ecd66d9aeba967c687c81"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_sensor_objects.py",
+      "sha256": "31dddaebde9a05bdde366cfa93a224003921ee36bf42a7bece2a11a61823c8f2"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_sensors_p11.py",
+      "sha256": "6b06812a8e541f5fe6e35ec103081467d0014646c52a8c84069d3ab3055b7355"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_vehicle_physics.py",
+      "sha256": "ee7860169b16ad2dbcedcf3f996a9ebf1c51ad100a9d3ee8135c7d78f1264a74"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_authoring_contract.py",
+      "sha256": "7bf70a76084ef00456024955a59fb470141512dfe61c6dc4f2f7858d839199d4"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_native_scene_models.py",
+      "sha256": "c55d7227148d3d94ca9b05e317bcef1c209d0c8885f32151531d5f80189dbfe5"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_scenario_persistence.py",
+      "sha256": "fd00d63eb1a1b57bd04247407719791d2e4669e8c501c5938199a1a9a61c4da0"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_scene_model.py",
+      "sha256": "85b4867f84d690404c982b21e40e97325d67b4c04f72b9e2fbf8c14a9520f86b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_standard_scene_files.py",
+      "sha256": "c4fc6dd4e403e7f5aa2adcf8a236e986f409d7df4013497a125b82580a7ea597"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_auth_sessions.py",
+      "sha256": "a972f16156e5c6fd61a6d72c06257d8b2795cb501e4b434f5c3c7f8231f68e98"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_run_access.py",
+      "sha256": "a6d24e5c1801794694045d7222c5e4fa0066de21a904e684c559981b7ef40c97"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_scene_identity.py",
+      "sha256": "5e71eb691fc8d05f9cac0bde6bdd094c48d9151ef23e24bcd554ec3f580fcc7f"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_execution.py",
+      "sha256": "0c148f803e2455a7f9db9c3fce4663e6d66d187a2529c1568b1f4e4859f0f905"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_lifecycle.py",
+      "sha256": "26c902ef26eee504792f0a971846449107d4e41f7a2d5ce565746ca041296f83"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_run_contract_v2.py",
+      "sha256": "2218779679f32791419a6dbb5083014ac7188859a205cebcbefb21418c5e34fc"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_braking_plugin_contract.py",
+      "sha256": "f9ecb30e9eb1ad412f43f3a0d26eb8e2bd8492adfdf03fd9330def2569cb183c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_dynamics_binding.py",
+      "sha256": "86c77b3ac53a50f89796d0efc87277f7f30e8a81d84e714846a9172b371b9c8c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_execution_preflight.py",
+      "sha256": "cf7f1d203e93f88b93c501939c55c7aa3be2157c3c6786275d7bbb1d8d3c692f"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_fleet_runs.py",
+      "sha256": "4da4733ebdbdd0ab27210e28dc7fb59ba949a1bad205af2c8a989bc76866e7c8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_run_repository.py",
+      "sha256": "7236dc234bf761ccfa106703913a80a71dfc1053d2af1009195c05ebcffe8d3c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_simulation_snapshot.py",
+      "sha256": "a1ff0eacd3f3f4d8804b172d50d61da8f3845ce17f7e1a5033d2b5dda723e655"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/gateway_chain_fixture.py",
+      "sha256": "5d90b580b072e7f8c16e434c3e0af447c03aeff580a2c35a5df62b57d4ff0dd8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/gateway_chain_lease_cases.py",
+      "sha256": "ab7ce18eeafd973ae8398938c7b1e675b56d819d505ceb47a8e4ee903af3ef75"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/gateway_chain_sensor_cases.py",
+      "sha256": "4c0097013bdc6c23ec58e4dca6d5b8c9ce8f53d4ac05c2e2167dc69b31f0e4bd"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/gateway_chain_wal_cases.py",
+      "sha256": "9b9eaf3b391f338bc0c53d1dffd224dc9126fae4d2bbf013dbc3e44702b3c77e"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_authoring_gateway.py",
+      "sha256": "cfa3d995de6350acd3b13247fb18d5dc84d518af706a345e3893e91a4dc3b1e4"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_baseline_loop.py",
+      "sha256": "56beb139103d4434f9251c433605a49daac86312d496f541ccd588534fe9851f"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_carla_adapter.py",
+      "sha256": "0adfdd534ed1e3d93ff4649de87a21073a56119fe4ba00843697221bbdd400df"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_carla_versions.py",
+      "sha256": "4f3270698aae4a5bd46bafd247af1f85f6a361b210f356da29e3fda06490e0e7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_engine_gateway.py",
+      "sha256": "319f6963efe1cce256e424279afc82e346395495d9bf002ddf05d82ae2871b19"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_gateway_execution.py",
+      "sha256": "c56f905510c455a725df743853e358d72eacca682e9b5252248e3fb69209c513"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_gateway_execution_chain.py",
+      "sha256": "759bcf9bdeaf90399710048f79970686dcff071e0dd41f5edc46988d6119fef8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_lidar_binary.py",
+      "sha256": "4af966a9bf4be5cb4d53277355ff82db26b399245f32e9a4f2afa330b769d739"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_lidar_ws_integration.py",
+      "sha256": "79513de6fca9090973bc0a6c0c797e1b4a8438aed0fe7c9eceb2629fcd36b7de"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_native_mass.py",
+      "sha256": "5f3c505cd03f3a2dbeadddea437239167e204cf33125cc00c48ad48bb311fcdd"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_system_telemetry.py",
+      "sha256": "20a45e2eee0b6d9f3200540b9a2dc1672bc5570c703cad14daa6110436826fd6"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/workstation/tests/test_run_catalog.py",
+      "sha256": "1ed969416e434c6afccd97eba01bf7a87240b49635182830dd06a50c5b63d371"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/modules/workstation/tests/test_workstation_bridge.py",
+      "sha256": "c964af8056fe04edb253b7db0f6ef83d85d10dbd650047dff7f47da534dbaf6a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_capability_registry.py",
+      "sha256": "89d99bb38c0f9ed5d27d920545ee5876e13ee7dae51c4e48dcdb1865e9264ee9"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_dynamics_evidence.py",
+      "sha256": "6dcf06324e7c43619c49dc7765043e66eb9ea05fee592e3106c407ab65b7abc7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_dynamics_receipt.py",
+      "sha256": "757f3a4cb009569b2914792c2bc152ca23090096d05cde9a63cc0da8aca4efa5"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_environment.py",
+      "sha256": "10c454b282625dfbe55002852beda5557a647f88c28c7c09261e3a3f62f26189"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_participants.py",
+      "sha256": "96e39ca7124fc620654df301fa78559a147b8a51eafda1fa78e935e1352ec86b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_realtime_monitoring.py",
+      "sha256": "9614f4a09dacbb1d8d715b8e7bb8612371a1ab72c29fde57eff4c28e1509c8db"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_run_control.py",
+      "sha256": "bae50d173d63efccdc7c56c883e1dd10e5456b18fd12c78430f837508f5a3bfb"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_run_traffic.py",
+      "sha256": "f8695345d2a2549579e5c5a1a9c66c765e71d638ab1d0b60bdafba657961e15a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_sensor_fault_contract.py",
+      "sha256": "e6df7e35226dad47cbd89254a235f5b16e3902c9e906732db512bcfc29e5f917"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_sensor_fault_evidence.py",
+      "sha256": "b892bbe1a98c4eb2b7510f56a7057481ceb29402509d7ad386bc9e32905dc44a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/simulation/tests/test_traffic_main_contract.py",
+      "sha256": "bb8e76ff8aed257a34f700eac8a2c957ac28ab95dcba46c05b640a7f7c5723c3"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/glbPreview.test.ts",
+      "sha256": "9d29df0fc20f860fe12e2c2545c14018fc362d46ae7eca1e66409798ac85aa90"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/toolIntegration.test.ts",
+      "sha256": "4b37c0e05b17df3399cc6bfdca882bd0c0f38406a37ac6a4c07d05cf83310f86"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/toolIntegration.ts",
+      "sha256": "aed8645446cb5706b1f993e81d2a2cd8d248e022e2953271156b935e7567f510"
+    },
+    {
+      "path": "tools/check_source_cleanup.py",
+      "sha256": "4defea89e503a8816d37c9795b871b00124d805ebd075ff979f4962ffdd1b2f5"
+    },
+    {
+      "path": "tools/test_check_source_cleanup.py",
+      "sha256": "7abfaa1278dff9ab38d97f3903edf8d2f1c951dd6f563c7f07810e8ada43d2c5"
+    }
+  ],
+  "deletedManifest": "deletions.json",
+  "deletedFiles": 126
+}

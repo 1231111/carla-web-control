@@ -9,7 +9,6 @@
   "tests": "tests/run.mjs",
   "deploy": "deploy/entry.mjs",
   "businessDirectories": [
-    "components",
     "models",
     "stores"
   ],

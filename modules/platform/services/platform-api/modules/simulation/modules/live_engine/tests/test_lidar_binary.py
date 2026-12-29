@@ -1,12 +1,12 @@
 """Focused tests for the binary CARLA LiDAR frame path."""
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_lidar_binary.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(_LEGACY_FILE).resolve().parent))
+sys.path.insert(0, str(_PLATFORM_ROOT))
 
 from app.carla_adapter import (  # noqa: E402
     CARLAAdapter, LIDAR_BINARY_HEADER, LIDAR_BINARY_MAGIC,

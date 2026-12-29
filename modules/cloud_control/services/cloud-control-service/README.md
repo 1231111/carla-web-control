@@ -2,7 +2,7 @@
 
 六类 AI 考试新增标准四车合同、外部云控输出校验及两阶段 ACK，见 [contracts/exam.md](contracts/exam.md)。使用同一独立进程与既有 mTLS 启动入口，审计归本模块 `AW_CLOUD_DATA_DIR/exam/`。运行时客户端为 `ExamCloudClient`（环境前缀 `AW_HIL_EXAM_CLOUD`）。软件协议测试不代表 CARLA 四车或真实硬件闭环通过。
 
-本服务独立部署，单进程接收四辆 CARLA VUT 的签名 BSM，返回一组调度指令并接收逐车执行回读。单车与四车共用 `backend/main:app` 仿真运行时，由其持有 CARLA 世界时钟和车辆控制权。云控没有 CARLA 客户端、外发 HTTP、代理转发、脚本执行或实车控制接口。平台负责任务、冻结配置、运行归档与报告。云控自己的 JSONL 只保存调度和审计证据。
+本服务独立部署，单进程接收四辆 CARLA VUT 的签名 BSM，返回一组调度指令并接收逐车执行回读。单车与四车共用 `modules/simulation/services/simulation-service/main.py` 仿真运行时，由其持有 CARLA 世界时钟和车辆控制权。云控没有 CARLA 客户端、外发 HTTP、代理转发、脚本执行或实车控制接口。平台负责任务、冻结配置、运行归档与报告。云控自己的 JSONL 只保存调度和审计证据。
 
 部署顺序与命令见[隔离四车手册](../../docs/cloud-fleet-deployment.md)。将云控地址写入运行时的 `AW_CLOUD_URL`，由平台的 `AW_HIL_CARLA_GATEWAY_URL` 指向运行时。平台和运行时都需 `AW_HIL_ENABLE_FLEET=1` 与相同的独立 `AW_HIL_FLEET_KEY`，云控服务不接收该密钥。工作站只访问平台，浏览器不直接提交调度或注入请求。旧 `fleet_gateway.py` 仅作参数兼容，不能与共用运行时并行启动。
 

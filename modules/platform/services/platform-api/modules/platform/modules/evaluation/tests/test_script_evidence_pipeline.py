@@ -21,8 +21,8 @@ from app.authoring_execution import freeze_authoring_plan
 from app.gateway_execution import GatewayExecutionAdapter
 from app.carla_run_archive import CarlaRunArchive
 from app.replay_store import JsonFileReplayStore
-from test_authoring_execution import AuthoringFixture, ROAD
-from test_authoring_lifecycle import Protocol
+from modules.platform.modules.tasks.tests.test_authoring_execution import AuthoringFixture, ROAD
+from modules.platform.modules.tasks.tests.test_authoring_lifecycle import Protocol
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 

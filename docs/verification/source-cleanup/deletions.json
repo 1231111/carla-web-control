@@ -1,0 +1,770 @@
+{
+  "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "deletedFiles": 126,
+  "bytesRemovedFromTrackedTree": 20769618,
+  "categories": {
+    "stale-build": 32,
+    "retired-frontend-code-and-tests": 25,
+    "one-off-document-generator": 1,
+    "backend-test-shim": 68
+  },
+  "files": [
+    {
+      "path": "apps/sim-workstation/dist/assets/LiveLidarViewport-BdgbqJiR.css",
+      "category": "stale-build",
+      "bytes": 4189,
+      "baselineSha256": "1a9785d2a17183a7b8a2a38b575d313b0e4e2be516b5d933b829a70906821a04"
+    },
+    {
+      "path": "apps/sim-workstation/dist/assets/SensorFaultEvidence-DgypKC2Q.css",
+      "category": "stale-build",
+      "bytes": 213,
+      "baselineSha256": "f4d82b6145c020ce1054a56fc2520ed5c0efe8e0acc08ee4099193c7b9f5036f"
+    },
+    {
+      "path": "apps/sim-workstation/dist/assets/fleet-B8ASDUsb.css",
+      "category": "stale-build",
+      "bytes": 549,
+      "baselineSha256": "61667f712df85ac39cbc8b3c03b714aaa877d6b45e87d129a14532ad05ca444d"
+    },
+    {
+      "path": "apps/sim-workstation/dist/assets/nativeMass-Dkwa1QYH.js",
+      "category": "stale-build",
+      "bytes": 13846,
+      "baselineSha256": "7fd6b739f1b5e2dc4e6bb5dd106eb57c51bd04eb4e3ac9c724cea9bddfd2f25a"
+    },
+    {
+      "path": "apps/sim-workstation/dist/backgrounds/SOURCE.md",
+      "category": "stale-build",
+      "bytes": 1600,
+      "baselineSha256": "e9c8b61f5456aed5565f0fa55910ce05700c39be91a1aec2cb500473c0890cb5"
+    },
+    {
+      "path": "apps/sim-workstation/dist/backgrounds/factory-assembly.jpg.b64",
+      "category": "stale-build",
+      "bytes": 237360,
+      "baselineSha256": "73b86ac9cf158e4152830602c1f2929f781469eb2bd040a69b032d1808061cda"
+    },
+    {
+      "path": "apps/sim-workstation/dist/backgrounds/factory-panorama.jpg.b64",
+      "category": "stale-build",
+      "bytes": 1351596,
+      "baselineSha256": "1ef772072209ea79f8761bca8ca5d82ac93c1aff345ffb3b2eab50b67c5a845e"
+    },
+    {
+      "path": "apps/sim-workstation/dist/contracts/aw-hil-braking-1.0.schema.json",
+      "category": "stale-build",
+      "bytes": 10943,
+      "baselineSha256": "ae41d26b677aa75ee96577cb65c064e809dab0f19dc9501101849cb56e5c13ef"
+    },
+    {
+      "path": "apps/sim-workstation/dist/contracts/brake-trial.worker.mjs",
+      "category": "stale-build",
+      "bytes": 1828,
+      "baselineSha256": "839c4de1fdbf53e39051fa8bdac49859c55fa5bead792c7081c8c7c75d0a2373"
+    },
+    {
+      "path": "apps/sim-workstation/dist/contracts/brake-wasm.mjs",
+      "category": "stale-build",
+      "bytes": 12258,
+      "baselineSha256": "a230889cf3fd02aebc80c50eebe7c53e18e60ab2b465d3d6b8cdea7667315b30"
+    },
+    {
+      "path": "apps/sim-workstation/dist/contracts/example-brake.c",
+      "category": "stale-build",
+      "bytes": 5037,
+      "baselineSha256": "9907f9ccc84640995b5504a3a1ad76ba8bbffdc83efb20d960b4ab7792e45ff2"
+    },
+    {
+      "path": "apps/sim-workstation/dist/contracts/example-brake.wasm",
+      "category": "stale-build",
+      "bytes": 2729,
+      "baselineSha256": "b9f58418104ab9778e84958ceb96ff0b8f404aa29d6d4527932a1072bee96405"
+    },
+    {
+      "path": "apps/sim-workstation/dist/index.html",
+      "category": "stale-build",
+      "bytes": 522,
+      "baselineSha256": "ab6125edcd914cc37ece885f3113f144811d467e6b1ab21c631f829448b675bd"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/concept-sedan/SOURCE.md",
+      "category": "stale-build",
+      "bytes": 3104,
+      "baselineSha256": "35b742f790096473d8eda666177ab88961b024951300afeffadb4e1a57ccf4a3"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/concept-sedan/concept-sedan.glb.b64.part1",
+      "category": "stale-build",
+      "bytes": 2457147,
+      "baselineSha256": "aa335fd5f819992931349a36f769833a0d3b85c5812bc2d13f4f65880860cd19"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/concept-sedan/concept-sedan.glb.b64.part2",
+      "category": "stale-build",
+      "bytes": 2457083,
+      "baselineSha256": "e1aca2d7ce4970b082ced39ef84f902371e38f9a413c44f9a6655fa58c306f61"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/research-suv/LICENSE",
+      "category": "stale-build",
+      "bytes": 11357,
+      "baselineSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/research-suv/NOTICE",
+      "category": "stale-build",
+      "bytes": 257,
+      "baselineSha256": "8d6d9f18973b74868556db1aa911961a75a11d85f4c9c131f1e2f19bf5b17985"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/research-suv/SOURCE.md",
+      "category": "stale-build",
+      "bytes": 1130,
+      "baselineSha256": "aefaf325a387a8178da25ad0a46356a386782e8293dd3a656e00e508cfa9ac28"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/research-suv/ego-research-suv.glb",
+      "category": "stale-build",
+      "bytes": 5334328,
+      "baselineSha256": "b12610667f9ee1b6b5095df8bf5845c315507948a7a80018a6009bf46090ab5b"
+    },
+    {
+      "path": "apps/sim-workstation/dist/models/research-suv/source.json",
+      "category": "stale-build",
+      "bytes": 3970,
+      "baselineSha256": "429f3ba0102266c15b0de52eeb0303d36a47f42c4ae84b17a10171b18274f59d"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/AdminBreadcrumb.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1338,
+      "baselineSha256": "5c50d86ee01933711fa073319e4acfdf33d8bad76de491627528440f3fa0e727"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/ModulePlaceholder.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1484,
+      "baselineSha256": "53ff10d469446777dbf4e975c910719010584b4d98c11891237bd90d4ce999fd"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/AlgorithmsView.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 11756,
+      "baselineSha256": "7f078f9f0c2ead51699bf12ed75befcf575f1e6635186b6507c95f7549031275"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/algorithm-page.test.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1668,
+      "baselineSha256": "a8c79334b2676ec90fa4ca2353c7aadb1ca2baf483af64ee211bfd35139c9975"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/views/MassEvidence.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 775,
+      "baselineSha256": "d0d3e08bf5ceb08d839274cae9ea7d7a3850220da66ee2a02cf7fef747679abc"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/simulation/views/DriverViewport.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 5272,
+      "baselineSha256": "51d5b5d381ae8536ef930e47ead1b33425b328a3835c6bd84861ce50e443ce13"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/simulation/views/LidarViewport.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 3846,
+      "baselineSha256": "140204d3df172f3574d8e026b24f2c427ebd36a104d2748aa849cf5df2587eb0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/simulation/views/viewports.test.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 2577,
+      "baselineSha256": "9a056f2d6fc9389d640def93feb70aa93717f24925e2b5b7e7351ccb3ad1321a"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/BottomPanel.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 25986,
+      "baselineSha256": "d7392ebec8566f580e23cdc78c070747137da9aedf48ac5d865256ae128115eb"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/CurveChart.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 4396,
+      "baselineSha256": "6ac7baf943d6d6c5e51538abda5be7d3536819fe4bb2f29125a309c30b253288"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/HistoryPanel.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 2879,
+      "baselineSha256": "781c56b3e5e0150a3b18c78ec0d4e0ed50dd8e1d87d7789224e22d16e22ccb7c"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/ObjectTreePanel.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 18976,
+      "baselineSha256": "380af012489057ce4bd4ab8801d1f922a136691529e39c5e58ef1944a19a0ebe"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/PropertiesPanel.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 91450,
+      "baselineSha256": "8d9cd3d4ec3a751e8c6aff5b039a59c3c79553f2e71939d86504f6c85057b131"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/WorkstationStatusBar.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1847,
+      "baselineSha256": "26951e223868f273ddef5e2573265f98c5d8859cc7bf2a0e75614dbda140753b"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/WorkstationToolbar.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 4219,
+      "baselineSha256": "dc6d248a129b5462a763e891db2eec0895de80f5403b98641c0fb23b0c51c1f5"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/WorkstationTopBar.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 13579,
+      "baselineSha256": "9fdbc20a72c33ebb183ca47c1a2caaccb35dd9bfc98412b83d7b7f78ddbdf221"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/WsDivider.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 3158,
+      "baselineSha256": "44e8ea66a5b4c5808c1bf80c327c7fe0d70331d20ad4aab9917eff55da424a57"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/components/components.test.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 59383,
+      "baselineSha256": "fcda63a7ed7bf1dcd7b9ac26dcff2adcf0d1a7e262d0fe996100ba90742892ac"
+    },
+    {
+      "path": "apps/sim-workstation/vite.config.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1533,
+      "baselineSha256": "48839e8aca04399599cb9cfd2b66b51436173e298a2123f2d75ad47cf1085e34"
+    },
+    {
+      "path": "build_platform_research_report.py",
+      "category": "one-off-document-generator",
+      "bytes": 36201,
+      "baselineSha256": "0aa9d8e6ee7565dd33fb66dcaa93d2e11ec09bf53d13fc0bf4bac7ad74f11233"
+    },
+    {
+      "path": "frontend/dist/assets/index-CjpWNbvz.js",
+      "category": "stale-build",
+      "bytes": 1241651,
+      "baselineSha256": "27d52b27db68c41d3bad4d62f56e8492f630dd164526f2eaccafbf27a587cf82"
+    },
+    {
+      "path": "frontend/dist/assets/index-DfofH-Wk.css",
+      "category": "stale-build",
+      "bytes": 41481,
+      "baselineSha256": "5d24616ebfe5646ccfa8b529b2befbd6382bf70fd470962f0d02257acdeb8864"
+    },
+    {
+      "path": "frontend/dist/images/ego-reference-original.png",
+      "category": "stale-build",
+      "bytes": 120361,
+      "baselineSha256": "efffc5682a64eee3652d56a945d6c0d8c26f815af125df002c4fba702b31b7c2"
+    },
+    {
+      "path": "frontend/dist/images/ego-reference.json",
+      "category": "stale-build",
+      "bytes": 4657,
+      "baselineSha256": "46cb3278f697327418f0e068f5076f6f43599da891d81863616e50170e2f1448"
+    },
+    {
+      "path": "frontend/dist/index.html",
+      "category": "stale-build",
+      "bytes": 411,
+      "baselineSha256": "5406833da9f124920a8a58fb5b8e8c73634937c70e8717f56a8001872540a97c"
+    },
+    {
+      "path": "frontend/dist/models/car.glb",
+      "category": "stale-build",
+      "bytes": 1245772,
+      "baselineSha256": "a821779ae7dcac962f85cbe10bd2ab433381a6a88c11bda4f06a4bbd346c9262"
+    },
+    {
+      "path": "frontend/dist/models/research-suv/LICENSE",
+      "category": "stale-build",
+      "bytes": 11357,
+      "baselineSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "frontend/dist/models/research-suv/NOTICE",
+      "category": "stale-build",
+      "bytes": 257,
+      "baselineSha256": "8d6d9f18973b74868556db1aa911961a75a11d85f4c9c131f1e2f19bf5b17985"
+    },
+    {
+      "path": "frontend/dist/models/research-suv/ego-research-suv.glb",
+      "category": "stale-build",
+      "bytes": 5334328,
+      "baselineSha256": "b12610667f9ee1b6b5095df8bf5845c315507948a7a80018a6009bf46090ab5b"
+    },
+    {
+      "path": "frontend/dist/models/research-suv/lexus-neutral.png",
+      "category": "stale-build",
+      "bytes": 453891,
+      "baselineSha256": "d1c49a009f623e9661407f1b4b789a9f531bf59051ce17718b15072e66a72fc7"
+    },
+    {
+      "path": "frontend/dist/models/research-suv/source.json",
+      "category": "stale-build",
+      "bytes": 3970,
+      "baselineSha256": "429f3ba0102266c15b0de52eeb0303d36a47f42c4ae84b17a10171b18274f59d"
+    },
+    {
+      "path": "modules/platform/services/platform-api/native_run_test_fixture.py",
+      "category": "backend-test-shim",
+      "bytes": 749,
+      "baselineSha256": "630d157fe74476eaabb3cddf44df82f461cc7af30ed923424d43ce00ef89d017"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_bundles.py",
+      "category": "backend-test-shim",
+      "bytes": 766,
+      "baselineSha256": "ebf5dd2cb2b242ae33127e36d38ef53e6b87e35220dada42e0eba4e084990549"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_cache.py",
+      "category": "backend-test-shim",
+      "bytes": 764,
+      "baselineSha256": "8a42087833a3720fae3a423b2b12a2160542f7a889a3869841d95b44db3d33ea"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_frames.py",
+      "category": "backend-test-shim",
+      "bytes": 765,
+      "baselineSha256": "fcd0c47f6baa31d347be68f176862d78351b283aca8b8684354cf4b71a4f1b83"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_integration.py",
+      "category": "backend-test-shim",
+      "bytes": 770,
+      "baselineSha256": "c10241b9e55cc5ffd1cd2663b05fdcd1a847f9a69ec38ea6806eb7664fe771da"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_restart.py",
+      "category": "backend-test-shim",
+      "bytes": 766,
+      "baselineSha256": "d19218488d3e1b3213575ab2d09596a0ecd47dd50a70722178a533d4487483d7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_asset_reviews.py",
+      "category": "backend-test-shim",
+      "bytes": 766,
+      "baselineSha256": "98c823bb6fdf4021565c188f86082777a3bfecada722c780e3ea0b2595dbcc8c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_assets.py",
+      "category": "backend-test-shim",
+      "bytes": 759,
+      "baselineSha256": "ac355ca834672d7dad150174eda99ddea2ae89ddbb4edcde5c19e92a05deee6a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_actor_vehicle_dynamics.py",
+      "category": "backend-test-shim",
+      "bytes": 769,
+      "baselineSha256": "000a3ce4b110edf3bc15dc6c6c99287b9feebd705ae1964077c267eb72b936af"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_auth_sessions.py",
+      "category": "backend-test-shim",
+      "bytes": 740,
+      "baselineSha256": "1c66118673812c1696fce5f9262174ca4fba9b46005aa04515852273f865b9e1"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_authoring_contract.py",
+      "category": "backend-test-shim",
+      "bytes": 751,
+      "baselineSha256": "e3e3a8bda31d84968283fa08c70a0474f3751aac6057affafead8738df8ccdc2"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_authoring_execution.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "0437e596279a7ab76f88dd0ab0d2fd69b83a2b34325c510c7e61bc16449f1e36"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_authoring_gateway.py",
+      "category": "backend-test-shim",
+      "bytes": 756,
+      "baselineSha256": "60921502b08305f367b11a2caba824d9964be3edab47ed5bfc821b05e2f2a1df"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_authoring_lifecycle.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "fc7714ee4363b305922fe6d2657e3783fb460ed65ea310c710831121bab1cf2d"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_authoring_run_contract_v2.py",
+      "category": "backend-test-shim",
+      "bytes": 750,
+      "baselineSha256": "ee596987f9c450ae1beb9e6306f545e9230c3f335bdda863815ab8e7d7665cb7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_baseline_loop.py",
+      "category": "backend-test-shim",
+      "bytes": 752,
+      "baselineSha256": "c8768953ec3a411cb314ce93fb7611f373ccbe220c69b81eb54de1fe3d739fbf"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_body_velocity.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "c4f7ba0052706bdec53302b93b4c2c28f7e00b1aa6a7a53d64a96a65d30fa8b1"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_brake_outcome.py",
+      "category": "backend-test-shim",
+      "bytes": 748,
+      "baselineSha256": "10f00e514946f7f328e52d7d4753f5dfea5863b889f94f17ee3649646b12549c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_braking_plugin_contract.py",
+      "category": "backend-test-shim",
+      "bytes": 748,
+      "baselineSha256": "2cb62fad84cc0c4d46ce543dd9c33b9bc024f8cfdb8587032523b36943091bf4"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_business_loop.py",
+      "category": "backend-test-shim",
+      "bytes": 754,
+      "baselineSha256": "451ba93999a628d761a5824a685ae4ca7ef85becc48c08e0b7957eb3dab158bd"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_capability_registry.py",
+      "category": "backend-test-shim",
+      "bytes": 737,
+      "baselineSha256": "17ce8af73f915f13b0c88e2812fc0bf6983f7b5b1c55098bdb9bd371b2cd63ac"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_carla_adapter.py",
+      "category": "backend-test-shim",
+      "bytes": 752,
+      "baselineSha256": "11c180d2f7fefaeb2da017120db15e3f7e94add6028f5fcb7cd4c966780f0d75"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_carla_run_archive.py",
+      "category": "backend-test-shim",
+      "bytes": 748,
+      "baselineSha256": "0a52aae69181814c640806ba8ebcdc3e3739f0b33f5f2d004e7c4abe93bb50d4"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_carla_versions.py",
+      "category": "backend-test-shim",
+      "bytes": 753,
+      "baselineSha256": "b0002de1c31f8db7e2524be9b3135b3de36da22d13ef1c76fb2ad378551131b1"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_carla_wal.py",
+      "category": "backend-test-shim",
+      "bytes": 750,
+      "baselineSha256": "3b2cdfa479b10b5c5608b2790856d1ccadfa3af635eeb1df76efba2559352f67"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_data_center.py",
+      "category": "backend-test-shim",
+      "bytes": 752,
+      "baselineSha256": "8dfbae9d7d4b50a5643ba4124dcc4140d14c2a18d6a638c95f20d0bffc751841"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_data_plane.py",
+      "category": "backend-test-shim",
+      "bytes": 751,
+      "baselineSha256": "360ed4e0ae3fad622c04460b17755d293e5cd6d50402830a0e4d5c2ab5270b99"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_dynamics_binding.py",
+      "category": "backend-test-shim",
+      "bytes": 741,
+      "baselineSha256": "5b37e5070a9811707f2f0d87242851a9f660f37b2ed520efbb99ff0d28c10dee"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_dynamics_evidence.py",
+      "category": "backend-test-shim",
+      "bytes": 735,
+      "baselineSha256": "94f795f01b220c25d87b31be52219e0264c88203a100a135c5c20ea4a4c6070c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_dynamics_receipt.py",
+      "category": "backend-test-shim",
+      "bytes": 734,
+      "baselineSha256": "c923fb878861e62f349d610dac9ca854004ed86d2a7470f7c09cdc329581de74"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_engine_gateway.py",
+      "category": "backend-test-shim",
+      "bytes": 753,
+      "baselineSha256": "72c420c9d55eb49cc5b9f17341725cfde369f1347152c58470693f195369bd96"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_environment.py",
+      "category": "backend-test-shim",
+      "bytes": 729,
+      "baselineSha256": "fe8738ab3df9cfe15da881410c330b9c86b1ef6c70ec64d0811abdaa4ddd893d"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_evaluation.py",
+      "category": "backend-test-shim",
+      "bytes": 745,
+      "baselineSha256": "0a8cf80a573493594969dba7d27390263d350c026822c89deda59f0b596c1df8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_execution_preflight.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "f4e7960c65eeab133508265e5c2ec0e76f61a2a52cb03b339f70b05205369550"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_fleet_runs.py",
+      "category": "backend-test-shim",
+      "bytes": 735,
+      "baselineSha256": "03f09f087e78d7be8701ffc882665789f5ed63b2d337ff3d298f563344b08600"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_gateway_execution.py",
+      "category": "backend-test-shim",
+      "bytes": 756,
+      "baselineSha256": "f47c4b0b07adfc473702d1151b7a92f9ca29a4816a8213dc6b285f0f6217230c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_gateway_execution_chain.py",
+      "category": "backend-test-shim",
+      "bytes": 762,
+      "baselineSha256": "f7caf72d3c76a2ad76f6823ff0b5131a26185f22111d7f9c3886baeaa9ba7c2b"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_lidar_binary.py",
+      "category": "backend-test-shim",
+      "bytes": 751,
+      "baselineSha256": "14364a0f0f31be1adc4ca2dfc08e13adfcde7195fbecfef2ab2351f402b50788"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_lidar_ws_integration.py",
+      "category": "backend-test-shim",
+      "bytes": 759,
+      "baselineSha256": "80aa6ea65d1627b4a80af3a1ee1c9941f861e3f1b4310157d5f1e2df47042701"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_management.py",
+      "category": "backend-test-shim",
+      "bytes": 741,
+      "baselineSha256": "26000eb2a0b4621cd53010c35175913a284b8b8dd65f7df74789309a1c56f02a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_model_studio.py",
+      "category": "backend-test-shim",
+      "bytes": 759,
+      "baselineSha256": "401caaf0342b3cf235c45e732a286581e74db410e01a6382f4b49b89013de895"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_native_mass.py",
+      "category": "backend-test-shim",
+      "bytes": 750,
+      "baselineSha256": "3743e3e431ca423c560c63c55943cb25a3eb5622159eec2aa6913b2722114920"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_native_precision_report.py",
+      "category": "backend-test-shim",
+      "bytes": 758,
+      "baselineSha256": "03671559364eafe5e5463b91682ffa393f6bb8c27d9daf85c1e5b6d197b3a4d1"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_native_scene_models.py",
+      "category": "backend-test-shim",
+      "bytes": 752,
+      "baselineSha256": "df3f871ce8203f65dfcef1a1274cd97c67ce59aeb3534d61eaba3c42033ec127"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_participants.py",
+      "category": "backend-test-shim",
+      "bytes": 730,
+      "baselineSha256": "b9a44510af19574cd5c9dc81721606d4fd57db4546edec2770685f7051b6bd45"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_realtime_monitoring.py",
+      "category": "backend-test-shim",
+      "bytes": 737,
+      "baselineSha256": "9628ab8312b953920632f0406a0cd9146c034ae6734e59f9043fef143691b9d7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_replay.py",
+      "category": "backend-test-shim",
+      "bytes": 737,
+      "baselineSha256": "bf1f93138c50de0dd081d756a09bd14b24131a57ff2d8f4314381241bf177095"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_run_access.py",
+      "category": "backend-test-shim",
+      "bytes": 737,
+      "baselineSha256": "86f0b87a19a43dc0164976c96c9c3cf340a59910913d0680796237d81a0a8762"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_run_catalog.py",
+      "category": "backend-test-shim",
+      "bytes": 750,
+      "baselineSha256": "7e4847506a4a138d52a48b41c87ffccad6c9d8eebe70aba368a9cd23226a7e2c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_run_control.py",
+      "category": "backend-test-shim",
+      "bytes": 729,
+      "baselineSha256": "42a19b6ebabd4a954de6110e33a2f6728c8b53ea1ec791daca5a409f5e74b8d6"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_run_repository.py",
+      "category": "backend-test-shim",
+      "bytes": 739,
+      "baselineSha256": "5bd7568cb57c02a75770a2d76988ad8d702dc335b5f627243c7aa262e765f88c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_run_traffic.py",
+      "category": "backend-test-shim",
+      "bytes": 729,
+      "baselineSha256": "7189a68e225564e721605b3ae4ac4dd9049f82a405937d3abe4cd63cc9d60969"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_scenario_persistence.py",
+      "category": "backend-test-shim",
+      "bytes": 753,
+      "baselineSha256": "fb65ce991a6f2a0c9da7519e9ae73b6efc705c3ffff33b1cd4186f2506ede952"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_scene_identity.py",
+      "category": "backend-test-shim",
+      "bytes": 741,
+      "baselineSha256": "e28c543e1ac69430f9b43d5041355b6db9d6f7b9a7735af0ebf23aa233f3f0c6"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_scene_model.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "ce13745d1c318049713ae5a4516e419a98d372c6804fb407aa39a45aba2b373c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_script_evaluation.py",
+      "category": "backend-test-shim",
+      "bytes": 752,
+      "baselineSha256": "a32b1def5e8c341d2722da23b062598e5f40319909d3a6cecdf4163d497d8ef8"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_script_evaluation_integration.py",
+      "category": "backend-test-shim",
+      "bytes": 764,
+      "baselineSha256": "4a4683b5a87792b7a154db6f1d6b9ff66c416ca8b47cd01a2303161a118ecc45"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_sensor_fault_contract.py",
+      "category": "backend-test-shim",
+      "bytes": 739,
+      "baselineSha256": "b7764c2162faaac6c49dd1c2fe94b380ad917733073471d0b60c1cdbf270ffa5"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_sensor_fault_evidence.py",
+      "category": "backend-test-shim",
+      "bytes": 739,
+      "baselineSha256": "2f6af1aa4e8202a00ae915806308304689fc9a328471102436a11d0dbbf49e03"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_sensor_objects.py",
+      "category": "backend-test-shim",
+      "bytes": 761,
+      "baselineSha256": "3accaa7688279874605ca06b05167ff5cd998d13fdb7ef742850b9bdcfbf1542"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_sensors_p11.py",
+      "category": "backend-test-shim",
+      "bytes": 758,
+      "baselineSha256": "5058f0933ac4186d0d9b5d331d4190ee428abc7ec62644bbf91ae9056fda06bb"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_simulation_snapshot.py",
+      "category": "backend-test-shim",
+      "bytes": 744,
+      "baselineSha256": "d4ae8173a8ab23d931573904332711dbdac5ffb57b97e727a0e5a212edc3faad"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_standalone_entry.py",
+      "category": "backend-test-shim",
+      "bytes": 743,
+      "baselineSha256": "5ce7f5958381b6c45f19a89cdf90c6c4c2c1d996721dc66542d992e24e82f897"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_standard_scene_files.py",
+      "category": "backend-test-shim",
+      "bytes": 753,
+      "baselineSha256": "87da174eeac11fb722715796247dc501c805739c24d3c16710f60439428989b9"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_system_telemetry.py",
+      "category": "backend-test-shim",
+      "bytes": 755,
+      "baselineSha256": "caa58e999e3993a8faf458793f10f93a4e05d60bc676b28e3ecb0b643e012460"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_traffic_main_contract.py",
+      "category": "backend-test-shim",
+      "bytes": 739,
+      "baselineSha256": "64b74c41522f26cc826570a615ed73c51e69cb8ecd4057fa6cb3f7e4be9e8244"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_vehicle_physics.py",
+      "category": "backend-test-shim",
+      "bytes": 762,
+      "baselineSha256": "b7f6122f0e083627ed10cdd2f1ef49befe57dbeeae6bdc304fd3b2a34507ee5f"
+    },
+    {
+      "path": "modules/platform/services/platform-api/test_workstation_bridge.py",
+      "category": "backend-test-shim",
+      "bytes": 757,
+      "baselineSha256": "c932ba16078cdfdce9903717c6ee3bb37cc07cde252b234d98c05565f4d9c80e"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/CandidatePreview.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 5311,
+      "baselineSha256": "5862a30c6cb011d247eef5b3463e2f79322faefc18fa98a43d38738c934a4aae"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/Scene3D.vue",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 45176,
+      "baselineSha256": "5de0076418c5083c4df5263f1a193f609507142384b60fabdffde50317cfc7b2"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/canvasModel.test.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 1430,
+      "baselineSha256": "84545c9231196c11b794b9896182042fac6bd8d71d12c2809d8c803c8828857f"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/canvasModel.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 3992,
+      "baselineSha256": "f33637aae472e542880e5f1bde1debed3a5481612a120eee00e522177d692efa"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/scene3dMath.test.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 664,
+      "baselineSha256": "a45c1bf003a358b0c95de02a8f464e996402e3b1883e825a343ed11557b8de61"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/scene3dMath.ts",
+      "category": "retired-frontend-code-and-tests",
+      "bytes": 596,
+      "baselineSha256": "0d5d874a4ef9bb0ec2eff9f8c12d41c6cf4ee3e669d3b1fddbc5f5cb1535ecd1"
+    }
+  ],
+  "localIgnoredArtifacts": "not included; deletion blocked, see local-artifacts-result.json"
+}

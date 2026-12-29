@@ -1,7 +1,7 @@
 /**
  * src/app/layout/layout.test.ts — P02 管理平台框架：布局组件测试。
- * 覆盖：Header/Sidebar/Breadcrumb/PageContainer/StatusBar/AdminLayout、
- * ModulePlaceholder、app store。fetch 一律打桩（在线/离线两路）。
+ * 覆盖：Header/Sidebar/PageContainer/StatusBar/AdminLayout、
+ * app store。fetch 一律打桩（在线/离线两路）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -13,11 +13,9 @@ import { router } from '../../router'
 import { useAppStore } from '../stores/app'
 import AdminHeader from './AdminHeader.vue'
 import AdminSidebar from './AdminSidebar.vue'
-import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import AdminPageContainer from './AdminPageContainer.vue'
 import AdminStatusBar from './AdminStatusBar.vue'
 import AdminLayout from './AdminLayout.vue'
-import ModulePlaceholder from './ModulePlaceholder.vue'
 import { PLATFORM_MODULES, getNavItem } from './nav'
 import { clearPlatformToken, setPlatformToken } from '../platformAuth'
 
@@ -30,7 +28,6 @@ beforeEach(() => {
     expiresAt: '2027-01-07T00:00:00Z', expiresInSeconds: 15 * 24 * 60 * 60,
   } }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
 })
-
 function onlineFetch() {
   return vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes('/api/v1/auth/verify')) return new Response(JSON.stringify({ code: 0, data: {
@@ -213,17 +210,6 @@ describe('AdminSidebar', () => {
   })
 })
 
-describe('AdminBreadcrumb', () => {
-  it('/scene-assets 显示场景与资产中心上下文', async () => {
-    await router.push('/scene-assets?source=scenario')
-    await router.isReady()
-    const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('场景与资产中心')
-    expect(wrapper.text()).toContain('场景与资产')
-    wrapper.unmount()
-  })
-})
-
 describe('AdminPageContainer', () => {
   it('标题、副标题、插槽内容渲染', () => {
     const wrapper = mountWithPlugins(AdminPageContainer, {
@@ -302,22 +288,5 @@ describe('AdminLayout', () => {
     expect(tasksWrapper.text()).toContain('暂无测试任务')
     expect(tasksWrapper.text()).not.toContain('模块未接入')
     tasksWrapper.unmount()
-  })
-})
-
-describe('ModulePlaceholder', () => {
-  it('标题、说明、未接入标识、实现阶段说明齐全', () => {
-    const wrapper = mountWithPlugins(ModulePlaceholder, {
-      props: {
-        title: '项目',
-        description: '项目的创建、编辑、归档。',
-        stageNote: '待 P16 管理业务实现',
-      },
-    })
-    expect(wrapper.text()).toContain('项目')
-    expect(wrapper.text()).toContain('项目的创建、编辑、归档。')
-    expect(wrapper.find('[data-testid="module-not-connected"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('待 P16 管理业务实现')
-    wrapper.unmount()
   })
 })

@@ -1,11 +1,11 @@
 """Offline native traffic contract tests. All telemetry below is a test fixture."""
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_run_traffic.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -23,8 +23,8 @@ from app.execution_preflight import content_hash
 from app.replay_store import JsonFileReplayStore
 from app.run_traffic import (BLUEPRINTS, SCHEMA, behaviors, build_coverage, traffic_coverage,
                              unavailable_traffic_coverage, validate_plan)
-from test_carla_run_archive import run_fixture, step_receipt
-from test_native_scene_models import native_snapshot
+from modules.data_storage.modules.replay.tests.test_carla_run_archive import run_fixture, step_receipt
+from modules.platform.modules.scenarios.tests.test_native_scene_models import native_snapshot
 
 
 def plan(category="sedan", probability=100):

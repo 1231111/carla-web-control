@@ -49,7 +49,7 @@ describe('hideCollisionNodes (Web GLB preview)', () => {
   })
 
   it('is wired into every GLTFLoader preview path', () => {
-    for (const file of ['ModelingWorkbench.vue', 'CandidatePreview.vue', 'assetPreviewModel.ts']) {
+    for (const file of ['ModelingWorkbench.vue', 'assetPreviewModel.ts']) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8')
       expect(source, file).toContain('GLTFLoader')
       expect(source, file).toContain('hideCollisionNodes(')

@@ -10,7 +10,6 @@
   "deploy": "deploy/entry.mjs",
   "businessDirectories": [
     "models",
-    "services",
     "views"
   ],
   "testDiscovery": {

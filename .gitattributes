@@ -91,3 +91,8 @@ docs/verification/run-lifecycle-20261227/** -text whitespace=cr-at-eol,-blank-at
 
 # Preserve the supplied technical design, including its final blank line.
 docs/technical-design/ai-exam/平台基础能力详细设计-重构实施版-2026-12-25.md -text whitespace=cr-at-eol,-blank-at-eof
+
+# Preserve raw cleanup test output without rewriting failure evidence.
+docs/verification/source-cleanup/*-regression.txt -text whitespace=cr-at-eol,-trailing-space,-blank-at-eol,-blank-at-eof
+docs/verification/source-cleanup/*-collect*.txt -text whitespace=cr-at-eol,-trailing-space,-blank-at-eol,-blank-at-eof
+docs/verification/source-cleanup/*-regression.xml -text whitespace=cr-at-eol,-trailing-space,-blank-at-eol,-blank-at-eof

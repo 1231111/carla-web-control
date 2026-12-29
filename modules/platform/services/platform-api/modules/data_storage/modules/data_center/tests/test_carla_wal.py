@@ -1,12 +1,12 @@
 """Storage-only tests. The rows here are fixtures, not simulator evidence."""
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_carla_wal.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -63,7 +63,7 @@ os._exit(7 if wal.stats()["pending"] == 2 else 8)
         rows = [row(1), row(2)]
         proc = subprocess.run([sys.executable, "-c", script, str(self.root),
                                json.dumps(self.header), json.dumps(rows)],
-                              cwd=Path(_LEGACY_FILE).resolve().parent, timeout=15)
+                              cwd=_PLATFORM_ROOT, timeout=15)
         self.assertEqual(proc.returncode, 7)
         self.assertEqual(read_wal(self.root, self.header, None), rows)
         with self.assertRaises(FileExistsError):

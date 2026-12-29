@@ -4,14 +4,11 @@
  * jsdom 无 WebGL：本文件 mock 掉 WebGLRenderer（保留 three 其余真实导出，
  * Raycaster/相机/数学全部走真实 three 代码）与 GLTFLoader（直接走失败回调，
  * 用过程模型兜底），并给 canvas 打一个 2d 上下文桩（道路/建筑纹理用）。
- * 注意：本文件与 viewports.test.ts（无 WebGL 环境、测降级路径）互补，
- * 各自独立 mock，互不影响。
+ * 只验证仍保留的渲染器、资源释放和 store 合同；旧视口容器的 UI 用例已移除。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { DriverView } from './driverView'
 import { LidarView } from './lidarView'
 import { EntityMap, tagEntity } from '../models/entityMap'
@@ -21,8 +18,6 @@ import { disposeObject3D } from './dispose'
 import { useSimulationStore } from '../stores/simulation'
 import { useWorkstationStore } from '../../workstation/stores/workstation'
 import { fakeRunState } from '../../../test-helpers'
-import WorkstationToolbar from '../../workstation/components/WorkstationToolbar.vue'
-import WorkstationTopBar from '../../workstation/components/WorkstationTopBar.vue'
 
 vi.mock('three', async (importOriginal) => {
   const actual = await importOriginal<typeof import('three')>()
@@ -200,37 +195,32 @@ describe('disposeObject3D（逐项释放）', () => {
   })
 })
 
-describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose）', () => {
-  let containers: HTMLDivElement[] = []
-  let drivers: DriverView[] = []
-
+function driverFixture() {
+  const containers: HTMLDivElement[] = [], drivers: DriverView[] = []
   afterEach(() => {
-    for (const d of drivers) {
-      try {
-        d.dispose()
-      } catch {
-        /* 已释放 */
-      }
-    }
-    drivers = []
-    for (const c of containers) c.remove()
-    containers = []
+    for (const driver of drivers) { try { driver.dispose() } catch { /* already released */ } }
+    for (const container of containers) container.remove()
+    drivers.length = containers.length = 0
   })
-
-  function buildDriver(): DriverView {
-    const div = makeContainer()
-    containers.push(div)
-    const d = new DriverView(div)
-    drivers.push(d)
-    return d
+  function buildDriver() {
+    const container = makeContainer(), driver = new DriverView(container)
+    containers.push(container); drivers.push(driver)
+    return driver
   }
+  return { containers, buildDriver }
+}
+function project(driver: DriverView, x: number, y: number, z: number) {
+  const camera = (driver as unknown as { camera: THREE.PerspectiveCamera }).camera
+  camera.updateMatrixWorld()
+  const point = new THREE.Vector3(x, y, z).project(camera)
+  return { x: point.x, y: point.y }
+}
+function mountGroup(driver: DriverView): THREE.Group {
+  return (driver as unknown as { sensorMountGroup: THREE.Group }).sensorMountGroup
+}
 
-  function project(driver: DriverView, x: number, y: number, z: number): { x: number; y: number } {
-    const cam = (driver as unknown as { camera: THREE.PerspectiveCamera }).camera
-    cam.updateMatrixWorld() // mock 渲染器不更新相机矩阵，投影前手动刷新
-    const v = new THREE.Vector3(x, y, z).project(cam)
-    return { x: v.x, y: v.y }
-  }
+describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose） · 选取', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('命中自车与 NPC、未命中返回 null；实体映射完整', () => {
     const d = buildDriver()
@@ -270,6 +260,10 @@ describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose）', () => {
     ;(d as unknown as { onPointerUp(e: unknown): void }).onPointerUp({ clientX: 700, clientY: 50, pointerId: 1 })
     expect(picks).toEqual(['ego'])
   })
+})
+
+describe('DriverView · 尺寸与网格', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('网格/坐标轴开关；Resize 同步宽高比与渲染尺寸', () => {
     const d = buildDriver()
@@ -289,6 +283,10 @@ describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose）', () => {
     expect(cam.aspect).toBeCloseTo(2, 5)
     expect(sizeSpy).toHaveBeenCalledWith(1200, 600, false)
   })
+})
+
+describe('DriverView · 资源生命周期', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('dispose：解绑监听、释放渲染器、移除 DOM、幂等；二次挂载不泄漏', async () => {
     const winAdd = vi.spyOn(window, 'addEventListener')
@@ -328,6 +326,10 @@ describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose）', () => {
     rafSpy.mockRestore()
     cancelSpy.mockRestore()
   })
+})
+
+describe('DriverView（Raycaster 选取 / 网格坐标轴 / Dispose） · 选择标记', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('选中实体时 Gizmo 出现并跟随；取消选中隐藏', () => {
     const d = buildDriver()
@@ -387,7 +389,7 @@ describe('LidarView（Raycaster 选取 / Dispose）', () => {
   })
 })
 
-describe('P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏）', () => {
+describe('P04 store 接线（仿真 store / 工作站 store）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
@@ -421,76 +423,11 @@ describe('P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏
     expect(ws.selectedEntityId).toBeNull()
   })
 
-  it('工具栏网格/坐标轴按钮可点击切换（不再禁用）', async () => {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    const sim = useSimulationStore()
-    const wrapper = mount(WorkstationToolbar, { global: { plugins: [pinia] } })
-    const findBtn = (label: string) =>
-      wrapper.findAll('button').find((b) => b.text().includes(label))!
-    expect(findBtn('网格').attributes('disabled')).toBeUndefined()
-    await findBtn('网格').trigger('click')
-    expect(sim.showGrid).toBe(true)
-    await findBtn('网格').trigger('click')
-    expect(sim.showGrid).toBe(false)
-    await findBtn('坐标轴').trigger('click')
-    expect(sim.showAxes).toBe(true)
-    wrapper.unmount()
-  })
 
-  it('顶栏 FPS 显示均值与最低值；低于 30 显示“偏低”', async () => {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    const sim = useSimulationStore()
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/', component: { template: '<div/>' } }],
-    })
-    await router.push('/')
-    await router.isReady()
-    const wrapper = mount(WorkstationTopBar, { global: { plugins: [pinia, router] } })
-    sim.fps = 60
-    sim.fpsMin = 42
-    await wrapper.vm.$nextTick()
-    expect(wrapper.text()).toContain('FPS 60')
-    expect(wrapper.text()).toContain('min 42')
-    expect(wrapper.text()).not.toContain('偏低')
-    sim.fps = 20
-    sim.fpsMin = 12
-    await wrapper.vm.$nextTick()
-    expect(wrapper.text()).toContain('偏低')
-    wrapper.unmount()
-  })
 })
 
-describe('P11 传感器挂载标记', () => {
-  let containers: HTMLDivElement[] = []
-  let drivers: DriverView[] = []
-
-  afterEach(() => {
-    for (const d of drivers) {
-      try {
-        d.dispose()
-      } catch {
-        /* 已释放 */
-      }
-    }
-    drivers = []
-    for (const c of containers) c.remove()
-    containers = []
-  })
-
-  function buildDriver(): DriverView {
-    const div = makeContainer()
-    containers.push(div)
-    const d = new DriverView(div)
-    drivers.push(d)
-    return d
-  }
-
-  function mountGroup(d: DriverView): THREE.Group {
-    return (d as unknown as { sensorMountGroup: THREE.Group }).sensorMountGroup
-  }
+describe('P11 传感器挂载标记 · 坐标与挂载', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('场景固定点标记落在世界坐标（Three.js (x, z, -y)）', () => {
     const d = buildDriver()
@@ -533,6 +470,10 @@ describe('P11 传感器挂载标记', () => {
     expect(mesh.position.x).toBeCloseTo(3.4 - Math.sin(0.5), 5)
     expect(mesh.position.z).toBeCloseTo(-(1.3 + Math.cos(0.5)), 5)
   })
+})
+
+describe('P11 传感器挂载标记 · 缺失与选择', () => {
+  const { containers, buildDriver } = driverFixture()
 
   it('挂载实体不存在时标记隐藏；空数组清除标记', () => {
     const d = buildDriver()

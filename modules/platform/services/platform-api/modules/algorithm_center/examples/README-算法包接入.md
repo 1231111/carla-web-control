@@ -22,9 +22,9 @@
 默认 `modules/algorithm_center/examples`），注册时 params.package 只写目录名。
 
 ## 现状与边界
-- 内置基线算法与示例外部包已离线跑通全流程（假车辆积分模型，
-  非真实 CARLA）：`backend/test_algorithm_process.py` 8 项。
-- 执行槽与逐帧闭环在 `backend/application/runtime/algorithm_process.py`，
+- 内置基线算法与示例外部包的历史离线记录使用假车辆积分模型，
+  不代表真实 CARLA。当前测试位于算法所属模块的 `tests/` 与独立仿真服务的 `tests/`，以实际运行结果为准。
+- 执行槽与逐帧闭环位于 `modules/simulation/services/simulation-service/application/runtime/algorithm_process.py`，
   车辆适配器接口 state/sensors/apply/tick；接入真实 CARLA 时由
   simulation-runtime 提供适配器，算法进程不直接写世界。
 - 未做：多租户、容器镜像、算力配额、远程算法服务。

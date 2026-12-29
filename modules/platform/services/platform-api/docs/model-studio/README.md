@@ -15,7 +15,7 @@
 | `tools/blender/model_studio/generate.py` | 参数化生成（type+spec → 资产包 + manifest） |
 | `tools/blender/model_studio/extract.py` | 后端复核（打开 .blend → 导出资产包 + manifest） |
 | `tools/blender/model_studio/demo_build_pedestrian.py` | 演示：从空白模板建出带骨骼/蒙皮/行走动画/碰撞的人模型（测试用） |
-| `test_model_studio.py` | 8 个协议测试 + 4 个真实 Blender 端到端测试 |
+| `modules/platform/modules/resource_library/tests/test_model_studio.py` | 8 个协议测试 + 4 个真实 Blender 端到端测试 |
 
 ## 状态机
 
@@ -71,8 +71,8 @@ draft → editing → submitted → validating → validation_failed → editing
 set SCENE_EDITOR_BLENDER=D:\tools\aw-blender-4.5.18\blender.exe
 
 # 2) 测试（20 个，其中 12 个会调用真实 Blender）
-cd services\platform-api
-..\..\.venv312\Scripts\python.exe -m unittest test_model_studio -v
+cd modules\platform\services\platform-api
+python -m unittest modules.platform.modules.resource_library.tests.test_model_studio -v
 ```
 
 插件安装：Blender 编辑 → 偏好设置 → 插件 → 从磁盘安装 `tools/blender/model_studio_plugin.py`，

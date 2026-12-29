@@ -5,7 +5,7 @@
   "api": "app/main.py",
   "business": "modules",
   "contracts": "app/models.py",
-  "tests": "test_standalone_entry.py",
+  "tests": "modules/platform/modules/system/tests/test_standalone_entry.py",
   "deploy": "deploy",
   "moduleSource": [
     "modules/platform",

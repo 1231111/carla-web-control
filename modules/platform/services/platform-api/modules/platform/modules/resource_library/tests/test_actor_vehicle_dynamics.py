@@ -1,11 +1,11 @@
 """Exact asset-to-dynamics binding, pinning and reference protection."""
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_actor_vehicle_dynamics.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -25,7 +25,7 @@ from app.authoring_document_v1 import make_envelope, read_document, to_snapshot
 from app.authoring_schema_v1 import SceneDocument
 from app.dynamics_contract import validate_profile
 from app.execution_preflight import content_hash
-from test_actor_assets import asset, glb
+from modules.platform.modules.resource_library.tests.test_actor_assets import asset, glb
 
 
 def config(mass=1850):

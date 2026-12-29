@@ -4,12 +4,12 @@ No startup hooks, gateway, sockets or live sensor data. Every payload is a test 
 """
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_sensor_objects.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -64,7 +64,7 @@ class SensorObjectTests(TestCase):
         dirs = {f"AW_HIL_{name}_DIR": str(root / name)
                 for name in ("MANAGEMENT", "EVALUATION", "SCENARIO", "DATA_CENTER", "REPLAY")}
         with patch.dict("os.environ", dirs), patch.object(sys, "path", sys.path.copy()):
-            import test_run_traffic
+            from modules.simulation.tests import test_run_traffic
         cls.traffic = test_run_traffic
 
     def setUp(self):

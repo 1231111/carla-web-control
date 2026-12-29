@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwDrawer, AwInput, AwSelect, AwStatusTag, toast,
@@ -64,6 +65,14 @@ const store = useAlgorithmsStore()
 const router = useRouter()
 const filter = ref('all')
 const keyword = ref('')
+const detail = ref<Algorithm | null>(null)
+const { notice, loaded, selectRow } = useRecordSelection({
+  path: '/algorithms', label: '算法模型', records: () => store.items, reload: refresh,
+  select(id) {
+    store.select(id)
+    detail.value = id ? store.items.find(item => item.id === id) ?? null : null
+  },
+})
 
 const typeOf = (a: Algorithm): TypeMeta =>
   TYPES.find((t) => t.backendType === a.type) ?? TYPES[3]
@@ -83,7 +92,7 @@ function healthStatus(health: string): 'success' | 'danger' | 'info' | 'warning'
 }
 
 async function refresh(): Promise<void> {
-  try { await store.load() }
+  try { await store.load(); loaded() }
   catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
 }
 
@@ -191,12 +200,12 @@ function bindTask(a: Algorithm): void {
     query: { create: '1', algorithmId: a.id, algorithmVersion: String(a.version) } })
 }
 
-const detail = ref<Algorithm | null>(null)
 const drawerOpen = computed({
   get: () => detail.value !== null,
   set: (v: boolean) => { if (!v) detail.value = null },
 })
 function openDetail(a: Algorithm): void {
+  selectRow({ id: a.id })
   detail.value = store.items.find((x) => x.id === a.id) ?? a
   store.select(a.id)
 }
@@ -233,6 +242,7 @@ onMounted(refresh)
     <p v-if="store.error" class="error" role="alert" data-testid="algorithms-error">
       算法加载失败：{{ store.error }}
     </p>
+    <p v-else-if="notice" role="status">{{ notice }}</p>
 
     <!-- 主区：算法列表，用户来这页就是找算法并操作它 -->
     <section class="list" data-testid="algorithms-panel">

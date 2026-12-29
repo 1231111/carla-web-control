@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -14,8 +14,9 @@ vi.mock('../../../shared/http/index', async originalHttp => {
 }))()
   return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
 })
+beforeEach(() => vi.clearAllMocks())
 
-async function mountCenter() {
+async function mountCenter(path = '/algorithms') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -29,7 +30,7 @@ async function mountCenter() {
       fakeAlgorithm({ id: 'alg-2', name: '巡航控制算法', type: 'control', protocol: 'process' }),
     ],
   })
-  await router.push('/algorithms')
+  await router.push(path)
   const wrapper = mount(AlgorithmCenterView, {
     global: { plugins: [createPinia(), router, ElementPlus] },
     attachTo: document.body,
@@ -66,5 +67,16 @@ it('绑定任务跳转任务页并预选算法版本', async () => {
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/tasks')
   expect(router.currentRoute.value.query.algorithmId).toBe('alg-2')
+  wrapper.unmount()
+})
+
+it('搜索深链只定位详情，缺失身份明确提示，不自动试运行或重复加载', async () => {
+  const { wrapper, router } = await mountCenter('/algorithms?select=missing')
+  expect(wrapper.text()).toContain('未找到对应的算法模型')
+  await router.push('/algorithms?select=alg-1'); await flushPromises()
+  expect(document.body.querySelector('[data-testid="algorithms-detail"]')?.textContent).toContain('感知')
+  expect(wrapper.text()).not.toContain('未找到对应的算法模型')
+  expect(api.listAlgorithms).toHaveBeenCalledTimes(1)
+  expect(api.healthCheckAlgorithm).not.toHaveBeenCalled()
   wrapper.unmount()
 })

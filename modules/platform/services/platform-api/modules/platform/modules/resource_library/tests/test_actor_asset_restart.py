@@ -1,12 +1,12 @@
 """Two real uvicorn processes prove durable asset history and corrupt-ID fencing."""
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_actor_asset_restart.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -28,7 +28,7 @@ import urllib.error
 import urllib.request
 
 from app.actor_assets import CONTRACT, asset_resource_id
-from test_actor_assets import asset, glb
+from modules.platform.modules.resource_library.tests.test_actor_assets import asset, glb
 
 
 class AssetProcessRestartTests(unittest.TestCase):
@@ -69,7 +69,7 @@ class AssetProcessRestartTests(unittest.TestCase):
         self.process = subprocess.Popen(
             [sys.executable, '-B', '-m', 'uvicorn', 'app.main:app',
              '--host', '127.0.0.1', '--port', str(self.port), '--workers', '1',
-             '--no-proxy-headers'], cwd=Path(_LEGACY_FILE).resolve().parent,
+             '--no-proxy-headers'], cwd=_PLATFORM_ROOT,
             env=self.environment, stdout=self.log, stderr=subprocess.STDOUT,
             creationflags=flags)
         self.starts.append({'pid': self.process.pid, 'port': self.port})

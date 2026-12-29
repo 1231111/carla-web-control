@@ -1,11 +1,11 @@
 """Isolated protocol regression only. No native measurements or acceptance claims."""
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_sensor_fault_evidence.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -21,9 +21,9 @@ from app.data_center import build_export
 from app.execution_preflight import content_hash
 from app.models import TestTaskCreate
 from app.sensor_fault_evidence import fault_coverage
-from test_carla_run_archive import sensor_step_receipt
-from test_sensor_fault_contract import plan
-import test_simulation_snapshot as fixtures
+from modules.data_storage.modules.replay.tests.test_carla_run_archive import sensor_step_receipt
+from modules.simulation.tests.test_sensor_fault_contract import plan
+import modules.platform.modules.tasks.tests.test_simulation_snapshot as fixtures
 
 
 def decision(row):

@@ -13,7 +13,7 @@ import { router } from '../router'
 import DashboardView from '../modules/dashboard/views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import ProjectsView from '../modules/projects/views/ProjectsView.vue'
-import AlgorithmsView from '../modules/algorithms/views/AlgorithmsView.vue'
+import AlgorithmCenterView from '../modules/algorithms/views/AlgorithmCenterView.vue'
 import TasksView from '../modules/tasks/views/TasksView.vue'
 import ResourcesView from '../modules/resources/views/ResourcesView.vue'
 import SystemView from '../modules/system/views/SystemView.vue'
@@ -169,7 +169,7 @@ describe('算法与任务真实页', () => {
         fakeAlgorithm({ id: 'alg-2', name: '离线算法', protocol: 'none', health: 'not_connected' }),
       ],
     })
-    const wrapper = mountWithPlugins(AlgorithmsView)
+    const wrapper = mountWithPlugins(AlgorithmCenterView)
     await settle()
     expect(wrapper.text()).toContain('未验证')
     expect(wrapper.text()).toContain('未接入')

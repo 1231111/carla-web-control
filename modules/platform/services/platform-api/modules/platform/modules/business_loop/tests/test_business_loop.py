@@ -2,12 +2,12 @@
 remediation -> retest -> acceptance. Pure logic + HTTP routes."""
 from __future__ import annotations
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_business_loop.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -18,7 +18,7 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(_LEGACY_FILE)))
+sys.path.insert(0, str(_PLATFORM_ROOT))
 os.environ.setdefault("AW_HIL_MANAGEMENT_DIR",
                       tempfile.mkdtemp(prefix="aw-mgmt-loop-"))
 os.environ.setdefault("AW_HIL_SCENARIO_DIR",
@@ -127,7 +127,7 @@ class PreflightReadyTest(unittest.IsolatedAsyncioTestCase):
     async def test_ready_when_all_gating_checks_pass(self):
         from unittest.mock import AsyncMock, Mock
         from app.execution_preflight import preflight
-        from test_engine_gateway import descriptor
+        from modules.simulation.modules.live_engine.tests.test_engine_gateway import descriptor
         session = descriptor()
         session["capabilities"]["runLifecycle"] = True
         gateway = Mock(observe=AsyncMock(return_value={
@@ -152,7 +152,7 @@ class PreflightReadyTest(unittest.IsolatedAsyncioTestCase):
 class NativeEvaluationPassTest(unittest.TestCase):
     def test_native_run_can_pass(self):
         from app.evaluation import evaluate
-        from test_evaluation import clean_run_frames, metric_defs, sources_for
+        from modules.platform.modules.evaluation.tests.test_evaluation import clean_run_frames, metric_defs, sources_for
         frames = clean_run_frames()
         replay = {"runId": "run-1", "recordId": "rec-1",
                   "frameCount": len(frames), "durationSec": 2.0,

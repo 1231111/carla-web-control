@@ -1,11 +1,11 @@
 """The single scene writer rejects damaged envelopes and stale authoring writes."""
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_authoring_contract.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -29,10 +29,10 @@ from app.authoring_access import check_authoring_fields, require_authoring_match
 from app.authoring_document_v1 import make_envelope, read_document, to_snapshot
 from app.authoring_schema_v1 import DOCUMENT_CONTRACT, SceneDocument
 from app.scene_models import SceneSnapshot, default_snapshot, validate_snapshot
-import test_execution_preflight as run_tests
-import test_scene_model as legacy_tests
-from test_actor_assets import asset as asset_fixture, glb as glb_fixture
-from test_actor_asset_frames import manual as frame_fixture
+import modules.platform.modules.tasks.tests.test_execution_preflight as run_tests
+import modules.platform.modules.scenarios.tests.test_scene_model as legacy_tests
+from modules.platform.modules.resource_library.tests.test_actor_assets import asset as asset_fixture, glb as glb_fixture
+from modules.platform.modules.resource_library.tests.test_actor_asset_frames import manual as frame_fixture
 
 BASE, http = legacy_tests.BASE, legacy_tests.http
 ROAD_RAW=b'''<OpenDRIVE><header revMajor="1" revMinor="6" name="material-fixture"/><road name="main" id="1" junction="-1" length="80" rule="RHT"><planView><geometry s="0" x="0" y="0" hdg="0" length="80"><line/></geometry></planView><lanes><laneSection s="0"><left><lane id="1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></left><center><lane id="0" type="none"/></center><right><lane id="-1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></right></laneSection></lanes></road></OpenDRIVE>'''

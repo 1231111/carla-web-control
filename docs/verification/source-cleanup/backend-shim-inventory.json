@@ -1,0 +1,342 @@
+[
+  {
+    "legacy": "modules/platform/services/platform-api/native_run_test_fixture.py",
+    "canonicalModule": "modules.data_storage.modules.replay.tests.native_run_test_fixture",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/native_run_test_fixture.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_assets.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_assets",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_assets.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_bundles.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_bundles",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_bundles.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_cache.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_cache",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_cache.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_frames.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_frames",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_frames.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_integration.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_integration",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_integration.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_restart.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_restart",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_restart.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_asset_reviews.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_asset_reviews",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_asset_reviews.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_actor_vehicle_dynamics.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_actor_vehicle_dynamics",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_actor_vehicle_dynamics.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_authoring_contract.py",
+    "canonicalModule": "modules.platform.modules.scenarios.tests.test_authoring_contract",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_authoring_contract.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_authoring_execution.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_authoring_execution",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_execution.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_authoring_gateway.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_authoring_gateway",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_authoring_gateway.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_authoring_lifecycle.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_authoring_lifecycle",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_lifecycle.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_authoring_run_contract_v2.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_authoring_run_contract_v2",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_authoring_run_contract_v2.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_auth_sessions.py",
+    "canonicalModule": "modules.platform.modules.system.tests.test_auth_sessions",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_auth_sessions.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_baseline_loop.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_baseline_loop",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_baseline_loop.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_body_velocity.py",
+    "canonicalModule": "modules.data_storage.modules.replay.tests.test_body_velocity",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/test_body_velocity.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_brake_outcome.py",
+    "canonicalModule": "modules.platform.modules.evaluation.tests.test_brake_outcome",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_brake_outcome.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_braking_plugin_contract.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_braking_plugin_contract",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_braking_plugin_contract.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_business_loop.py",
+    "canonicalModule": "modules.platform.modules.business_loop.tests.test_business_loop",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/business_loop/tests/test_business_loop.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_capability_registry.py",
+    "canonicalModule": "modules.simulation.tests.test_capability_registry",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_capability_registry.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_carla_adapter.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_carla_adapter",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_carla_adapter.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_carla_run_archive.py",
+    "canonicalModule": "modules.data_storage.modules.replay.tests.test_carla_run_archive",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/test_carla_run_archive.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_carla_versions.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_carla_versions",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_carla_versions.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_carla_wal.py",
+    "canonicalModule": "modules.data_storage.modules.data_center.tests.test_carla_wal",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_carla_wal.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_data_center.py",
+    "canonicalModule": "modules.data_storage.modules.data_center.tests.test_data_center",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_data_center.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_data_plane.py",
+    "canonicalModule": "modules.data_storage.modules.data_center.tests.test_data_plane",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/data_center/tests/test_data_plane.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_dynamics_binding.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_dynamics_binding",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_dynamics_binding.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_dynamics_evidence.py",
+    "canonicalModule": "modules.simulation.tests.test_dynamics_evidence",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_dynamics_evidence.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_dynamics_receipt.py",
+    "canonicalModule": "modules.simulation.tests.test_dynamics_receipt",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_dynamics_receipt.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_engine_gateway.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_engine_gateway",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_engine_gateway.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_environment.py",
+    "canonicalModule": "modules.simulation.tests.test_environment",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_environment.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_evaluation.py",
+    "canonicalModule": "modules.platform.modules.evaluation.tests.test_evaluation",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_evaluation.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_execution_preflight.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_execution_preflight",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_execution_preflight.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_fleet_runs.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_fleet_runs",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_fleet_runs.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_gateway_execution.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_gateway_execution",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_gateway_execution.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_gateway_execution_chain.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_gateway_execution_chain",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_gateway_execution_chain.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_lidar_binary.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_lidar_binary",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_lidar_binary.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_lidar_ws_integration.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_lidar_ws_integration",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_lidar_ws_integration.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_management.py",
+    "canonicalModule": "modules.platform.modules.projects.tests.test_management",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/projects/tests/test_management.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_model_studio.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_model_studio",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_model_studio.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_native_mass.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_native_mass",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_native_mass.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_native_precision_report.py",
+    "canonicalModule": "modules.platform.modules.evaluation.tests.test_native_precision_report",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_native_precision_report.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_native_scene_models.py",
+    "canonicalModule": "modules.platform.modules.scenarios.tests.test_native_scene_models",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_native_scene_models.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_participants.py",
+    "canonicalModule": "modules.simulation.tests.test_participants",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_participants.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_realtime_monitoring.py",
+    "canonicalModule": "modules.simulation.tests.test_realtime_monitoring",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_realtime_monitoring.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_replay.py",
+    "canonicalModule": "modules.data_storage.modules.replay.tests.test_replay",
+    "canonical": "modules/platform/services/platform-api/modules/data_storage/modules/replay/tests/test_replay.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_run_access.py",
+    "canonicalModule": "modules.platform.modules.system.tests.test_run_access",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_run_access.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_run_catalog.py",
+    "canonicalModule": "modules.simulation.modules.workstation.tests.test_run_catalog",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/workstation/tests/test_run_catalog.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_run_control.py",
+    "canonicalModule": "modules.simulation.tests.test_run_control",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_run_control.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_run_repository.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_run_repository",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_run_repository.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_run_traffic.py",
+    "canonicalModule": "modules.simulation.tests.test_run_traffic",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_run_traffic.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_scenario_persistence.py",
+    "canonicalModule": "modules.platform.modules.scenarios.tests.test_scenario_persistence",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_scenario_persistence.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_scene_identity.py",
+    "canonicalModule": "modules.platform.modules.system.tests.test_scene_identity",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_scene_identity.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_scene_model.py",
+    "canonicalModule": "modules.platform.modules.scenarios.tests.test_scene_model",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_scene_model.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_script_evaluation.py",
+    "canonicalModule": "modules.platform.modules.evaluation.tests.test_script_evaluation",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_script_evaluation.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_script_evaluation_integration.py",
+    "canonicalModule": "modules.platform.modules.evaluation.tests.test_script_evaluation_integration",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/evaluation/tests/test_script_evaluation_integration.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_sensors_p11.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_sensors_p11",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_sensors_p11.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_sensor_fault_contract.py",
+    "canonicalModule": "modules.simulation.tests.test_sensor_fault_contract",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_sensor_fault_contract.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_sensor_fault_evidence.py",
+    "canonicalModule": "modules.simulation.tests.test_sensor_fault_evidence",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_sensor_fault_evidence.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_sensor_objects.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_sensor_objects",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_sensor_objects.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_simulation_snapshot.py",
+    "canonicalModule": "modules.platform.modules.tasks.tests.test_simulation_snapshot",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_simulation_snapshot.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_standalone_entry.py",
+    "canonicalModule": "modules.platform.modules.system.tests.test_standalone_entry",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/system/tests/test_standalone_entry.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_standard_scene_files.py",
+    "canonicalModule": "modules.platform.modules.scenarios.tests.test_standard_scene_files",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/scenarios/tests/test_standard_scene_files.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_system_telemetry.py",
+    "canonicalModule": "modules.simulation.modules.live_engine.tests.test_system_telemetry",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/live_engine/tests/test_system_telemetry.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_traffic_main_contract.py",
+    "canonicalModule": "modules.simulation.tests.test_traffic_main_contract",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/tests/test_traffic_main_contract.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_vehicle_physics.py",
+    "canonicalModule": "modules.platform.modules.resource_library.tests.test_vehicle_physics",
+    "canonical": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_vehicle_physics.py"
+  },
+  {
+    "legacy": "modules/platform/services/platform-api/test_workstation_bridge.py",
+    "canonicalModule": "modules.simulation.modules.workstation.tests.test_workstation_bridge",
+    "canonical": "modules/platform/services/platform-api/modules/simulation/modules/workstation/tests/test_workstation_bridge.py"
+  }
+]

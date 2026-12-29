@@ -1,0 +1,49 @@
+{
+  "total": 1234,
+  "passed": 1205,
+  "failed": 29,
+  "files": 122,
+  "success": false,
+  "failureGroups": [
+    {
+      "path": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation/src/modules/live-engine/renderer/provenance.test.ts",
+      "failed": 1,
+      "examples": [
+        {
+          "name": "native LiDAR renderer and model provenance keeps the existing point transforms/colors, fine-point shaders, truth geometry and lifecycle implementation",
+          "message": "AssertionError: expected 'f37922354df85556fda48238cd949e84d7e95…' to be '5d088dde5a284ddc5936f6f7ac09231ddad58…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "path": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation/src/modules/simulation/components/examArchiveReplay.test.ts",
+      "failed": 5,
+      "examples": [
+        {
+          "name": "renders actual archived frame identities, OBBs and provisional verdict with explicit scope",
+          "message": "Error: ENOENT: no such file or directory, open 'D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'"
+        },
+        {
+          "name": "plays two distinct native frames and pause stops further scheduled changes",
+          "message": "Error: ENOENT: no such file or directory, open 'D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'"
+        }
+      ]
+    },
+    {
+      "path": "D:/AI-STAR v1/carla-web-control/apps/sim-workstation/src/modules/simulation/models/examArchiveReplay.test.ts",
+      "failed": 23,
+      "examples": [
+        {
+          "name": "extracts the actual UI input-frame OBB and distinct ego origin without using authoring F+1",
+          "message": "Error: ENOENT: no such file or directory, open 'D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'"
+        },
+        {
+          "name": "retains actual late event timing and does not promote undelivered diagnostics",
+          "message": "Error: ENOENT: no such file or directory, open 'D:\\AI-STAR v1\\carla-web-control\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-096.json'"
+        }
+      ]
+    }
+  ],
+  "baselineAttribution": "frontend-cleanup.json",
+  "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 --reporter=default --reporter=json --outputFile=../../docs/verification/source-cleanup/frontend-tests.json"
+}

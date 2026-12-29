@@ -28,3 +28,9 @@ OpenAPI 见 `http://localhost:8000/docs`。真实车辆控制入口在工作站�
 ## Agent 记忆
 
 平台内可选的 PostgreSQL 记忆模块提供用户、会话和任务隔离的记忆读写、词法检索、上下文快照、版本冲突、检查点和未知操作恢复；Planner/Executor 只提供接入合同。配置、迁移、权限、API 和测试说明见 [Agent memory](modules/platform/modules/agent_memory/README.md)，独立制品部署见 [DEPLOY.md](DEPLOY.md)。未配置 PostgreSQL 不影响平台启动，不会连接默认数据库或执行车辆操作。
+
+## 后端测试源码
+
+测试与共用fixture只保留在各自 `modules/**/tests/`。根目录的旧测试转发已移除，模块测试入口继续通过所属 `deploy/check.py --test --runner pytest` 发现同一份测试。平台服务的测试入口为 `modules/platform/modules/system/tests/test_standalone_entry.py`。
+
+同名独立服务工程与平台内管理模块承担不同运行职责，进程以仓库 `modules/processes.json` 为准。`app/*.py` 当前保留运行中使用的兼容导入，它们与canonical实现解析为同一模块对象。此次测试转发清理未删除CARLA版本选择、运行协议或历史业务数据。

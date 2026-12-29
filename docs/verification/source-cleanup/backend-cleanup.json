@@ -1,0 +1,84 @@
+{
+  "status": "COMPLETED_WITH_EXISTING_TEST_FAILURES",
+  "baselineCommit": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "scope": "Platform test-source consolidation only; no production business implementation or data migration.",
+  "deletedTestWrappers": 67,
+  "deletedFixtureWrappers": 1,
+  "inventory": "backend-shim-inventory.json",
+  "modifiedAndAddedFiles": "backend-migrated-test-files.json",
+  "commands": {
+    "beforeCollect": "C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe -I -B C:/Users/abc/AppData/Local/Temp/aistar-backend-cleanup-run.py before-collect-importlib",
+    "beforeRegression": "C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe -I -B C:/Users/abc/AppData/Local/Temp/aistar-backend-cleanup-run.py before-regression",
+    "afterCollect": "C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe -I -B C:/Users/abc/AppData/Local/Temp/aistar-backend-cleanup-run.py after-collect-final",
+    "afterRegression": "C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe -I -B C:/Users/abc/AppData/Local/Temp/aistar-backend-cleanup-run.py after-regression",
+    "reproduce": "python -I -B docs/verification/source-cleanup/run_backend_cleanup.py review-regression",
+    "runtimeManifest": "python -I -B modules/platform/services/platform-api/deploy/check.py",
+    "canonicalRunnerList": "python -I -B modules/platform/services/platform-api/modules/platform/modules/tasks/deploy/check.py --list-tests"
+  },
+  "collection": {
+    "before": 1532,
+    "after": 1532,
+    "missing": 0,
+    "added": 0,
+    "mapping": "backend-case-identity.json"
+  },
+  "assertions": {
+    "before": 5324,
+    "after": 5324,
+    "removed": 0,
+    "added": 0,
+    "evidence": "backend-assertion-inventory.json"
+  },
+  "regression": {
+    "before": {
+      "passed": 1301,
+      "error": 47,
+      "skipped": 29,
+      "failure": 155
+    },
+    "after": {
+      "passed": 1312,
+      "error": 47,
+      "skipped": 29,
+      "failure": 144
+    },
+    "newFailures": 0,
+    "removedCases": 0,
+    "addedCases": 0,
+    "beforeSeconds": 327.12,
+    "afterSeconds": 312.0,
+    "comparison": "backend-regression-comparison.json",
+    "note": "Both full test runs exited nonzero. Eleven previously failing SensorObjectTests passed in the after run; this is recorded without attributing the change to cleanup because test namespace/state and execution order can affect integration fixtures."
+  },
+  "remainingFailures": [
+    "Existing algorithm-loop sensor-rest and PID contract expectations produce HTTP 409 failures.",
+    "Existing tests expect some JSONResponse values to be subscriptable.",
+    "Temporary HTTP integration fixtures report server-not-ready and response JSON errors.",
+    "29 PostgreSQL cases skip without a dedicated test DSN. No production DSN was read."
+  ],
+  "validation": {
+    "declaredRuntimeFiles": 425,
+    "serviceStartedByManifestCheck": false,
+    "package": "backend-package.json",
+    "static": "backend-static-check.json"
+  },
+  "safety": [
+    "Each suite ran in private temporary AW_HIL storage roots, with inherited AW_HIL/AISTAR/AW_CLOUD/PG values removed and execution disabled.",
+    "Existing HTTP integration tests can start their own temporary uvicorn fixtures on 814x test ports; no 8000/8001 live service or CARLA process was launched or changed by cleanup.",
+    "No test assertion was removed or weakened. Oversized affected test sources were split by fixture/lease/sensor/WAL responsibility, preserving the concrete class discovery contract.",
+    "Runtime release.json inputs were unchanged; test wrappers were never runtime package members."
+  ],
+  "retained": {
+    "runtimeImportAliases": {
+      "count": 71,
+      "reason": "Live app.main, tests and external tools still consume these same-object aliases. Runtime import migration is outside this test-wrapper batch."
+    },
+    "independentServices": "modules/processes.json remains authoritative; platform in-process management modules and standalone simulation/HIL/algorithm/cloud/data/editor services have distinct active responsibilities.",
+    "carlaVersionSupport": "1.0 and 0.9.16 branches are currently selected by start_all.bat/config/version-switch code, so they are active compatibility code rather than unused files; no engine protocol or installation change was made."
+  },
+  "initialCollectionCorrections": [
+    "The default pytest import mode collided with generic cross-service tests package names; the same isolated runner preloads simulation tests and uses --import-mode=importlib for both final collections and regressions.",
+    "The first split moved test methods to mixins without preserving downstream vars(concrete_class) suppression and omitted a moved dynamics_receipt import. Final collection restores the original concrete class discovery and imports the helper directly from its single canonical fixture. Intermediate collection debug logs were removed; final collection and full before/after failure evidence remain."
+  ],
+  "independentReview": "Source changes affect test imports, cwd anchors, metadata and helper layout only. Shared fixtures retain their implementation; no production algorithm, API/authentication check or storage contract changed. Final quality gate is owned by the separate quality reviewer."
+}

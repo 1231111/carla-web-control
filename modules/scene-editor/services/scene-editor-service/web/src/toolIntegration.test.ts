@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AssetFailure, validateAssetDocument } from './assetTypes'
 import { verifyBlenderPackage, type BlenderProfile } from './blenderAssets'
-import { convertModel, readOpenTools, registerBlenderCandidate } from './toolIntegration'
+import { readOpenTools, registerBlenderCandidate } from './toolIntegration'
+import * as toolIntegration from './toolIntegration'
 
 const hash = (raw: Uint8Array) => createHash('sha256').update(raw).digest('hex')
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
@@ -83,10 +84,10 @@ describe('工具状态与旧入口拒绝', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ tools: Array(4).fill({ id: 'roadgen', status: 'ready' }) })))
     await expect(readOpenTools()).rejects.toThrow('工具状态不完整')
   })
-  it('旧GLB转换不再发送请求或丢弃完整包证据', async () => {
+  it('模块不再导出旧GLB转换入口，保留完整包登记接口且读取模块不发请求', () => {
     const transport = vi.fn(); vi.stubGlobal('fetch', transport)
-    await expect(convertModel(new File(['invalid'], 'wrong.txt'), 'vehicle')).rejects.toThrow('已审核配置')
-    await expect(convertModel(new File([glb()], 'original.glb'), 'obstacle')).rejects.toThrow('已停用')
+    expect(toolIntegration).not.toHaveProperty('convertModel')
+    expect(toolIntegration.registerBlenderCandidate).toBeTypeOf('function')
     expect(transport).not.toHaveBeenCalled()
   })
   it('制作候选保留真实来源和四项未接入物理参数', async () => {

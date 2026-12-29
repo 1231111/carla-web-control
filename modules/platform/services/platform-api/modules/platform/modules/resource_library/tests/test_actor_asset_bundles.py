@@ -4,12 +4,12 @@ Tiny FBX bytes here cover the storage contract only; real Blender/FBX roundtrip
 evidence is recorded separately and is never inferred from this fixture.
 """
 
-# The tests belong to this module; process cwd and fixture paths retain their
-# original platform location so relocation never selects a different data root.
+# Tests and fixtures use their owning module; subprocesses retain the platform
+# source root so deployment checks do not select a different data root.
 from pathlib import Path as _ModulePath
 import sys as _module_sys
 _REPOSITORY_ROOT = next(parent for parent in _ModulePath(__file__).resolve().parents if (parent / 'modules/platform/services/platform-api/run.sh').is_file())
-_LEGACY_FILE = str(_REPOSITORY_ROOT / "modules/platform/services/platform-api" / "test_actor_asset_bundles.py")
+_PLATFORM_ROOT = _REPOSITORY_ROOT / "modules/platform/services/platform-api"
 for _search in (_REPOSITORY_ROOT, _REPOSITORY_ROOT / "modules/platform/services/platform-api"):
     if str(_search) not in _module_sys.path:
         _module_sys.path.insert(0, str(_search))
@@ -30,7 +30,7 @@ from app.actor_asset_files import ActorAssetFileStore
 from app.actor_assets import ActorAssetRegistry, AssetError, create_actor_asset_router
 from app.management_store import JsonFileManagementStore
 from app.management_store import ManagementPublicationUnknown
-from test_actor_assets import asset, glb, asgi_request
+from modules.platform.modules.resource_library.tests.test_actor_assets import asset, glb, asgi_request
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
 

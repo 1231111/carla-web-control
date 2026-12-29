@@ -2,6 +2,8 @@
 
 当前正在按六中心分阶段重构菜单、页面和公共能力。阶段一交付与未闭环项见[场景与资产重构报告](docs/verification/six-center-stage1/report.md)；旧路由和说明中的历史工作站布局不能代替本轮验收。运行进程与存储隔离继续保留，`productionAccepted=false`。
 
+仓库保留当前源码，移除旧根前端构建和已退役组件/测试转发。前端从 `apps/sim-workstation/src` 与 `public` 构建，Git 不保存 `dist` 发布副本；首次使用预览或systemd前先执行 `npm ci`、`npm run build`。独立制品必须从本次隔离构建生成。清理范围与未完成项见[源码清理报告](docs/verification/source-cleanup/report.md)。
+
 ## 分机部署入口
 
 [功能模块与九个服务工程](modules/README.md) · [四台设备的通信与安装说明](deploy/cluster/README.md) · [独立制品清单](docs/verification/cluster-service-projects/packages.json)

@@ -49,6 +49,9 @@ _tender_doc_readable*.txt
 
 # 前端构建产物与本地二进制副本（不入库，已跟踪文件不受影响）
 apps/sim-workstation/dist/
+# Retired root applications are not source or release inputs.
+/frontend/
+/backend/
 apps/sim-workstation/public/backgrounds/factory-assembly.jpg
 apps/sim-workstation/public/backgrounds/factory-panorama.jpg
 apps/sim-workstation/public/models/concept-sedan/concept-sedan.glb

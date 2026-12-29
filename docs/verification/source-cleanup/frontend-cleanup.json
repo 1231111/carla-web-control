@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "aw-hil.frontend-source-cleanup/1",
+  "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "productionSourcesFrozen": true,
+  "deletedSources": [
+    "apps/sim-workstation/src/app/layout/AdminBreadcrumb.vue",
+    "apps/sim-workstation/src/app/layout/ModulePlaceholder.vue",
+    "apps/sim-workstation/src/modules/algorithms/views/AlgorithmsView.vue",
+    "apps/sim-workstation/src/modules/algorithms/views/algorithm-page.test.ts",
+    "apps/sim-workstation/src/modules/resource-library/views/MassEvidence.vue",
+    "apps/sim-workstation/src/modules/simulation/views/DriverViewport.vue",
+    "apps/sim-workstation/src/modules/simulation/views/LidarViewport.vue",
+    "apps/sim-workstation/src/modules/simulation/views/viewports.test.ts",
+    "apps/sim-workstation/src/modules/workstation/components/BottomPanel.vue",
+    "apps/sim-workstation/src/modules/workstation/components/CurveChart.vue",
+    "apps/sim-workstation/src/modules/workstation/components/HistoryPanel.vue",
+    "apps/sim-workstation/src/modules/workstation/components/ObjectTreePanel.vue",
+    "apps/sim-workstation/src/modules/workstation/components/PropertiesPanel.vue",
+    "apps/sim-workstation/src/modules/workstation/components/WorkstationStatusBar.vue",
+    "apps/sim-workstation/src/modules/workstation/components/WorkstationToolbar.vue",
+    "apps/sim-workstation/src/modules/workstation/components/WorkstationTopBar.vue",
+    "apps/sim-workstation/src/modules/workstation/components/WsDivider.vue",
+    "apps/sim-workstation/src/modules/workstation/components/components.test.ts",
+    "apps/sim-workstation/vite.config.ts",
+    "modules/scene-editor/services/scene-editor-service/web/src/CandidatePreview.vue",
+    "modules/scene-editor/services/scene-editor-service/web/src/Scene3D.vue",
+    "modules/scene-editor/services/scene-editor-service/web/src/canvasModel.test.ts",
+    "modules/scene-editor/services/scene-editor-service/web/src/canvasModel.ts",
+    "modules/scene-editor/services/scene-editor-service/web/src/scene3dMath.test.ts",
+    "modules/scene-editor/services/scene-editor-service/web/src/scene3dMath.ts"
+  ],
+  "retained": [
+    {
+      "paths": [
+        "apps/sim-workstation/src/modules/simulation/views/driverView.ts",
+        "apps/sim-workstation/src/modules/simulation/views/lidarView.ts",
+        "apps/sim-workstation/src/modules/workstation/models",
+        "apps/sim-workstation/src/modules/workstation/stores"
+      ],
+      "reason": "Retained shared renderer/model/store and public API contracts; only unreachable UI containers and their exclusive tests removed."
+    },
+    {
+      "paths": [
+        "modules/scene-editor/services/scene-editor-service/web/src/SceneComposer.vue",
+        "modules/scene-editor/services/scene-editor-service/web/src/SceneComposerStandard.vue",
+        "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.ts"
+      ],
+      "reason": "Current route entries and active composer link; standard contract editing is a distinct live workflow, not an unused version."
+    }
+  ],
+  "testMigrations": [
+    {
+      "from": "AlgorithmsView + algorithm-page.test.ts",
+      "to": "AlgorithmCenterView + algorithm-center.test.ts + app/views.test.ts",
+      "behavior": "Missing/selected deep-link identity, one list request, no implicit health check, unverified/not-connected wording preserved. Real centre now consumes search select through existing useRecordSelection."
+    },
+    {
+      "from": "MassEvidence.vue wrapper",
+      "to": "DynamicsEvidence.vue with legacy prop in nativeMass.test.ts",
+      "behavior": "Restoration frame 11, 2000 kg, drift and no passed verdict assertions retained."
+    },
+    {
+      "from": "workstation/components/components.test.ts and two old toolbar/topbar UI cases",
+      "to": "Removed only unreachable old UI tests; viewport-p04 retained and split focused suites with shared fixture",
+      "behavior": "18 real DriverView/LidarView raycast, disposal, geometry, store and sensor-marker tests retained."
+    },
+    {
+      "from": "CandidatePreview and convertModel compatibility rejection",
+      "to": "Current ModelingWorkbench + assetPreviewModel GLTF safety assertions; toolIntegration namespace absence and complete Blender package contract tests",
+      "behavior": "Collision hiding, complete package identity/version registration and absence of removed legacy export remain checked."
+    }
+  ],
+  "verification": [
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm test -- --run src/modules/simulation/views/viewport-p04.test.ts src/modules/algorithms/views/algorithm-center.test.ts src/app/views.test.ts src/modules/resource-library/nativeMass.test.ts --maxWorkers=1",
+      "result": "4 files / 44 passed; final focused renderer rerun 18 passed after natural suite split."
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npm test -- --run src/vite-platform.test.ts --maxWorkers=1",
+      "result": "8 passed in combined pre-final run; other failure in that invocation was test mock call accumulation, subsequently fixed with beforeEach clear and exact original assertions passed."
+    },
+    {
+      "cwd": "apps/sim-workstation",
+      "command": "npx vue-tsc --noEmit",
+      "result": "passed"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm test -- --maxWorkers=1",
+      "result": "59 files / 980 passed"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "npm run typecheck",
+      "result": "passed"
+    },
+    {
+      "cwd": "modules/scene-editor/services/scene-editor-service/web",
+      "command": "node node_modules/vite/bin/vite.js build --outDir <new Temp path>",
+      "result": "passed / 1772 modules / 10.53s",
+      "output": "C:/Users/abc/AppData/Local/Temp/aistar-editor-cleanup-e0c706ac700b43a5b2ed800b38ecefa1",
+      "warnings": [
+        "Existing chunk size warning (>500 kB)."
+      ]
+    },
+    {
+      "command": "node apps/sim-workstation/src/modules/<workstation|algorithms|resource-library|simulation>/deploy/entry.mjs check",
+      "result": "all four passed"
+    }
+  ],
+  "finalStaticGraph": {
+    "method": "TypeScript AST static and literal dynamic imports from main.ts, tests excluded as production roots; separate external consumers/package/resources reviewed before deletion",
+    "mainApplicationUnreachableVue": [],
+    "independentEditorUnreachableVue": [],
+    "mainApplicationReachableFiles": 221,
+    "independentEditorReachableFiles": 83
+  },
+  "baselineFailureAnalysis": {
+    "renderer": {
+      "changedByCleanup": false,
+      "gitStatusAndDiffEmpty": true,
+      "files": [
+        {
+          "path": "apps/sim-workstation/src/modules/live-engine/renderer/LidarScene.js",
+          "baseSha256": "5d088dde5a284ddc5936f6f7ac09231ddad587a302ad8885c38694899a6a2cfb",
+          "workingSha256": "f37922354df85556fda48238cd949e84d7e954f171bae0d42e108a734dbaae21",
+          "baseCRLF": 0,
+          "workingCRLF": 422,
+          "equalAfterCRLFNormalization": true
+        },
+        {
+          "path": "apps/sim-workstation/src/modules/live-engine/renderer/WorldOverlay.js",
+          "baseSha256": "b97e0520e9b39ebb101f200c3ba076a14eaa4526910810077a8da184d929dc40",
+          "workingSha256": "56aeb8bb8a27753beb8ebb8410b876d37407e456d2a791c9ed607fc6c11882d8",
+          "baseCRLF": 0,
+          "workingCRLF": 326,
+          "equalAfterCRLFNormalization": true
+        },
+        {
+          "path": "apps/sim-workstation/src/modules/live-engine/renderer/pointCloud.mjs",
+          "baseSha256": "02ff8649c89e3f2f838179c1ae1615ce8d03c3a61a7e3578b0da97e291f8d3b2",
+          "workingSha256": "9168cedc0d586589c66c80922508db952b2af06bfdba273f23433c7eb6b07acd",
+          "baseCRLF": 0,
+          "workingCRLF": 239,
+          "equalAfterCRLFNormalization": true
+        },
+        {
+          "path": "apps/sim-workstation/src/modules/live-engine/renderer/worldOverlay.mjs",
+          "baseSha256": "cacd903d820e5cd8906d70d1bbd3c52d19191a129182b7a6f127301abdda875c",
+          "workingSha256": "cacd903d820e5cd8906d70d1bbd3c52d19191a129182b7a6f127301abdda875c",
+          "baseCRLF": 0,
+          "workingCRLF": 0,
+          "equalAfterCRLFNormalization": true
+        }
+      ],
+      "reason": "Exact byte hash assertions expect repository LF blobs; Windows working files use CRLF. Normalized contents identical; no renderer logic changed.",
+      "exactGitBlobReproduction": {
+        "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+        "temporary": "C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0",
+        "command": "node <workspace>/apps/sim-workstation/node_modules/vitest/vitest.mjs run src/modules/live-engine/renderer/provenance.test.ts --maxWorkers=1",
+        "mode": "git show exact LF baseline bytes, node_modules junction only",
+        "exitCode": 0,
+        "output": "\n RUN  v3.2.7 C:/Users/abc/AppData/Local/Temp/aistar-base-front-Lhj6v0/apps/sim-workstation\n\n ✓ src/modules/live-engine/renderer/provenance.test.ts (2 tests) 31ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  14:14:10\n   Duration  524ms (transform 40ms, setup 0ms, collect 44ms, tests 31ms, environment 0ms, prepare 119ms)\n\n"
+      }
+    },
+    "replay": {
+      "changedByCleanup": false,
+      "testFilesByteIdenticalToBase": true,
+      "requiredFixturesTrackedInBase": false,
+      "requiredFixturesPresentInWorkspace": false,
+      "reason": "Real browser replay JSON evidence was absent in base and workspace; tests require those external evidence files. No synthetic replacement or relaxed assertions added.",
+      "baselineTempReproduction": {
+        "base": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+        "temporary": "C:/Users/abc/AppData/Local/Temp/aistar-base-front-Lhj6v0",
+        "mode": "exact baseline replay files plus original mocked exam API path; absent JSON fixtures not created",
+        "exitCode": 1,
+        "output": "\n RUN  v3.2.7 C:/Users/abc/AppData/Local/Temp/aistar-base-front-Lhj6v0/apps/sim-workstation\n\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts (23 tests | 23 failed) 29ms\n   × extracts the actual UI input-frame OBB and distinct ego origin without using authoring F+1 8ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × retains actual late event timing and does not promote undelivered diagnostics 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-096.json'\n   × retains actual drop event timing and does not promote undelivered diagnostics 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\drop-replay-page-096.json'\n   × blocks seal corruption rather than skipping archived frames 2ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks run corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks offset corruption rather than skipping archived frames 0ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks missing corruption rather than skipping archived frames 0ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks reorder corruption rather than skipping archived frames 0ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks world corruption rather than skipping archived frames 0ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks receipt corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks box corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks source-missing corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks source-duplicate corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks source-clock corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks source-unobserved corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × blocks obb-dimensions corruption rather than skipping archived frames 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × checks frozen run, frame SHA references and completed frame count before drawing 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × ignores an obsolete async seek even if the transport resolves after AbortSignal 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × plays every actual next frame across bounded pages with its recorded simulation interval 3ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × stops and clears the picture on missing cross-page evidence without jumping to a later valid page 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × aborts pending page reads and clears state on run change or disposal 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × locates a real late delivery/transition by scanning bounded pages without promoting the pending frame 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-000.json'\n   × rejects a distant seek page from a different recorded world or clock before drawing 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts (5 tests | 5 failed) 14ms\n   × renders actual archived frame identities, OBBs and provisional verdict with explicit scope 7ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × plays two distinct native frames and pause stops further scheduled changes 2ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × seeks an actual page through the same Run/seal endpoint and blocks cross-seal substitution 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n   × shows actual late occurrence/delivery and drop diagnostic without invented static actors 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-104.json'\n   × clears cross-Run images immediately and aborts a pending request on unmount 1ms\n     → ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n\n Test Files  2 failed (2)\n      Tests  28 failed (28)\n   Start at  14:14:56\n   Duration  3.92s (transform 453ms, setup 0ms, collect 607ms, tests 43ms, environment 2.35s, prepare 246ms)\n\n\n⎯⎯⎯⎯⎯⎯ Failed Tests 28 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/modules/simulation/components/examArchiveReplay.test.ts > renders actual archived frame identities, OBBs and provisional verdict with explicit scope\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/components/examArchiveReplay.test.ts:10:21\n      8| vi.mock('../../algorithms/api/exam', () => ({ examApi: { archivePage: …\n      9| function evidence(name = 'zero-replay-page-000') {\n     10|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n     11| }\n     12| afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts:15:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/28]⎯\n\n FAIL  src/modules/simulation/components/examArchiveReplay.test.ts > plays two distinct native frames and pause stops further scheduled changes\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/components/examArchiveReplay.test.ts:10:21\n      8| vi.mock('../../algorithms/api/exam', () => ({ examApi: { archivePage: …\n      9| function evidence(name = 'zero-replay-page-000') {\n     10|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n     11| }\n     12| afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts:30:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/28]⎯\n\n FAIL  src/modules/simulation/components/examArchiveReplay.test.ts > seeks an actual page through the same Run/seal endpoint and blocks cross-seal substitution\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/components/examArchiveReplay.test.ts:10:21\n      8| vi.mock('../../algorithms/api/exam', () => ({ examApi: { archivePage: …\n      9| function evidence(name = 'zero-replay-page-000') {\n     10|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n     11| }\n     12| afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts:44:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/28]⎯\n\n FAIL  src/modules/simulation/components/examArchiveReplay.test.ts > shows actual late occurrence/delivery and drop diagnostic without invented static actors\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-104.json'\n ❯ evidence src/modules/simulation/components/examArchiveReplay.test.ts:10:21\n      8| vi.mock('../../algorithms/api/exam', () => ({ examApi: { archivePage: …\n      9| function evidence(name = 'zero-replay-page-000') {\n     10|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n     11| }\n     12| afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts:60:20\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/28]⎯\n\n FAIL  src/modules/simulation/components/examArchiveReplay.test.ts > clears cross-Run images immediately and aborts a pending request on unmount\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/components/examArchiveReplay.test.ts:10:21\n      8| vi.mock('../../algorithms/api/exam', () => ({ examApi: { archivePage: …\n      9| function evidence(name = 'zero-replay-page-000') {\n     10|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n     11| }\n     12| afterEach(() => { vi.useRealTimers(); vi.clearAllMocks() })\n ❯ src/modules/simulation/components/examArchiveReplay.test.ts:73:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > extracts the actual UI input-frame OBB and distinct ego origin without using authoring F+1\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:29:30\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > retains actual late event timing and does not promote undelivered diagnostics\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-096.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:45:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > retains actual drop event timing and does not promote undelivered diagnostics\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\drop-replay-page-096.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:45:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks seal corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks run corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks offset corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks missing corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks reorder corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks world corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks receipt corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks box corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks source-missing corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks source-duplicate corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks source-clock corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks source-unobserved corruption rather than skipping archived frames\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > blocks obb-dimensions corruption rather than skipping archived frames\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:66:30\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > checks frozen run, frame SHA references and completed frame count before drawing\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:87:26\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > ignores an obsolete async seek even if the transport resolves after AbortSignal\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ replayFixture src/modules/simulation/models/examArchiveReplay.test.ts:12:18\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:98:19\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > plays every actual next frame across bounded pages with its recorded simulation interval\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ replayFixture src/modules/simulation/models/examArchiveReplay.test.ts:12:18\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:114:19\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > stops and clears the picture on missing cross-page evidence without jumping to a later valid page\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ replayFixture src/modules/simulation/models/examArchiveReplay.test.ts:12:18\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:133:19\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > aborts pending page reads and clears state on run change or disposal\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ replayFixture src/modules/simulation/models/examArchiveReplay.test.ts:12:18\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:144:19\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > locates a real late delivery/transition by scanning bounded pages without promoting the pending frame\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\late-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:158:18\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/28]⎯\n\n FAIL  src/modules/simulation/models/examArchiveReplay.test.ts > rejects a distant seek page from a different recorded world or clock before drawing\nError: ENOENT: no such file or directory, open 'C:\\Users\\abc\\AppData\\Local\\Temp\\aistar-base-front-Lhj6v0\\docs\\verification\\business-closure-20261228\\browser\\zero-replay-page-000.json'\n ❯ evidence src/modules/simulation/models/examArchiveReplay.test.ts:8:21\n      6| \n      7| function evidence(name = 'zero-replay-page-000') {\n      8|   return JSON.parse(readFileSync(resolve(process.cwd(), `../../docs/ve…\n       |                     ^\n      9| }\n     10| const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))\n ❯ replayFixture src/modules/simulation/models/examArchiveReplay.test.ts:12:18\n ❯ src/modules/simulation/models/examArchiveReplay.test.ts:173:19\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/28]⎯\n\n"
+      }
+    }
+  },
+  "limitations": [
+    "Root owns full main-application test/build report and root frontend artifacts.",
+    "No business service, CARLA, user credentials, current dist or dependency environment changed by this frontend subtask.",
+    "Full main-application gate remains failed until baseline hash checkout/environment and missing real replay fixtures are addressed in a separately scoped task."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "baseline": "6a36e1dd082b2f10d552a97353d07c2804f00318",
+  "oneOffScriptRemoved": {
+    "path": "build_platform_research_report.py",
+    "reason": "Unreferenced one-off DOCX generator with absolute local authoring paths; no runtime/test/release entry consumes it. Project-specific report documents remain preserved."
+  },
+  "publishedBuildsRemoved": {
+    "trackedFiles": 32,
+    "sourceOfTruth": [
+      "apps/sim-workstation/src",
+      "apps/sim-workstation/public"
+    ],
+    "isolatedBuild": "C:/Users/abc/AppData/Local/Temp/aw-hil-source-cleanup-platform-6a36e1d",
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "modules": 2008,
+    "warnings": [
+      "background image resolves at runtime",
+      "chunks larger than 500 kB",
+      "external temporary output not emptied"
+    ]
+  },
+  "workstationPackage": {
+    "path": "C:/Users/abc/AppData/Local/Temp/aw-hil-source-cleanup-workstation.zip",
+    "sha256": "6252a1c38cb7bbe085bcc98c8e23569d0b794c99e6001c441136bc98f7b23942",
+    "exitCode": 0
+  },
+  "moduleBoundariesExit": 0,
+  "runtimeReloaded": false,
+  "dataRemoved": false,
+  "gitStaged": false,
+  "productionAccepted": false,
+  "localBulkDeletion": "BLOCKED; see local-artifacts-result.json"
+}

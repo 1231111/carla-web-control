@@ -1,0 +1,72 @@
+[
+  {
+    "path": "frontend",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\frontend",
+    "files": 7691,
+    "bytes": 149791786.0,
+    "type": "stale-build"
+  },
+  {
+    "path": "backend",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\backend",
+    "files": 1197,
+    "bytes": 42023736.0,
+    "type": "retired-environment"
+  },
+  {
+    "path": ".venv314_backup_20260622_143947",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.venv314_backup_20260622_143947",
+    "files": 2047,
+    "bytes": 49252217.0,
+    "type": "retired-environment"
+  },
+  {
+    "path": ".local-cache/submit-tree-check",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.local-cache\\submit-tree-check",
+    "files": 3229,
+    "bytes": 232222391.0,
+    "type": "old-generated-source-copy"
+  },
+  {
+    "path": ".local-cache/submit-tree-check-final",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.local-cache\\submit-tree-check-final",
+    "files": 3233,
+    "bytes": 232195994.0,
+    "type": "old-generated-source-copy"
+  },
+  {
+    "path": ".local-cache/submit-tree-check.zip",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.local-cache\\submit-tree-check.zip",
+    "files": 1,
+    "bytes": 154260849.0,
+    "type": "old-generated-source-copy"
+  },
+  {
+    "path": ".local-cache/submit-tree-check-final.zip",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.local-cache\\submit-tree-check-final.zip",
+    "files": 1,
+    "bytes": 154259096.0,
+    "type": "old-generated-source-copy"
+  },
+  {
+    "path": ".local-cache/module-state-migration",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\.local-cache\\module-state-migration",
+    "files": 15139,
+    "bytes": 220801261.0,
+    "type": "old-generated-source-copy"
+  },
+  {
+    "path": "apps/sim-workstation/.module-builds",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\apps\\sim-workstation\\.module-builds",
+    "files": 558,
+    "bytes": 92818440.0,
+    "type": "stale-build"
+  },
+  {
+    "path": "apps/sim-workstation/dist",
+    "absolutePath": "D:\\AI-STAR v1\\carla-web-control\\apps\\sim-workstation\\dist",
+    "files": 94,
+    "bytes": 15482395.0,
+    "type": "stale-build"
+  }
+]

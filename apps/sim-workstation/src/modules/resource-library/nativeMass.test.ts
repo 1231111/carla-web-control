@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nativeDynamicsSettings, nativeMassSettings, readDynamics, readMass } from './nativeMass'
 import { matchedResources } from '../dashboard/models/benchTask'
-import MassEvidence from './views/MassEvidence.vue'
+import DynamicsEvidence from './views/DynamicsEvidence.vue'
 
 describe('质量档案与独占回读', () => {
   it('拒绝错误车型、单位范围、混合参数和无来源记录', () => {
@@ -30,7 +30,7 @@ describe('质量档案与独占回读', () => {
   it('恢复值与应用值分别展示，回滚及漂移不显示通过', () => {
     const common = { resourceId: 'id', resourceVersion: 1, resourceSha256: 'f'.repeat(64),
       blueprintId: 'vehicle.nissan.patrol', beforeMassKg: 2000, targetMassKg: 2050, driftDetected: false }
-    const page = mount(MassEvidence, { props: { evidence: {
+    const page = mount(DynamicsEvidence, { props: { legacy: {
       initialize: { ...common, state: 'applied', readbackMassKg: 2050,
         preparationFrames: [{ frame: 1, simulationTime: 1, readbackMassKg: 2050 }] },
       stop: { ...common, state: 'restored', readbackMassKg: 2000, driftDetected: true,
