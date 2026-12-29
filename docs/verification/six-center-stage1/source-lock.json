@@ -1,0 +1,412 @@
+{
+  "base": "20006271c9ba52e6a44b27418afe8ee9af5518c3",
+  "generatedAt": "2026-12-29T05:31:46.497430+00:00",
+  "sources": [
+    {
+      "path": "apps/sim-workstation/src/app/layout/AdminHeader.vue",
+      "sha256": "15fbf85686fc64f30fccc3494a18d748937b5028f2634c217360fa38665e4b79"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/AdminLayout.vue",
+      "sha256": "7aee6538f6e4a2156f37aa44801ba4656b504fc8886e504effccf916a23b7859"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/AdminSidebar.vue",
+      "sha256": "69698d048dfab182ec86fa1cdd9e7773029f8038988f4ccf55f788a84badd5a7"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/admin-theme.css",
+      "sha256": "a62d033a959776b325457d06187df0ce602aa1a6262e4f9a7fffed0589bd2ad6"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/layout.test.ts",
+      "sha256": "da651525b25e2ee8932ceede0091b39f37739dc923045ca44974bb0db6b7d865"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/nav.ts",
+      "sha256": "ccf48b66c8f72dd87795e28767041bdae65496d9caf944666f869c075fb1d1ef"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/layout/workspace-tools.test.ts",
+      "sha256": "893529bd63ecb7dfdd871ce4288b562f78915d2aaaf69634908d51bc3c105dac"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/live-runtime.test.ts",
+      "sha256": "2e275f50d2c7aeadbdd72274d690f9e627c59339a529d9a2639cf73cc2226d91"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/router.test.ts",
+      "sha256": "dbb5ca9f5a2ba1a76e77d7ae885e4faca85bcdc21904f2f30620df7b2bb2c022"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/scene-assets-host.test.ts",
+      "sha256": "1bd580ed219289a30d2b39103acb6f12398609cfe99a925446ede33e1102fb89"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/scene-editor-redirect.test.ts",
+      "sha256": "ab5e24e454a50a214adf50872305d3a55b6b82d823e19a68d72367b32b157ead"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/sceneEditorEntry.ts",
+      "sha256": "0b7e4aa1779648460572805bfa6a512ef5a05f0b3a256a2ae52cc170c8f15a2c"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/views.test.ts",
+      "sha256": "0ca07460b608054da6fe89dba4a4b8516ca883c99e2fd324a6d4387854b43f58"
+    },
+    {
+      "path": "apps/sim-workstation/src/app/views/SceneEditorEntry.vue",
+      "sha256": "ccca4a050cfc3359ead86a21c995828449310ec1f4c0bf3b502039fa52330d54"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/algorithms/views/AlgorithmsView.vue",
+      "sha256": "7f078f9f0c2ead51699bf12ed75befcf575f1e6635186b6507c95f7549031275"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/closed-loop/views/pages.test.ts",
+      "sha256": "c31abb85e49fdb4ddceac7c1c223bcc1067eeb46990230cff10334794b79df73"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/dashboard/views/BenchTaskComposer.vue",
+      "sha256": "0e283aee1605a01b7dd9aa9265830173206c649f1e5632a88ac762b08055d88c"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/dashboard/views/bench-task-composer.css",
+      "sha256": "3ff1cecdc4b6e57af7236e355cba8364b4585f99f8e535ee784b1732ca30c204"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/dashboard/views/benchTaskRoute.test.ts",
+      "sha256": "03a15c4794c9123d12e8aac8a5ce813de21b1993a479ecb34ce9289a38ce44bc"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/live-engine/module.json",
+      "sha256": "62151c7b7f5e776da15189bb626422c3dab3509759835fdc53d59b5fee888251"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/requirements/views/CapabilityEvidence.vue",
+      "sha256": "e56265da9de2519938a1c494e3f10a04c2e9171966e5e7e49d58a3c8fdc1c36b"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/requirements/views/TenderRequirementsView.test.ts",
+      "sha256": "4ff304498ab289af1f4b050a174600417d2724d2259c9d4420ba1397ee5642d2"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/requirements/views/TenderRequirementsView.vue",
+      "sha256": "023b88f5a59158d0ca00427e4962f22d5a1bfa92b2fd680ec2418b11e2c8b1d4"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/api/index.ts",
+      "sha256": "b286760ddae02e90395bfd7e1795cc9d635a107d400557a24f086139da99a9b9"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/views/vehicle-physics-detail.test.ts",
+      "sha256": "29a9791905da6b54c9e717d6dd2f58d98c000b71dfeb050d8fe4442e1ea4e49b"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scenarios/module.json",
+      "sha256": "651c1a21a99b0a666045757e579d2760ea78e725dc13ede98c7ee0123a0805e9"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/api/index.test.ts",
+      "sha256": "26b78403071bf12558f3cd76fe25db5ba291e5afb0c15eb14e8f8d085c705b23"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/api/index.ts",
+      "sha256": "c9f8dface6e09ac9252f310b776339a3899468b20abac55cfd6efca7ba907f69"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/api/management.ts",
+      "sha256": "f9d0d1d8c0435518747562a8f98e22bbee25848b18aff940c6903817078207bc"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/contracts/index.ts",
+      "sha256": "ab03cedac5aeac78aa2f7c8c35763e1ae96ba12611da7414b5359c0fa7477857"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/deploy/entry.mjs",
+      "sha256": "0c0ff512b03ef29221b9cc63e1c02f75a952dc785ff642289e282f5cd63c7c3a"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/models/catalog.test.ts",
+      "sha256": "9e0af9862b22e3fe9bad594bb0d6beefeaeaeade51ef56495f42ab9845fc4e57"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/models/catalog.ts",
+      "sha256": "66db405bec096111440838ecc80502b65c54853f9c7deb5bb559233f3a7a01e5"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/models/management.ts",
+      "sha256": "d1f8d7719d283f39b60216a0c629f2e9c2735273ed6180ed96536eab30f85c45"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/module.json",
+      "sha256": "a5bfa8f10b471e4f372acc4302044b4b7865fb07107966662de2b354dd23c3e6"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/tests/run.mjs",
+      "sha256": "f026246f29da3a770361b58e7cc7652149f07266586b5472bd2bc609ef40b815"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/ResourceRecordActions.vue",
+      "sha256": "de4a4859674c05616512028dda111a61c180bf3687eb4a0493982f29cf14e36d"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/ResourceRegistrationForm.vue",
+      "sha256": "73e0f7298b495989f9368eeb71b6eb547d31b6f72cb8a798ded51d6cd222d05d"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/ScenarioMetadataForm.vue",
+      "sha256": "81fa170a7d678e2d96d6328921bf2a5fd9c73bdd8c3d35b12ff23c13f443f1cd"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/SceneAssetsView.vue",
+      "sha256": "21f79da05d1880d6f3295ce784066317a0e4413a0a7353001beab3874f225a1f"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/catalog.test.ts",
+      "sha256": "5a556c5e366fae56feaf2dc5cc73b71d70440068e485d04c808c1fac6d4f0ab4"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/management-integration.test.ts",
+      "sha256": "c0e8f5bff2ef45ec697e17e475785f72a533ef8b94a302870a30e14dd6d5a7c0"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/management.test.ts",
+      "sha256": "e471fd24530eb9b864631e4fae5a7f0182984249b6d03f300d77b99d7f0b7158"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scene-assets/views/record-forms.css",
+      "sha256": "3c07e9e16130f0f7f0b1b7ffb9f66c8f69d24b3dfa108b54dc9e8926dff8366e"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/service-consoles/models/navigation.test.ts",
+      "sha256": "45e42a24c171a68cca113ccb9e1b391b008f8e93a41c0fed1216285694b07417"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/service-consoles/models/services.ts",
+      "sha256": "650545f8960dbeb710c61a39fc23f3b674c853574fd9f95899900227b3a285af"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/module.json",
+      "sha256": "99afb5fdc4023d5854c422cedfa9516e5cc62787fc58809690fff540bfa0955d"
+    },
+    {
+      "path": "apps/sim-workstation/src/router.ts",
+      "sha256": "d4c035c2ff4608808f0df7d13565afd35a37fc9b6e0d15e7eb0ae348329efc19"
+    },
+    {
+      "path": "deploy/windows/platform_services.py",
+      "sha256": "ecf314be58ad4dce9ef4b99856a8a43b698f9654d51ea2931d78ab964688abe4"
+    },
+    {
+      "path": "deploy/windows/test_platform_services.py",
+      "sha256": "c1b6c9a859a63deeb96bc7fb416667a84f46018d7e564f1dc9de7b9fb4238faf"
+    },
+    {
+      "path": "deploy/windows/test_start_all.py",
+      "sha256": "61002e809f094419cf555abee7009cfa4ab7c3c154cac78a4db9ead821d8b9ed"
+    },
+    {
+      "path": "docs/verification/six-center-stage1/run_baseline.py",
+      "sha256": "f66d6b1097ccaf8a61f4f31050aecbfd17d6fb50a0c08af2339f3c714c55bb5c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/api/router.py",
+      "sha256": "275f3ed0bdfcec81802a10ff83b5554fc735ae98adc232ac3e8d8da955544d2c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/module.json",
+      "sha256": "5d034b9a06dbd0eb99909af1cd988091c8c4ff017f6e3875c5069b3fd205d589"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/evaluation/api/dynamics_reports.py",
+      "sha256": "d8cf5bb05bac227a711f1489e3e572cbe6c4971e443dd23d61f790abe1de94fe"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/api/catalog_port.py",
+      "sha256": "067e077957d68b5f5c9821ce195ca6629f6a0250c584aeeac84d520fd0774017"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/application/handlers.py",
+      "sha256": "1db18782bb958d70c4641353bb564af1348df590dc813fcf5a7664f8b28cd518"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/domain/modeling_binding.py",
+      "sha256": "dac747cd9efba8561fd492eb0659dc28fbaf1909a2bacf11c8d3bbe3f0aaeb40"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_catalog_read_port.py",
+      "sha256": "99a07d9ec0e60dc3d9ead464e0a930e3dbdae2481bb02db4eb6451ea9c4bc946"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/resource_library/tests/test_dynamics_report_boundary.py",
+      "sha256": "d685264e1f544bb1c4e0cb9e79d65c84d34ed66a4072fd660534e7791e68464c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scenarios/api/catalog_port.py",
+      "sha256": "b69c64bdb4f011d5bbefc9b977d6b0c4153c43cf17e5c5f28bb604619fa0f496"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/__init__.py",
+      "sha256": "26c648dfd74aef812b37aa01ce327925f8d11060d0fd7b40f2b143803681471a"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/api/__init__.py",
+      "sha256": "648346ae666693ad3053c0921d4848fe89b6605015eeb64023523e88b696ade7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/api/composition.py",
+      "sha256": "5202635fd742fc8b7144e70049f566e83ffc01a78628fb786294f5f75068c187"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/api/router.py",
+      "sha256": "9f242c69f70c688204ed2a0dbfd71084473d3ae410a73eac29b3f939d3a1e1aa"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/application/__init__.py",
+      "sha256": "2f8a813b9e9bd2e99d6e4c8a81eceb164f12a3b22e6b746912775f8c4a6a3f6c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/application/catalog.py",
+      "sha256": "8544f873c5f614e213918c77f343643616bd26796e817701d107043875a966b7"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/contracts/__init__.py",
+      "sha256": "8164c3f10abea1eb19e4141ba835a36115a1b9d64d2c0448cd8dc77b2f668801"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/deploy/__init__.py",
+      "sha256": "82d127e45acd2e8dfc2a250d1ec6a9be7b9726f76ae3ec20c9952cec37eb1488"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/deploy/check.py",
+      "sha256": "464f88f9d1ca961468d0bd4056a2d6c5bdf4ae95bc9d9f1d01267098286c8103"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/deploy/package.py",
+      "sha256": "aef94935beb4b38b8d785578a0dfb6e16742bea0766aed8697f4e28e555b8080"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/tests/__init__.py",
+      "sha256": "91a689686b4ee9e63fd3ff913d3d764fa9348af288a51b2632dc446d83fffd32"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/scene_assets/tests/test_catalog.py",
+      "sha256": "e2ce88d38a15e700aa46a41c4d8e12d767e2ba63a511f58aac76f3f42a33cc59"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/api/modeling_candidates.py",
+      "sha256": "6bb62d3e6ea6eb693fdb28c05fccfa2bb619dd91dae366d0fd4315405056ae6c"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/domain/modeling_candidates.py",
+      "sha256": "a1468da0882c2de862cd922ab9cac95d4cdb7ad8d0d4e39879dfad753f86d028"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/module.json",
+      "sha256": "16dad0724e5192d7c474c60c5f7992759442d310f1b0e047c501bfca4adc8d11"
+    },
+    {
+      "path": "modules/platform/services/platform-api/modules/platform/modules/tasks/tests/test_modeling_candidate_boundary.py",
+      "sha256": "60045d166661f5aa6276f9812e5750028e04fc0ebdc76a21383587950359420f"
+    },
+    {
+      "path": "modules/platform/services/platform-api/release.json",
+      "sha256": "85b6f411887ce44eb83ff4482ccf1ddd2b6bc5a4778a6062eff0617e749b242a"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/api/app/site.py",
+      "sha256": "5746a39daff3cc2343aaf214beeaab8ac22c8bc4f035f2b1b4f7d887cbbdf123"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/api/test_site.py",
+      "sha256": "a6dce44ac383aa5a630e7063220c571c73857bd3035cfae487d4c32a9bf8064b"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneEntry.test.ts",
+      "sha256": "eed3bb92705c45764f40965d4b275ffcbaad2b6167de7609239de3b5005a1746"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/sceneEntry.ts",
+      "sha256": "b1c61d42260a47b72e2f16227b2eef4ce4fd4476cc038be7451b66495a104f22"
+    },
+    {
+      "path": "start_all.bat",
+      "sha256": "c683bbf3ec32f007ead917a81a1852888eb6ccaf282eebfbff75c0628d438965"
+    },
+    {
+      "path": "tools/check_center_boundaries.mjs",
+      "sha256": "5a2ada7d0b7b708d99f7597e1e54eaf954c97d90b1c04f0d95d71c035f38dc63"
+    },
+    {
+      "path": "tools/check_center_boundaries.py",
+      "sha256": "3bb5137559bbc94afe35308c349506e47a31a1e925e5632341f26ac3ce59b427"
+    },
+    {
+      "path": "tools/test_check_center_boundaries.py",
+      "sha256": "02e14c48e6966ee4bf492d6f4cfbd1e49b4c12ad98d060b6182298172bee9547"
+    }
+  ],
+  "deletedSources": [
+    {
+      "path": "apps/sim-workstation/src/modules/closed-loop/views/ClosedLoopView.vue",
+      "baselineSha256": "2c3535269be70c419fa1ae278862c2fc9384a9fea183966324639c26b2773862"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/live-engine/views/LiveControlView.vue",
+      "baselineSha256": "ef25372636c18048e8cf2b8a36447fa2f4371a073df1cfff6b742f5d52582504"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/live-engine/views/LiveWorkstationView.vue",
+      "baselineSha256": "86292c55d385bc535390e69f1f580df506f3b0b9088d6183afb1a43ca03686ca"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/live-engine/views/live-integration.test.ts",
+      "baselineSha256": "5387a326190690774101d2b93a183c02bf58eb5937ba4702f265d0c57909ead9"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/views/ResourceLibraryView.vue",
+      "baselineSha256": "7d19bc3fa23ba14ddb2ec9bac96cd0de83b202d8f8a5750a663d036eaf518691"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/resource-library/views/resource-pages.test.ts",
+      "baselineSha256": "923107c74b04b79f26143a0961cdd9d4b7a1024d31dc3a148549a5069ae22baa"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scenarios/views/ScenariosView.vue",
+      "baselineSha256": "205d346dfe4889372449c0dacec55c8cd0b402fd9b292393710f109091cec015"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/scenarios/views/scenario-page.test.ts",
+      "baselineSha256": "4145587883ab1dba8b238a5c02cc2689aae72e0e6c5550a7b4760730802c3260"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/views/Workstation.vue",
+      "baselineSha256": "b225d5e271a23c93a5dc6d50e3efeeabce3361aa908ccaaa46038e08d0abd10e"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/workstation/views/workstation.test.ts",
+      "baselineSha256": "b81dafa5b9758dca7f37e6ac873790984935f58b88e0086bf59f1e00bd881cd2"
+    },
+    {
+      "path": "apps/sim-workstation/src/views/Workstation.vue",
+      "baselineSha256": "e2dfd00751eaae5d5018c4d4ae89f849f707d20be256dca71161e31867437477"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/CanvasEditor.vue",
+      "baselineSha256": "395b5ea18c20b5424d5ab9ec85bd1a5bf810f46f0ab42a5949a03c0e44d7678e"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/LegacyEditor.vue",
+      "baselineSha256": "8f5a4ef6ddd740dadfd3ad461bfd95d8fbfa28176adbd3adc0be33b3ed5ebdff"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/legacyEditor.test.ts",
+      "baselineSha256": "306e01d480635aa4510b0783b0076ecd40fc53fdb4ca3795a58149a6d73f7d72"
+    },
+    {
+      "path": "modules/scene-editor/services/scene-editor-service/web/src/legacyEditor.ts",
+      "baselineSha256": "a2395523798699c8bb3863bdcb538a45298c5ad40732f9a6ae69dd08853915d0"
+    }
+  ]
+}

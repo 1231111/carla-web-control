@@ -13,14 +13,16 @@
     "models",
     "renderer",
     "services",
-    "stores",
-    "views"
+    "stores"
   ],
   "testDiscovery": {
     "include": [
       "**/*.test.ts"
     ],
-    "colocated": true
+    "colocated": true,
+    "hostIntegration": [
+      "src/app/live-runtime.test.ts"
+    ]
   },
   "deployment": {
     "entry": "deploy/entry.mjs",

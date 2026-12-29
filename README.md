@@ -1,5 +1,7 @@
 # AW-HIL 自动驾驶人工智能在环测试平台
 
+当前正在按六中心分阶段重构菜单、页面和公共能力。阶段一交付与未闭环项见[场景与资产重构报告](docs/verification/six-center-stage1/report.md)；旧路由和说明中的历史工作站布局不能代替本轮验收。运行进程与存储隔离继续保留，`productionAccepted=false`。
+
 ## 分机部署入口
 
 [功能模块与九个服务工程](modules/README.md) · [四台设备的通信与安装说明](deploy/cluster/README.md) · [独立制品清单](docs/verification/cluster-service-projects/packages.json)
@@ -8,7 +10,7 @@ S1 分别发布管理 API、仿真网关、场景编辑器和工作站静态站�
 
 
 > 当前依据为根目录 `PRODUCT_SPEC.md`、原始招标需求及技术评分设计。按 CARLA、引擎网关、平台服务、算法插件分阶段交付。
-> 工作站是独立全屏窗口（`/sim-workstation`），不是管理端里的普通页面。
+> 当前工作站入口为 `/`，运行控制为 `/?panel=control`；已删除旧工作站页面。独立场景制作仍通过 `/scenario-editor` 进入。
 > **工作站只访问平台。平台转发实时请求并管理 Run。引擎离线时显示未连接。**
 
 浏览器访问 Vue 工作站（开发默认 5173）。平台（默认 8000）负责场景和算法版本、任务编排、权限、测评、数据和工作站实时桥接。单车及四车共用仿真运行时（默认 8001），由其管理 CARLA 世界、传感器、时钟和车辆控制。单个世界只允许一个写入者。见[部署与历史回填](docs/run-deployment-migration.md)及[隔离四车流程](docs/cloud-fleet-deployment.md)。
@@ -17,10 +19,10 @@ S1 分别发布管理 API、仿真网关、场景编辑器和工作站静态站�
 
 ## Vue 多页面主平台
 
-- [仿真工作台](http://127.0.0.1:5173/) 是管理首页，侧栏另有测试任务、场景库、算法模型和测评报告。右上角头像可进入系统管理、资源监控和技术需求追踪。Windows 一键启动默认打开 `/ai-exam`；实时工作站用 `--workstation`。
-- 工作台只读预览当前会话。点击视口下方的七个配置入口查看资源或进入管理页。项目和测试计划在测试任务下，车辆、传感器和环境在场景库下，测评结果、指标、规则和数据中心在测评报告下。运行监控中保留车辆运行与云控协同入口。按 / 搜索任务、场景和模型，按 ? 打开快捷键清单。
-- 真实工作站：`http://127.0.0.1:5173/sim-workstation`。原生Vue驾驶图/同帧检测、三维点云、SUV示意、驾驶HUD和六类传感器；无管理侧栏，不依赖旧React页面5174。首页、车辆运行页和工作站共享同一实时store。
-- 在 `/closed-loop` 发起显式手动控制或自动驾驶操作，平台先校验写权限。进入或刷新页面只订阅当前会话，不自动连接、切图、生成车辆或启动 Run。
+- [仿真工作台](http://127.0.0.1:5173/) 是当前工作站，菜单按六中心组织，账户、搜索与主题在左下公共浮层。Windows 一键启动默认打开 `/ai-exam`；工作站用 `--workstation`。
+- [场景与资产中心](http://127.0.0.1:5173/scene-assets) 统一筛选场景、车辆、传感器和环境档案；在详情管理元数据、资源版本和导入导出。项目与计划归编排运行，云控独立列出，报告与证据归测评闭环。按 / 搜索任务、场景和模型，按 ? 打开快捷键清单。
+- 当前 `/` 复用实时驾驶图、检测和点云组件。旧场景/资源整页及独立工作站页壳已删除；[删除与替代清单](docs/verification/six-center-stage1/page-removal.md)列出边界与未验收项。
+- 在 `/?panel=control` 发起显式手动控制或自动驾驶操作，平台先校验写权限。进入或刷新页面只订阅当前会话，不自动连接、切图、生成车辆或启动 Run。
 - 场景草稿编辑使用 `/scenario-editor`。已保存的原生场景可在 CARLA 工作站绑定 Run。
 - 原始招标条款与软件/硬件/交付边界：`/requirements`；来源和实施分解见 `docs/tender/2026-12-03/`。
 - 本地身份头仅适用于可信环境。隔离四车支持云控注入与指令捕获，仍需在目标环境验收。ROS/TCP/UDP 真实算法执行、完整行业标准交换及硬件性能按各自证据核验。
@@ -46,12 +48,12 @@ cd modules/platform/services/platform-api
 # 3) 在仓库根目录另开终端，开发服务器 5173 仅代理到平台 8000
 cd apps/sim-workstation
 npm install        # 首次
-npm run dev        # 管理首页 http://localhost:5173/；独立工作站 /sim-workstation
+npm run dev        # 工作站 http://localhost:5173/；运行控制 /?panel=control
 
 # 或使用已构建产物（端口 4173）
 npm run build
 npm run preview -- --port 4173 --host
-# 打开 http://localhost:4173/；独立工作站 /sim-workstation
+# 打开 http://localhost:4173/；运行控制 /?panel=control
 ```
 
 ## 一键启动（Windows）
@@ -121,15 +123,15 @@ set CARLA_RENDER_FPS=25
 ```bash
 # 从仓库根目录
 docker compose -f deploy/docker-compose.yml up --build
-# 打开 http://localhost:4173/；独立工作站 /sim-workstation（后端 :8000）
+# 打开 http://localhost:4173/；运行控制 /?panel=control（后端 :8000）
 ```
 
 Compose 前端通过 `VITE_BACKEND_URL=http://platform-api:8000` 访问平台。平台通过 `AW_HIL_CARLA_GATEWAY_URL` 连接容器可达的运行时，默认 `http://host.docker.internal:8001`。容器里的回环地址指向容器本身。四车要求本机回环隔离部署。Compose 完整链路仍需目标环境验证。
 
 ## 打开工作站
 
-- 开发：`http://localhost:5173/sim-workstation`
-- 预览构建：`http://localhost:4173/sim-workstation`
+- 开发：`http://localhost:5173/`
+- 预览构建：`http://localhost:4173/`
 - 打开后仅GET现有状态并订阅WebSocket，不重建世界、车辆、相机或其它传感器。
 - 左侧真实驾驶图与同帧检测，右侧真实点云及真值辅助，底部六卡可折叠；详细点云设置、俯视/复位/相机标定入口可用。
 - 右屏两类叠加不是同一数据源：点云来自 `/engine-api/lidar` 的实测回波；红/绿/黄轮廓是 `/engine-api/status` 的世界真值 actor（`vehicle.*`/`walker.*`/`traffic.*`，按自车 95 m 裁剪），**地图关卡自带的静态车辆/摆件不是 actor，不会有轮廓**。要看车辆轮廓，需由场景编辑器或 TrafficManager 生成 `vehicle.*` actor。
@@ -140,7 +142,7 @@ Compose 前端通过 `VITE_BACKEND_URL=http://platform-api:8000` 访问平台。
 
 ## CARLA 工作站与功能基准（R02d 历史记录）
 
-CARLA控制留在[工作站](http://127.0.0.1:5173/sim-workstation)页内，顶栏“车辆运行控制”展开可收起面板，提供引擎连接、车辆控制及统一Run/有界PID功能基准，不再跳回管理平台。所有操作显式触发；PID使用道路/Actor真值，非被测AI。
+CARLA控制现在由[工作站运行控制](http://127.0.0.1:5173/?panel=control)承接，提供引擎连接、车辆控制及统一Run/有界PID功能基准。以下为R02d历史记录，不代表本轮页面验收。所有操作显式触发；PID使用道路/Actor真值，非被测AI。
 
 8001已实际恢复原CARLA世界与S640；新原生场景捕获/70项准备在现场只读通过。8000启动及8001加载后续R02d代码的重载被工具审批拒绝，当前健康8001仍为首次恢复的观察版本，正式闭环未完成加载。具体命令见[恢复说明](docs/technical-design/2026-12-04/manual-recovery.md)，实现与证据见[R02d报告](docs/technical-design/2026-12-04/r02d-report.md)。不能把隔离PID闭环当现场执行、外部AI、20Hz或实物HIL验收。
 

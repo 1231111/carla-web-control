@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { capabilityLabels, parseRegistry, type CapabilityRegistry } from '../models/capabilityRegistry'
 import { TENDER_REQUIREMENTS } from '../models/catalog'
+import { pageDestination } from '../../../app/layout/nav'
 
 const props = defineProps<{ registry: CapabilityRegistry; frozen?: boolean }>()
 const checked = computed(() => {
@@ -30,7 +31,7 @@ const levels: Record<string, string> = {
           <dt>回读范围</dt><dd>{{ entry.readback }}</dd>
           <dt>限制</dt><dd>{{ entry.limitations.join('。') }}</dd>
           <dt>产品路径</dt><dd>
-            <RouterLink :to="entry.productPath">进入对应功能页（{{ entry.productPath }}）→</RouterLink> · {{ entry.version }}
+            <RouterLink :to="pageDestination(entry.productPath)" :title="entry.productPath">进入对应功能页 →</RouterLink> · {{ entry.version }}
             <template v-if="!frozen">
               · <RouterLink to="/reports">查看测评报告 →</RouterLink>
               · <RouterLink to="/data-center">查看证据档案 →</RouterLink>

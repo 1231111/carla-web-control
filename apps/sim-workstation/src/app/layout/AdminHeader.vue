@@ -6,7 +6,6 @@ import { useCatalogue } from '../stores/catalogue'
 import { useSystemStore, userRoleLabel } from '../../modules/system/stores/system'
 import { useLiveEngineStore } from '../../modules/live-engine/stores/liveEngine'
 import LiveConnectionBadge from '../../modules/live-engine/components/LiveConnectionBadge.vue'
-import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import RecordPicker from './RecordPicker.vue'
 import BenchIcon from './BenchIcon.vue'
 import { useTheme } from '../../shared/theme/theme'
@@ -126,14 +125,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="admin-header" data-testid="admin-header">
+  <aside class="workspace-tools" data-testid="workspace-tools" aria-label="画布公共工具">
     <button type="button" class="toggle" :aria-label="app.sidebarCollapsed ? '展开侧栏' : '收起侧栏'"
       :title="app.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" data-testid="sidebar-toggle" @click="app.toggleSidebar()">
       <BenchIcon name="toggle" />
     </button>
-    <div class="context" data-testid="header-context">
-      <AdminBreadcrumb v-if="!home" />
-    </div>
     <LiveConnectionBadge :status="live.status" :sensor-feed="live.sensorFeed"
       :received-at-ms="live.statusReceivedAtMs" :channel-connected="live.wsState === 'open'" />
     <div ref="actions" class="actions">
@@ -158,7 +154,7 @@ onBeforeUnmount(() => {
         <button type="button" data-testid="platform-logout" :disabled="logoutBusy" @click="logout">
           {{ logoutBusy ? '正在退出…' : '退出平台登录' }}
         </button>
-        <p class="account-note">系统功能统一在左侧「05 系统」进入</p>
+        <p class="account-note">权限、审计与资源监控由左侧平台治理中心进入。</p>
         <button type="button" :aria-expanded="panel === 'keys'" aria-controls="header-shortcuts"
           data-testid="header-shortcuts-toggle" @click="panel = panel === 'keys' ? 'account' : 'keys'">
           <BenchIcon name="keyboard" />键盘快捷键<kbd>?</kbd>
@@ -169,17 +165,19 @@ onBeforeUnmount(() => {
         </section>
       </nav>
     </div>
-  </header>
+  </aside>
 </template>
 
 <style scoped>
-/* 无横条：顶栏只是画布右上角的悬浮小字控件，与菜单/视口同一画布 */
-.admin-header { display: flex; align-items: center; gap: 14px; position: relative; z-index: 20;
-  padding: 10px 18px 2px 2px; flex: none; background: transparent; }
-.context { min-width: 0; margin-right: auto; }
+/* 公共工具落在功能轨底部，不占用工作站和业务页的纵向画布。 */
+.workspace-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  position: absolute; left: 28px; bottom: 12px; z-index: 65; width: calc(var(--sidebar-w) - 28px);
+  padding: 10px 4px; border-radius: 14px; background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur); box-shadow: var(--glass-highlight), var(--glass-shadow); }
+.workspace-tools > :deep(.live-connection) { order: 3; width: 100%; padding-left: 3px; }
 h1 { margin: 0; font-size: 15px; line-height: 1.3; letter-spacing: .03em; }
 p { margin: 1px 0 0; color: var(--bench-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actions { display: flex; align-items: center; gap: 8px; position: relative; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; position: relative; }
 button, .account a { display: flex; align-items: center; gap: 9px; background: transparent; border-radius: 4px;
   height: 32px; padding: 0 10px; cursor: pointer; font-size: 12.5px; color: var(--aw-color-text-secondary);
   transition: background .12s, color .12s; }
@@ -192,7 +190,7 @@ button, .account a { display: flex; align-items: center; gap: 9px; background: t
 .avatar { justify-content: center; width: 32px; padding: 0; color: #0d1511; background: #cfe3d6;
   border-radius: 10px; font-weight: 700; }
 .avatar:is(:hover,[aria-expanded=true]) { background: var(--aw-color-primary); }
-.account, .lookup { position: absolute; right: 0; top: calc(100% + 8px); width: min(230px, 88vw); }
+.account, .lookup { position: absolute; left: 0; bottom: calc(100% + 18px); width: min(280px, 80vw); }
 .lookup { width: min(330px, 72vw); border-radius: 16px; background: var(--glass-bg-strong);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), 0 24px 56px rgb(0 0 0 / 62%); }
@@ -212,7 +210,13 @@ kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; 
   color: var(--aw-color-text-secondary); border-radius: 3px; background: var(--bench-inset); }
 :deep(.live-connection) { border: 0; background: transparent; font-size: 11.5px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 :deep(.live-connection.online) { color: var(--aw-color-primary); }
-@media (max-width: 900px) { .admin-header { gap: 8px; padding: 0 10px; } p, :deep(.live-connection) { display: none; } }
+.sidebar-collapsed .workspace-tools { width: 42px; left: 24px; justify-content: center; }
+.sidebar-collapsed .theme-toggle, .sidebar-collapsed .sound-toggle,
+.sidebar-collapsed .workspace-tools > :deep(.live-connection) { display: none; }
+@media (max-width: 980px) {
+  .workspace-tools { width: 42px; left: 24px; justify-content: center; }
+  .theme-toggle, .sound-toggle, .workspace-tools > :deep(.live-connection) { display: none; }
+}
 @media (max-width: 560px) { .theme-toggle { font-size: 11.5px; height: 28px; padding: 0 6px; border-radius: 8px; background: var(--glass-bg-soft); }
 .theme-toggle:hover { color: var(--aw-color-primary); }
 .sound-toggle { display: none; } }

@@ -1,5 +1,4 @@
-/** Workflow navigation: one simulation workstation owns viewing, configuring
- * and running; legacy URLs redirect to the merged entry that replaced them. */
+/** Current business routes; removed pages have no redirect or retained shell. */
 import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecordRaw, type RouteRecordSingleView } from 'vue-router'
 import AdminLayout from './app/layout/AdminLayout.vue'
 import NotFoundView from './app/views/NotFoundView.vue'
@@ -21,9 +20,8 @@ declare module 'vue-router' {
   }
 }
 const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue')
-const resourceView = () => import('./modules/resource-library/views/ResourceLibraryView.vue')
+const sceneAssetsView = () => import('./modules/scene-assets/views/SceneAssetsView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
-const sceneEditorView = () => import('./modules/workstation/views/Workstation.vue')
 const sceneEditorEntry = () => import('./app/views/SceneEditorEntry.vue')
 const serviceConsoleView = () => import('./modules/service-consoles/views/ServiceConsoleView.vue')
 const serviceRoute = (
@@ -37,22 +35,15 @@ const page = (path: string, title: string, component: PageLoader): RouteRecordRa
   path, name: path, component: component as RouteRecordSingleView['component'],
   meta: { title, module: path, requiresAuth: true },
 })
-/** Legacy URL -> merged destination. Query and hash survive the redirect so
- * record selection, run ids and deep links keep working. */
-const legacyRedirect = (path: string, query: Record<string, string> = {}) =>
-  (to: { query: Record<string, unknown>; hash: string }): RouteLocationRaw => ({
-    path, query: { ...to.query, ...query } as Record<string, string>, hash: to.hash,
-  })
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
     meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: true } },
   page('cloud-control', '云控调度', () => import('./modules/cloud-control/views/CloudControlView.vue')),
-  page('scenarios', '场景库', () => import('./modules/scenarios/views/ScenariosView.vue')),
+  page('scene-assets', '场景与资产', sceneAssetsView),
   page('tasks', '测试任务', tasksView),
   page('reports', '测评报告', () => import('./modules/reports/views/ReportsView.vue')),
   page('algorithms', '算法中心', () => import('./modules/algorithms/views/AlgorithmCenterView.vue')),
   { path: 'ai-exam', name: 'ai-exam', component: () => import('./modules/algorithms/views/ExamCenterView.vue'), meta: { title: 'AI 考试', module: 'algorithms', requiresAuth: true } },
-  page('resource-library', '车辆与环境', resourceView),
   page('projects', '项目', () => import('./modules/projects/views/ProjectsView.vue')),
   page('data-center', '数据中心', () => import('./modules/data-center/views/DataCenterPage.vue')),
   page('business-loop', '闭环验收', () => import('./modules/business-loop/views/BusinessLoopView.vue')),
@@ -66,19 +57,7 @@ const adminChildren: RouteRecordRaw[] = [
   serviceRoute('cloud', '云控调度服务', 'service-cloud'),
   serviceRoute('data', '数据存储归档服务', 'service-data'),
   serviceRoute('resources', '资源监控服务', 'service-resources'),
-  // Merged simulation windows: the workstation viewport and its run-control
-  // panel replace the old live viewport / run-control pages.
-  { path: 'simulation', name: 'simulation', redirect: to => legacyRedirect('/',
-      ['lidar', 'sensor', 'sensors'].includes(String(to.query.view)) ? { panel: 'monitor' } : {})(to) },
-  { path: 'closed-loop', name: 'closed-loop', redirect: legacyRedirect('/', { panel: 'control' }) },
-  // Merged archive pages land on their parent page's tab.
-  { path: 'vehicles', name: 'vehicles', redirect: legacyRedirect('/resource-library', { tab: 'vehicle' }) },
-  { path: 'sensors', name: 'sensors', redirect: legacyRedirect('/resource-library', { tab: 'sensor' }) },
-  { path: 'environments', name: 'environments', redirect: legacyRedirect('/resource-library', { tab: 'environment' }) },
-  { path: 'test-plans', name: 'test-plans', redirect: legacyRedirect('/tasks', { tab: 'plans' }) },
-  { path: 'evaluation', name: 'evaluation', redirect: legacyRedirect('/reports', { tab: 'results' }) },
-  { path: 'metrics', name: 'metrics', redirect: legacyRedirect('/reports', { tab: 'metrics' }) },
-  { path: 'evaluation-rules', name: 'evaluation-rules', redirect: legacyRedirect('/reports', { tab: 'rules' }) },
+
 ]
 export const router = createRouter({
   history: createWebHistory(),
@@ -86,16 +65,8 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: LoginView,
       meta: { title: '登录', standalone: true, requiresAuth: false } },
     { path: '/', component: AdminLayout, children: adminChildren },
-    // The old standalone workstation is the same simulation window; send it
-    // to the one workstation instead of keeping a second copy.
-    { path: '/sim-workstation', name: 'sim-workstation',
-      redirect: to => legacyRedirect('/',
-        to.query.panel === 'control' ? { panel: 'control' } : {})(to) },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorEntry,
       meta: { title: '场景编辑', standalone: true, requiresAuth: true } },
-    // Fixed legacy endpoint used by the independent scene editor.
-    { path: '/scenario-editor/legacy', name: 'scenario-editor-legacy', component: sceneEditorView,
-      meta: { title: '旧版场景编辑', standalone: true, requiresAuth: false } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView,
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],

@@ -343,3 +343,11 @@ html.light .preview3d :is(.hint, .fallback) { color: #43524a; }
   content: ''; order: -1; flex: 1 1 16px; min-width: 16px;
   border-bottom: 1px dashed var(--bench-dash); transform: translateY(-3px);
 }
+
+/* 界面动效默认关闭；不影响原生传感器、视频流或仿真时间。 */
+.admin-layout, .admin-layout *, .admin-layout *::before, .admin-layout *::after,
+html:has(.admin-layout) .el-overlay, html:has(.admin-layout) .el-overlay * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

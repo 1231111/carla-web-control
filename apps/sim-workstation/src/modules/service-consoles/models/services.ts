@@ -85,8 +85,8 @@ export const SERVICE_DEFINITIONS: ServiceDefinition[] = [
     ],
     operations: [
       operation('三维编排', 'ready', '已接通', '参与者增删、拖拽位姿、航向和速度编辑。', '地图、参与者与环境参数', '场景快照', '打开三维编辑', '/scenario-editor'),
-      operation('场景生成', 'ready', '已接通', '由结构化场景生成标准场景文件，并执行子集守卫。', '场景快照', '标准场景文件', '进入场景库', '/scenarios'),
-      operation('真实校验', 'offline', '未接入', '外部校验器未部署时只做结构校验，不冒充真实校验通过。', '标准场景与道路文件', '校验结论与问题清单', '查看场景库', '/scenarios'),
+      operation('场景生成', 'ready', '已接通', '由结构化场景生成标准场景文件，并执行子集守卫。', '场景快照', '标准场景文件', '进入场景与资产', '/scene-assets?source=scenario'),
+      operation('真实校验', 'offline', '未接入', '外部校验器未部署时只做结构校验，不冒充真实校验通过。', '标准场景与道路文件', '校验结论与问题清单', '查看场景档案', '/scene-assets?source=scenario'),
       operation('标准执行', 'offline', '未接入', '官方运行器未部署时明确拒绝执行，不伪造运行结果。', '已校验场景', '运行记录与证据', '打开仿真工作站', '/'),
     ],
     timeline: ['选择地图', '编排参与者', '保存版本', '生成文件', '校验执行'],
@@ -111,8 +111,8 @@ export const SERVICE_DEFINITIONS: ServiceDefinition[] = [
     ],
     operations: [
       operation('世界运行', 'ready', '已接通', '同步推进虚拟世界、参与者和传感器。', '场景、车辆与环境配置', '逐帧世界状态', '打开工作站', '/'),
-      operation('动力学闭环', 'ready', '已验证', '参数绑定、冻结、写入、回读、逐帧核验和恢复已形成链路。', '动力学档案', '回读证据与行为结果', '配置车辆环境', '/resource-library'),
-      operation('传感器生成', 'partial', '部分接通', '相机、激光和雷达已接入；部分故障与环境能力仍不完整。', '传感器套件与故障配置', '逐帧原始传感器数据', '查看车辆环境', '/resource-library'),
+      operation('动力学闭环', 'ready', '已验证', '参数绑定、冻结、写入、回读、逐帧核验和恢复已形成链路。', '动力学档案', '回读证据与行为结果', '查看车辆档案', '/scene-assets?source=resource&kind=vehicle'),
+      operation('传感器生成', 'partial', '部分接通', '相机、激光和雷达已接入；部分故障与环境能力仍不完整。', '传感器套件与故障配置', '逐帧原始传感器数据', '查看传感器档案', '/scene-assets?source=resource&kind=sensor'),
       operation('硬件在环', 'offline', '未接入', '域控制器台架为外部被测硬件，当前没有真实台架闭环。', '虚拟传感器信号', '台架控制回传', '查看能力注册', '/requirements'),
     ],
     timeline: ['初始化世界', '写入动力学', '生成传感器', '接收控制', '安全恢复'],

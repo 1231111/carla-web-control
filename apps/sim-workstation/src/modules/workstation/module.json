@@ -11,8 +11,7 @@
   "businessDirectories": [
     "components",
     "models",
-    "stores",
-    "views"
+    "stores"
   ],
   "testDiscovery": {
     "include": [

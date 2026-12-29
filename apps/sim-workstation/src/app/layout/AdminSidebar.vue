@@ -37,7 +37,7 @@ const isOpen = (id: string) => id === currentModule.value || !collapsedModules.v
       </span>
       <span class="brand-text">
         <strong>自动驾驶人工智能<br>在环测试平台</strong>
-        <small>AW-HIL · TEST PLATFORM</small>
+        <small>仿真 · 测试 · 证据</small>
       </span>
     </RouterLink>
     <nav aria-label="按测试流程导航">
@@ -71,7 +71,7 @@ const isOpen = (id: string) => id === currentModule.value || !collapsedModules.v
 
 <style scoped>
 /* 菜单与右侧引擎区域同一磨砂画布：无面板底、无阴影块，文字直接排在画布上 */
-.admin-sidebar { position: absolute; left: 14px; top: 8px; bottom: 8px; z-index: 50;
+.admin-sidebar { position: absolute; left: 14px; top: 8px; bottom: 122px; z-index: 50;
   width: 212px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   background: transparent;
   transition: width .24s cubic-bezier(.4,0,.2,1); }
@@ -142,7 +142,7 @@ nav::-webkit-scrollbar-thumb { background: var(--bench-surface-3); border-radius
 .collapsed:hover .nav-item { justify-content: flex-start; padding-inline: 7px 9px; }
 @media (max-width: 980px) {
   /* 窄屏自动图标轨，悬停浮出展开 */
-  .admin-sidebar { width: 64px; left: 8px; top: 8px; bottom: 8px; }
+  .admin-sidebar { width: 64px; left: 8px; top: 8px; bottom: 174px; }
   .admin-sidebar:hover { width: 212px; border-radius: 18px;
     background: var(--glass-bg-strong);
     -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);

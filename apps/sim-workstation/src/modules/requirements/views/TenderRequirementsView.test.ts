@@ -56,6 +56,9 @@ describe('technical requirement traceability page', () => {
     expect(wrapper.findAll('tr[data-requirement]')).toHaveLength(100)
     expect(wrapper.get('[data-testid="requirements-visible-count"]').text()).toBe('显示 100 / 100 条原文记录')
   })
+})
+
+describe('能力注册读取与历史入口迁移', () => {
   it('保留历史审查，并列显示当前隔离云控的能力和未验收限制', async () => {
     vi.spyOn(api, 'capabilityRegistry').mockResolvedValue({
       version: 'fleet', productionAccepted: false, sha256: 'a'.repeat(64), modes: [],
@@ -90,5 +93,15 @@ describe('technical requirement traceability page', () => {
     expect(wrapper.text()).toContain('没有符合筛选条件的技术条款')
     await wrapper.get('[data-testid="requirements-empty-reset"]').trigger('click')
     expect(wrapper.findAll('tr[data-requirement]')).toHaveLength(100)
+  })
+  it('历史证据不改写，功能链接直接进入新中心', () => {
+    const wrapper = mountPage()
+    const paths = wrapper.findAll('a').map(link => link.attributes('href'))
+    expect(paths).toContain('/scene-assets?source=scenario')
+    expect(paths).toContain('/scene-assets?source=resource&kind=vehicle')
+    for (const removed of ['/scenarios', '/vehicles', '/sensors', '/environments', '/closed-loop', '/test-plans']) {
+      expect(paths).not.toContain(removed)
+    }
+    expect(wrapper.get('[data-testid="tender-source-sha"]').text()).toBe(TENDER_SOURCE.sha256)
   })
 })

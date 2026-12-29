@@ -21,6 +21,7 @@
     "modules.platform.modules.tasks.domain.execution_preflight",
     "modules.platform.modules.tasks.domain.fleet_evidence",
     "modules.platform.modules.tasks.domain.fleet_runs",
+    "modules.platform.modules.tasks.domain.modeling_candidates",
     "modules.platform.modules.tasks.domain.task_domain",
     "modules.platform.modules.tasks.infrastructure.run_repository"
   ]

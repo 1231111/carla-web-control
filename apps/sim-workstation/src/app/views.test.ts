@@ -13,8 +13,6 @@ import { router } from '../router'
 import DashboardView from '../modules/dashboard/views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import ProjectsView from '../modules/projects/views/ProjectsView.vue'
-import ScenariosView from '../modules/scenarios/views/ScenariosView.vue'
-import ResourceLibraryView from '../modules/resource-library/views/ResourceLibraryView.vue'
 import AlgorithmsView from '../modules/algorithms/views/AlgorithmsView.vue'
 import TasksView from '../modules/tasks/views/TasksView.vue'
 import ResourcesView from '../modules/resources/views/ResourcesView.vue'
@@ -32,8 +30,8 @@ import {
   fakeAlgorithm, fakeAppUser, fakeArchivePolicy, fakeArchiveRecord,
   fakeAuditLog, fakeCatalogEntry, fakeCleanupResult, fakeDataCenterOverview,
   fakeEvaluation, fakeEvaluationRule, fakeExportJob, fakeLineage,
-  fakeManagedResource, fakeMetricDefinition, fakeMonitoring,
-  fakeProject, fakeProjectDetail, fakeScenario, fakeTestPlan, fakeTestTask,
+  fakeMetricDefinition, fakeMonitoring,
+  fakeProject, fakeProjectDetail, fakeTestPlan, fakeTestTask,
 } from '../test-helpers'
 
 vi.mock('../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
@@ -41,77 +39,21 @@ vi.mock('../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore:
 // 管理页面使用隔离的业务响应。
 vi.mock('../shared/http/index', async originalHttp => {
   const transport = await originalHttp<typeof import('../shared/http/index')>()
-  const mocked = await (() => ({
-  api: {
-    getEngineStatus: vi.fn(),
-    listProjects: vi.fn(),
-    getProject: vi.fn(),
-    createProject: vi.fn(),
-    updateProject: vi.fn(),
-    archiveProject: vi.fn(),
-    deleteProject: vi.fn(),
-    listScenarios: vi.fn(),
-    getScenario: vi.fn(),
-    createScenario: vi.fn(),
-    updateScenario: vi.fn(),
-    listScenarioVersions: vi.fn(),
-    getScenarioVersion: vi.fn(),
-    importScenario: vi.fn(),
-    exportScenario: vi.fn(),
-    listResources: vi.fn(),
-    getResource: vi.fn(),
-    createResource: vi.fn(),
-    updateResource: vi.fn(),
-    deleteResource: vi.fn(),
-    exportResource: vi.fn(),
-    importResource: vi.fn(),
-    getMonitoring: vi.fn(),
-    listAlgorithms: vi.fn(),
-    getAlgorithm: vi.fn(),
-    createAlgorithm: vi.fn(),
-    updateAlgorithm: vi.fn(),
-    healthCheckAlgorithm: vi.fn(),
-    listTestPlans: vi.fn(),
-    createTestPlan: vi.fn(),
-    updateTestPlan: vi.fn(),
-    deleteTestPlan: vi.fn(),
-    listTestTasks: vi.fn(),
-    getTestTask: vi.fn(),
-    createTestTask: vi.fn(),
-    submitTestTask: vi.fn(),
-    cancelTestTask: vi.fn(),
-    retryTestTask: vi.fn(),
-    listUsers: vi.fn(),
-    createUser: vi.fn(),
-    updateUser: vi.fn(),
-    deleteUser: vi.fn(),
-    listAuditLogs: vi.fn(),
-    listMetrics: vi.fn(),
-    createMetric: vi.fn(),
-    updateMetric: vi.fn(),
-    listEvaluationRules: vi.fn(),
-    createEvaluationRule: vi.fn(),
-    listEvaluations: vi.fn(),
-    evaluateRun: vi.fn(),
-    getTaskEvaluation: vi.fn(),
-    getDataCenterOverview: vi.fn(),
-    listCatalog: vi.fn(),
-    getLineage: vi.fn(),
-    listArchivePolicies: vi.fn(),
-    createArchivePolicy: vi.fn(),
-    deleteArchivePolicy: vi.fn(),
-    listArchives: vi.fn(),
-    archiveRun: vi.fn(),
-    deleteArchive: vi.fn(),
-    listExports: vi.fn(),
-    createExport: vi.fn(),
-    downloadExport: vi.fn(),
-    deleteExport: vi.fn(),
-    cleanupDataCenter: vi.fn(),
-  },
-  setApiActor: vi.fn(),
-  getApiActor: vi.fn(() => null),
-}))()
+  const methods = [
+    'getEngineStatus', 'listProjects', 'getProject', 'createProject', 'updateProject', 'archiveProject', 'deleteProject',
+    'listScenarios', 'getScenario', 'createScenario', 'updateScenario', 'listScenarioVersions', 'getScenarioVersion',
+    'importScenario', 'exportScenario', 'listResources', 'getResource', 'createResource', 'updateResource',
+    'deleteResource', 'exportResource', 'importResource', 'getMonitoring', 'listAlgorithms', 'getAlgorithm',
+    'createAlgorithm', 'updateAlgorithm', 'healthCheckAlgorithm', 'listTestPlans', 'createTestPlan', 'updateTestPlan',
+    'deleteTestPlan', 'listTestTasks', 'getTestTask', 'createTestTask', 'submitTestTask', 'cancelTestTask', 'retryTestTask',
+    'listUsers', 'createUser', 'updateUser', 'deleteUser', 'listAuditLogs', 'listMetrics', 'createMetric', 'updateMetric',
+    'listEvaluationRules', 'createEvaluationRule', 'listEvaluations', 'evaluateRun', 'getTaskEvaluation',
+    'getDataCenterOverview', 'listCatalog', 'getLineage', 'listArchivePolicies', 'createArchivePolicy',
+    'deleteArchivePolicy', 'listArchives', 'archiveRun', 'deleteArchive', 'listExports', 'createExport',
+    'downloadExport', 'deleteExport', 'cleanupDataCenter',
+  ]
+  const mocked = { api: Object.fromEntries(methods.map(name => [name, vi.fn()])),
+    setApiActor: vi.fn(), getApiActor: vi.fn(() => null) }
   return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
 })
 
@@ -178,11 +120,13 @@ describe('NotFoundView（404）', () => {
   })
 })
 
-describe('P16 管理业务真实页', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
-    setActivePinia(createPinia())
-  })
+function resetBusinessMocks() {
+  vi.resetAllMocks()
+  setActivePinia(createPinia())
+}
+
+describe('项目归档页面', () => {
+  beforeEach(resetBusinessMocks)
 
   it('项目页：空态“暂无项目”；有数据时列出编码/名称/状态', async () => {
     vi.mocked(api.listProjects).mockResolvedValue({ projects: [] })
@@ -213,50 +157,10 @@ describe('P16 管理业务真实页', () => {
     wrapper.unmount()
   })
 
-  it('场景库页：种子场景列出且可按名字搜索；含项目与状态列', async () => {
-    vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
-    vi.mocked(api.listScenarios).mockResolvedValue({
-      scenarios: [fakeScenario({ projectId: 'proj-1', code: 'urban', status: 'active' })],
-    })
-    const wrapper = mountWithPlugins(ScenariosView)
-    await settle()
-    expect(wrapper.text()).toContain('Urban Intersection')
-    expect(wrapper.text()).toContain('urban')
-    expect(wrapper.text()).toContain('演示项目')
-    expect(wrapper.text()).toContain('已发布')
-    await wrapper.find('.el-table__row').trigger('click')
-    await settle()
-    expect(wrapper.text()).toContain('编辑此场景')
-    expect(wrapper.get('[data-testid="scenarios-open-workstation"]').attributes('href')).toBe('/scenario-editor?scenarioId=sc-1')
-    expect(wrapper.findAll('a').some((link) => link.attributes('href') === '/?scenarioId=sc-1')).toBe(true)
-    wrapper.unmount()
-  })
+})
 
-  it('捕获的原生CARLA场景禁止进入草稿编辑器', async () => {
-    vi.mocked(api.listProjects).mockResolvedValue({ projects: [] })
-    vi.mocked(api.listScenarios).mockResolvedValue({ scenarios: [fakeScenario({ snapshotSchemaVersion: 'carla-native-bind-existing/1.0' })] })
-    const wrapper = mountWithPlugins(ScenariosView)
-    await settle(); await wrapper.find('.el-table__row').trigger('click'); await settle()
-    expect(wrapper.find('[data-testid="scenarios-open-workstation"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="native-scene-readonly"]').text()).toContain('不进入草稿编辑器')
-    wrapper.unmount()
-  })
-
-  it('资源库页：车辆能力展示真实模型；空态“暂无资源”', async () => {
-    vi.mocked(api.listResources).mockResolvedValue({ resources: [fakeManagedResource()] })
-    const wrapper = mountWithPlugins(ResourceLibraryView)
-    await settle()
-    expect(wrapper.text()).toContain('演示车辆资源')
-    expect(wrapper.text()).toContain('轿车')
-    expect(wrapper.text()).toContain('仅场景编辑预览')
-    wrapper.unmount()
-
-    vi.mocked(api.listResources).mockResolvedValue({ resources: [] })
-    const empty = mountWithPlugins(ResourceLibraryView)
-    await settle()
-    expect(empty.text()).toContain('暂无资源')
-    empty.unmount()
-  })
+describe('算法与任务真实页', () => {
+  beforeEach(resetBusinessMocks)
 
   it('算法页：健康文案诚实（未验证），不出现“已连接/正常”', async () => {
     vi.mocked(api.listAlgorithms).mockResolvedValue({
@@ -306,6 +210,10 @@ describe('P16 管理业务真实页', () => {
     wrapper.unmount()
   })
 
+})
+
+describe('治理真实页', () => {
+  beforeEach(resetBusinessMocks)
   it('资源监控页：GPU 不可用时明确显示本机无 GPU，不编造数值', async () => {
     vi.mocked(api.getMonitoring).mockResolvedValue(fakeMonitoring())
     const wrapper = mountWithPlugins(ResourcesView)
@@ -402,8 +310,7 @@ describe('P17 测评页（EvaluationView）', () => {
   })
 })
 
-describe('P18 数据中心独立页面', () => {
-  function mockDataCenterEmpty() {
+function mockDataCenterEmpty() {
     vi.mocked(api.getDataCenterOverview).mockResolvedValue(fakeDataCenterOverview())
     vi.mocked(api.listCatalog).mockResolvedValue({ entries: [], total: 0, limit: 50, offset: 0 })
     vi.mocked(api.listArchivePolicies).mockResolvedValue({ archivePolicies: [], total: 0 })
@@ -411,7 +318,7 @@ describe('P18 数据中心独立页面', () => {
     vi.mocked(api.listExports).mockResolvedValue({ exports: [], total: 0, limit: 50, offset: 0 })
   }
 
-  async function mountReportsWithDataCenter() {
+async function mountReportsWithDataCenter() {
     vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [] })
     vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [] })
     vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [] })
@@ -423,6 +330,7 @@ describe('P18 数据中心独立页面', () => {
     return wrapper
   }
 
+describe('数据中心独立查询', () => {
   it('Run 原始数据链接只读筛选编目，路由更新后自动切换 Run', async () => {
     await router.push('/data-center?runId=run-A')
     const wrapper = await mountReportsWithDataCenter()
@@ -455,6 +363,9 @@ describe('P18 数据中心独立页面', () => {
     wrapper.unmount()
   })
 
+})
+
+describe('数据中心证据与清理', () => {
   it('关联链：缺失环节明确标“缺失”，不编造', async () => {
     vi.mocked(api.getLineage).mockResolvedValue(fakeLineage())
     const wrapper = await mountReportsWithDataCenter()

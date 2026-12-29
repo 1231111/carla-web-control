@@ -4,6 +4,7 @@ import { api } from '../api/index'
 import { capabilityLabels, type CapabilityRegistry } from '../models/capabilityRegistry'
 import CapabilityEvidence from './CapabilityEvidence.vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import { pageDestination } from '../../../app/layout/nav'
 import { AwButton, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag } from '../../../shared/components'
 import type { StatusKind } from '../../../shared/components'
 import {
@@ -126,7 +127,7 @@ function clearFilters(): void {
                   <td class="title-cell">{{ item.title }}<span v-if="item.recordType === 'context'" class="context-label">背景说明</span><span v-if="item.kind === 'hardware'" class="context-label">硬件</span></td>
                   <td>{{ REQUIREMENT_GROUP_LABELS[item.group] }}</td>
                   <td><AwStatusTag :status="tone(item)" :label="REQUIREMENT_STATUS_LABELS[item.status]" /></td>
-                  <td><RouterLink :to="item.pagePath" class="page-link">{{ item.pageLabel }}</RouterLink></td>
+                  <td><RouterLink :to="pageDestination(item.pagePath)" class="page-link">{{ item.pageLabel }}</RouterLink></td>
                   <td><button class="detail-toggle" type="button" :aria-expanded="expandedId === item.id" :aria-controls="`detail-${item.id}`" @click="toggle(item.id)">{{ expandedId === item.id ? '收起' : '查看' }}</button></td>
                 </tr>
                 <tr v-if="expandedId === item.id" :id="`detail-${item.id}`" class="detail-row">
@@ -144,7 +145,7 @@ function clearFilters(): void {
                         <p>{{ liveEntry.limitations.join('、') }}</p>
                       </template>
                       <p class="detail-links">
-                        <RouterLink :to="item.pagePath" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
+                        <RouterLink :to="pageDestination(item.pagePath)" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
                         <RouterLink to="/reports" class="page-link" data-testid="requirement-report-link">查看测评报告 →</RouterLink>
                         <RouterLink to="/data-center" class="page-link" data-testid="requirement-evidence-link">查看证据档案 →</RouterLink>
                       </p>

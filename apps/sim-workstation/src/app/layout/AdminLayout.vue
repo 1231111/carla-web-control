@@ -9,8 +9,8 @@ const app = useAppStore()
 <template>
   <div class="admin-layout" :class="{ 'sidebar-collapsed': app.sidebarCollapsed }" data-testid="admin-layout">
     <AdminSidebar />
+    <AdminHeader />
     <main class="admin-main">
-      <AdminHeader />
       <RouterView v-slot="{ Component, route }">
         <component :is="Component" :key="route.name" />
       </RouterView>

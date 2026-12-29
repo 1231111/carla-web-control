@@ -241,7 +241,7 @@ def management_ready(origin: str = MANAGEMENT) -> bool:
 
 
 def frontend_ready(origin: str = WORKSTATION) -> bool:
-    page = _request(origin, "/sim-workstation", html=True)
+    page = _request(origin, "/", html=True)
     if not page or not re.search(r"<title>(?:自动驾驶人工智能在环测试平台|AW-HIL Sim Workstation(?:\s[^<]*)?)</title>", page):
         return False
     if not re.search(r'src="/src/main\.ts(?:\?[^"]*)?"', page):

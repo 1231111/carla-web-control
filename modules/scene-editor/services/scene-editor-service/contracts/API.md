@@ -32,7 +32,7 @@
 
 ## 静态站点
 
-`app.site:app` 仅为 `/`、`/pipeline`、`/workstation` 的 GET 和 HEAD 请求提供入口页。公开资源必须位于 `assets/`、`models/`、`textures/` 或 `backgrounds/`。缺失文件、未知页面、未知 API 返回 404，已知 API 的错误方法仍按原路由返回 405。开发入口 `app.main:app` 不注册静态页面。
+`app.site:app` 仅为 `/`、`/compose`、`/compose-standard`、`/tools`、`/roads`、`/assets`、`/modeling`、`/pipeline` 的 GET 和 HEAD 请求提供入口页。废弃的 `/workstation`、`/canvas-legacy` 返回 404。公开资源必须位于 `assets/`、`models/`、`textures/` 或 `backgrounds/`。缺失文件、未知页面、未知 API 返回 404，已知 API 的错误方法仍按原路由返回 405。开发入口 `app.main:app` 不注册静态页面。
 
 ## 离线工具作业
 

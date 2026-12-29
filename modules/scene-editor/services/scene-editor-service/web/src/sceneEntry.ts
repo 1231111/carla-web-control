@@ -29,8 +29,6 @@ export function sceneEditorRoutes(): RouteRecordRaw[] {
     { path: '/assets', component: () => import('./AssetLibrary.vue') },
     { path: '/modeling', name: 'scene-modeling', component: () => import('./ModelingWorkbench.vue') },
     { path: '/pipeline', component: () => import('./PipelineStatus.vue') },
-    { path: '/workstation', component: () => import('./LegacyEditor.vue') },
-    { path: '/canvas-legacy', name: 'scene-canvas-legacy', component: () => import('./CanvasEditor.vue') },
     { path: '/:pathMatch(.*)*', name: 'scene-not-found', component: {
       render: () => h('main', { class: 'scene-entry-not-found', style: { padding: '32px', fontFamily: 'system-ui', color: '#F8FAFC', background: '#0B1120', minHeight: '100vh', boxSizing: 'border-box' } }, [
         h('h1', '页面不存在'), h('p', '这个地址没有场景编辑页面。'),

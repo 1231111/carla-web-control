@@ -10,6 +10,8 @@ def build_router(runtime):
     router.include_router(build_resources(runtime))
     from ..modules.resource_library.api.router import build_router as build_resource_library
     router.include_router(build_resource_library(runtime))
+    from ..modules.scene_assets.api.composition import build_router as build_scene_assets
+    router.include_router(build_scene_assets(runtime))
     from ..modules.projects.api.router import build_router as build_projects
     router.include_router(build_projects(runtime))
     from ..modules.requirements.api.router import build_router as build_requirements

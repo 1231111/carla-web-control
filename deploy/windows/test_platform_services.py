@@ -207,9 +207,9 @@ class PlatformStartupTests(unittest.TestCase):
             ("GET", "/api/v1/auth/ready", None), ("GET", "/api/v1/auth/ready", None)])
 
     def test_declines_an_unrelated_frontend_and_prevents_vite_port_fallback(self):
-        self.server.replies["/sim-workstation"] = "<title>Different UI</title>"
+        self.server.replies["/"] = "<title>Different UI</title>"
         self.assertFalse(services.frontend_ready(self.origin))
-        self.server.replies["/sim-workstation"] = '<title>AW-HIL Sim Workstation</title><script src="/src/main.ts?t=123"></script>'
+        self.server.replies["/"] = '<title>AW-HIL Sim Workstation</title><script src="/src/main.ts?t=123"></script>'
         self.assertFalse(services.frontend_ready(self.origin))
         self.server.replies["/contracts/aw-hil-braking-1.0.schema.json"] = {"$id": "urn:aw-hil:braking:1.0"}
         self.assertTrue(services.frontend_ready(self.origin))
@@ -224,17 +224,17 @@ class PlatformStartupTests(unittest.TestCase):
         page = (directory / "index.html").read_text(encoding="utf-8")
         contract = "/contracts/aw-hil-braking-1.0.schema.json"
         self.server.replies[contract] = {"$id": "urn:aw-hil:braking:1.0"}
-        self.server.replies["/sim-workstation"] = page
+        self.server.replies["/"] = page
         self.assertTrue(services.frontend_ready(self.origin))
         title = "自动驾驶人工智能在环测试平台"
         self.assertIn(f"<title>{title}</title>", page)
-        self.server.replies["/sim-workstation"] = page.replace(title, "AW-HIL Sim Workstation — DEMO")
+        self.server.replies["/"] = page.replace(title, "AW-HIL Sim Workstation — DEMO")
         self.assertTrue(services.frontend_ready(self.origin))
         for wrong in (page.replace(title, "其他工作站"), page.replace(title, title + "副本"),
                       page.replace("/src/main.ts", "/src/other.ts")):
-            self.server.replies["/sim-workstation"] = wrong
+            self.server.replies["/"] = wrong
             self.assertFalse(services.frontend_ready(self.origin))
-        self.server.replies["/sim-workstation"] = page
+        self.server.replies["/"] = page
         self.server.replies[contract] = {"$id": "urn:other:braking:1.0"}
         self.assertFalse(services.frontend_ready(self.origin))
 

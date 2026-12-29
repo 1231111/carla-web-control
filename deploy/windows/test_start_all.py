@@ -215,6 +215,8 @@ class BatchBatTests(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn('--no-browser', r.stdout)
+            self.assertIn('Open / with ego restoration.', r.stdout)
+            self.assertNotIn('/sim-workstation', r.stdout)
             self.assertEqual(list(Path(d).iterdir()), [])
         for a in (
             ('--unknown',),
@@ -229,6 +231,19 @@ class BatchBatTests(unittest.TestCase):
                 r = self.parser(a)
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertIn('Invalid startup arguments', r.stdout)
+
+    def test_workstation_and_exam_browser_destinations_use_current_routes(self):
+        fragment = 'set "START_URL=' + source().split('set "START_URL=', 1)[1].split('echo Ready:', 1)[0]
+        with tempfile.TemporaryDirectory(prefix='aw-url-') as directory:
+            entry = Path(directory) / 'browser-url.bat'
+            for mode, expected in (('1', '/ai-exam'), ('0', '/')):
+                entry.write_text('@echo off\nset "START_EXAM=' + mode + '"\n' + fragment
+                                 + '\necho selected=%START_URL%\n', encoding='utf8')
+                result = subprocess.run(['cmd.exe', '/d', '/c', 'call', str(entry)], cwd=directory,
+                                        capture_output=True, text=True, timeout=10,
+                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(), 'selected=http://127.0.0.1:5173' + expected)
 
     def test_embedded_blocks_parse_and_order_is_explicit(self):
         t = source()

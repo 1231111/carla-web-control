@@ -11,9 +11,10 @@ describe('独立场景编辑入口', () => {
     expect(sceneEntryTarget(router.currentRoute.value.fullPath.split('?')[1].split('#')[0])).toEqual({ id: 'sc-1', versionId: 'v-2' })
   })
 
-  it('旧画布只在明确旧入口，未知地址显示不存在，不退回旧画布', () => {
+  it('废弃页面和未知地址均显示不存在，制作入口保留', () => {
     const router = createRouter({ history: createMemoryHistory(), routes: sceneEditorRoutes() })
-    expect(router.resolve('/canvas-legacy').name).toBe('scene-canvas-legacy')
+    expect(router.resolve('/canvas-legacy').name).toBe('scene-not-found')
+    expect(router.resolve('/workstation?scenarioId=sc-1&versionId=v-2').name).toBe('scene-not-found')
     expect(router.resolve('/missing-page').name).toBe('scene-not-found')
     expect(router.resolve('/compose').name).toBe('scene-compose')
   })

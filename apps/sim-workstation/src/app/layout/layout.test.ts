@@ -92,7 +92,8 @@ describe('AdminHeader', () => {
     const wrapper = mountWithPlugins(AdminHeader)
     expect(wrapper.find('input[type=search]').exists()).toBe(false)
     // 一体化画布：首页无标题横条，顶栏只留悬浮小字控件
-    expect(wrapper.find('[data-testid="header-context"] h1').exists()).toBe(false)
+    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="workspace-tools"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="live-engine-connection"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="open-workstation"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="user-area"]').attributes('aria-expanded')).toBe('false')
@@ -101,9 +102,9 @@ describe('AdminHeader', () => {
     await toggle.trigger('click')
     expect(useAppStore().sidebarCollapsed).toBe(true)
     expect(wrapper.find('[data-testid="sidebar-toggle"]').attributes('aria-label')).toContain('展开侧栏')
-    await router.push('/scenarios')
+    await router.push('/scene-assets?source=scenario')
     await nextTick()
-    expect(wrapper.find('[data-testid="admin-breadcrumb"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-breadcrumb"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -114,7 +115,7 @@ describe('AdminHeader', () => {
     await avatar.trigger('click')
     expect(wrapper.get('#account-menu').text()).toContain('admin')
     expect(wrapper.findAll('#account-menu a')).toHaveLength(0)
-    expect(wrapper.get('#account-menu').text()).toContain('05 系统')
+    expect(wrapper.get('#account-menu').text()).toContain('左侧平台治理中心')
     await wrapper.get('[data-testid="header-shortcuts-toggle"]').trigger('click')
     expect(wrapper.findAll('#header-shortcuts kbd').map(key => key.text())).toEqual(['/', 'F', 'R', '?', 'Esc'])
     expect(wrapper.get('#header-shortcuts').text()).toContain('仅在仿真工作台')
@@ -128,7 +129,9 @@ describe('AdminHeader', () => {
     expect(document.activeElement).toBe(avatar.element)
     wrapper.unmount()
   })
+})
 
+describe('画布账户与搜索', () => {
   it('身份切换后按真实用户及角色显示，找不到身份时保留待核验标记', async () => {
     const { useSystemStore } = await import('../../modules/system/stores/system')
     const wrapper = mountWithPlugins(AdminHeader)
@@ -176,15 +179,17 @@ describe('AdminHeader', () => {
 })
 
 describe('AdminSidebar', () => {
-  it('按测试流程导航，项目归入系统组并高亮', async () => {
+  it('按六中心导航，项目归入编排运行并高亮，各组可展开访问', async () => {
     vi.stubGlobal('fetch', onlineFetch())
     await router.push('/projects')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
     expect(wrapper.findAll('.module header strong').map(n => n.text()))
-      .toEqual(['准备考题', '接入考生', '配置考场', '开始测试', '查看成绩', '平台管理'])
+      .toEqual(PLATFORM_MODULES.map(module => module.title))
     for (const mod of PLATFORM_MODULES) {
       expect(wrapper.find(`[data-testid="module-${mod.id}"]`).exists()).toBe(true)
+      const toggle = wrapper.get(`[data-testid="module-toggle-${mod.id}"]`)
+      if (toggle.attributes('aria-expanded') === 'false') await toggle.trigger('click')
       for (const name of mod.children) {
         expect(wrapper.find(`[data-testid="nav-${name}"]`).text()).toContain(getNavItem(name).title)
       }
@@ -192,7 +197,7 @@ describe('AdminSidebar', () => {
     const active = wrapper.find('[data-testid="nav-projects"]')
     expect(active.classes()).toContain('active')
     expect(active.attributes('aria-current')).toBe('page')
-    expect(wrapper.find('[data-testid="module-system"]').classes()).toContain('active')
+    expect(wrapper.find('[data-testid="module-run"]').classes()).toContain('active')
     wrapper.unmount()
   })
 
@@ -209,12 +214,12 @@ describe('AdminSidebar', () => {
 })
 
 describe('AdminBreadcrumb', () => {
-  it('/scenarios 显示 准备考题 / 场景库', async () => {
-    await router.push('/scenarios')
+  it('/scene-assets 显示场景与资产中心上下文', async () => {
+    await router.push('/scene-assets?source=scenario')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('01 准备考题')
-    expect(wrapper.text()).toContain('场景库')
+    expect(wrapper.text()).toContain('场景与资产中心')
+    expect(wrapper.text()).toContain('场景与资产')
     wrapper.unmount()
   })
 })
@@ -279,9 +284,9 @@ describe('AdminLayout', () => {
     await router.isReady()
     const wrapper = mountWithPlugins(AdminLayout)
     await flushPromises()
-    expect(wrapper.find('[data-testid="admin-header"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="workspace-tools"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="admin-sidebar"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="admin-breadcrumb"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="admin-breadcrumb"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="admin-status-bar"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('测评')
     expect(wrapper.text()).toContain('尚未测评')

@@ -6,15 +6,15 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { router } from '../router'
 import AdminLayout from './layout/AdminLayout.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PLATFORM_MODULES, getNavItem, menuParent, moduleOf } from './layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PLATFORM_MODULES, getNavItem, menuParent, moduleOf, pageDestination, sectionDestination } from './layout/nav'
 import { buildBreadcrumbs } from './layout/breadcrumb'
 
 describe('导航定义（nav.ts）', () => {
   it('菜单只剩流程入口，路径与路由名唯一', () => {
     expect(ADMIN_NAV_ITEMS.map(i => i.path)).toEqual([
-      '/scenarios', '/algorithms', '/cloud-control', '/tasks', '/reports', '/data-center',
+      '/scene-assets', '/algorithms', '/tasks', '/projects', '/cloud-control', '/reports', '/data-center',
       '/business-loop',
-      '/projects', '/resources', '/system', '/requirements',
+      '/resources', '/system', '/requirements',
     ])
     const paths = ADMIN_NAV_ITEMS.map((i) => i.path)
     const names = ADMIN_NAV_ITEMS.map((i) => i.name)
@@ -34,20 +34,26 @@ describe('导航定义（nav.ts）', () => {
   })
 
   it('按测试流程分组，旧页归到合并后的入口', () => {
-    expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['准备考题', '接入考生', '配置考场', '开始测试', '查看成绩', '平台管理'])
+    expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['场景与资产中心', '被测对象中心', '测试编排与运行中心', '云控协同中心', '测评与质量闭环中心', '平台治理中心'])
     const children = PLATFORM_MODULES.flatMap(m => m.children)
     expect(new Set(children).size).toBe(children.length)
-    // 闭环六段：准备考题/接入考生/配置考场/开始测试/查看成绩/平台管理 = 14 项。
-    expect(children).toEqual(['scenarios', 'scenario-editor', 'algorithms', 'cloud-control',
-      'resource-library', 'dashboard', 'tasks', 'reports', 'data-center', 'business-loop',
-      'projects', 'resources', 'system', 'requirements'])
+    // 六中心先统一入口归属，阶段一只迁移场景与资源业务。
+    expect(children).toEqual(['scene-assets', 'algorithms',
+      'dashboard', 'tasks', 'projects', 'cloud-control', 'reports', 'data-center', 'business-loop',
+      'resources', 'system', 'requirements'])
     expect(moduleOf('dashboard').id).toBe('run')
     expect(moduleOf('simulation').id).toBe('run')
     expect(moduleOf('closed-loop').id).toBe('run')
     expect(moduleOf('algorithms').id).toBe('algorithms')
-    expect(moduleOf('cloud-control').id).toBe('algorithms')
+    expect(moduleOf('cloud-control').id).toBe('cloud')
+    expect(moduleOf('service-cloud').id).toBe('cloud')
+    expect(moduleOf('projects').id).toBe('run')
+    expect(moduleOf('test-plans').id).toBe('run')
     expect(moduleOf('scenarios').id).toBe('prepare')
     expect(moduleOf('scenario-editor').id).toBe('prepare')
+    expect(moduleOf('resource-library').id).toBe('prepare')
+    expect(menuParent('scenarios')).toBe('scene-assets')
+    expect(menuParent('vehicles')).toBe('scene-assets')
     expect(moduleOf('tasks').id).toBe('run')
     expect(moduleOf('evaluation').id).toBe('results')
     expect(moduleOf('system').id).toBe('system')
@@ -57,32 +63,35 @@ describe('导航定义（nav.ts）', () => {
     expect(menuParent('evaluation')).toBe('reports')
   })
 
-  it('旧仿真窗口与档案页重定向到合并入口，查询与锚点保留', async () => {
-    const history = createRouter({ history: createMemoryHistory(), routes: router.options.routes })
-    await history.push('/closed-loop?runId=original#controls')
-    expect(history.currentRoute.value.path).toBe('/')
-    expect(history.currentRoute.value.query).toEqual({ runId: 'original', panel: 'control' })
-    expect(history.currentRoute.value.hash).toBe('#controls')
-    await history.push('/simulation?view=lidar#frame')
-    expect(history.currentRoute.value.path).toBe('/')
-    expect(history.currentRoute.value.query).toEqual({ view: 'lidar', panel: 'monitor' })
-    expect(history.currentRoute.value.hash).toBe('#frame')
-    await history.push('/sim-workstation?panel=control')
-    expect(history.currentRoute.value.fullPath).toBe('/?panel=control')
-    await history.push('/vehicles')
-    expect(history.currentRoute.value.fullPath).toBe('/resource-library?tab=vehicle')
-    await history.push('/algorithms?select=alg-1')
-    expect(history.currentRoute.value.fullPath).toBe('/algorithms?select=alg-1')
-    await history.push('/test-plans')
-    expect(history.currentRoute.value.fullPath).toBe('/tasks?tab=plans')
-    await history.push('/evaluation?runId=run-1')
-    expect(history.currentRoute.value.fullPath).toBe('/reports?runId=run-1&tab=results')
-    await history.push('/metrics')
-    expect(history.currentRoute.value.fullPath).toBe('/reports?tab=metrics')
-    await history.push('/evaluation-rules')
-    expect(history.currentRoute.value.fullPath).toBe('/reports?tab=rules')
-  })
+})
 
+describe('兼容入口', () => {
+  it('废弃页面及其管理子路由已删除，不留重定向壳', async () => {
+    const history = createRouter({ history: createMemoryHistory(), routes: router.options.routes })
+    for (const path of ['/scenarios', '/resource-library', '/vehicles', '/sensors', '/environments',
+      '/simulation', '/closed-loop', '/sim-workstation', '/test-plans', '/evaluation', '/metrics',
+      '/evaluation-rules', '/scenario-editor/legacy', '/scene-assets/scenarios/manage', '/scene-assets/resources/manage']) {
+      const resolved = router.resolve(path)
+      expect(resolved.name, path).toBe('not-found')
+      await history.push(path + '?select=original#old')
+      expect(history.currentRoute.value.path, path).toBe(path)
+      expect(history.currentRoute.value.redirectedFrom, path).toBeUndefined()
+    }
+  })
+  it('历史功能语义和证据pagePath指向真实新入口，不重新启用废弃路由', () => {
+    expect(sectionDestination('scenarios', undefined)).toEqual({ path: '/scene-assets', query: { source: 'scenario' } })
+    expect(pageDestination('/vehicles?select=original&version=2&source=scenario&kind=sensor#versions'))
+      .toBe('/scene-assets?select=original&version=2&source=resource&kind=vehicle#versions')
+    expect(pageDestination('/resource-library?select=r-1')).toBe('/scene-assets?select=r-1&source=resource')
+    expect(pageDestination('/scenarios?select=s-1')).toBe('/scene-assets?select=s-1&source=scenario')
+    expect(pageDestination('/closed-loop?runId=r-1')).toBe('/?runId=r-1&panel=control')
+    expect(pageDestination('/test-plans?projectId=p-1')).toBe('/tasks?projectId=p-1&tab=plans')
+    expect(pageDestination('/evaluation?runId=r-1')).toBe('/reports?runId=r-1&tab=results')
+    expect(pageDestination('/metrics')).toBe('/reports?tab=metrics')
+    expect(pageDestination('/evaluation-rules')).toBe('/reports?tab=rules')
+    expect(pageDestination('/tasks?tab=plans#current')).toBe('/tasks?tab=plans#current')
+    expect(pageDestination('https://external.example')).toBe('https://external.example')
+  })
   it('工作台定义存在', () => {
     expect(DASHBOARD_NAV.path).toBe('/')
     expect(DASHBOARD_NAV.name).toBe('dashboard')
@@ -107,7 +116,7 @@ describe('路由表', () => {
       expect(route.matched.length).toBe(2)
       expect(route.matched[0].components?.default).toBe(AdminLayout)
     }
-    expect(router.resolve('/resource-library').name).toBe('resource-library')
+    expect(router.resolve('/scene-assets').name).toBe('scene-assets')
   })
 
   it('/scenario-editor 独立编辑页保留', () => {
@@ -131,7 +140,7 @@ describe('路由表', () => {
     expect(route.matched).toHaveLength(1)
   })
 
-  it('演示 Run 旧入口已移除，旧运行控制重定向到工作站', () => {
+  it('演示 Run 旧入口不再注册', () => {
     expect(router.resolve('/demo-run-control').name).toBe('not-found')
   })
 })

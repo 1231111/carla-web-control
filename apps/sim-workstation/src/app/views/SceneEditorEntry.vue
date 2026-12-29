@@ -18,7 +18,7 @@ const target = computed(() => sceneEditorExternalUrl(configured, route.query, ro
       <p v-if="!target" class="configuration">部署配置：VITE_SCENE_EDITOR_URL，填写独立服务的 HTTP(S) 地址或 /compose 完整地址。</p>
       <nav>
         <a v-if="target" :href="target" class="primary">打开独立场景编辑器</a>
-        <RouterLink to="/scenarios">返回场景库</RouterLink>
+        <RouterLink to="/scene-assets?source=scenario">返回场景与资产中心</RouterLink>
         <RouterLink to="/">返回主平台</RouterLink>
       </nav>
     </section>

@@ -1,0 +1,22 @@
+{
+  "recordType": "observed-command-result",
+  "evidenceNote": "Structured record of executed tool results; observedSummary is an excerpt, not a complete stdout transcript.",
+  "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\web",
+  "command": "npm run build -- --outDir C:/Users/abc/AppData/Local/Temp/aw-hil-retired-editor-build",
+  "exitCode": 0,
+  "typecheckPassed": true,
+  "buildPassed": true,
+  "outDir": "C:/Users/abc/AppData/Local/Temp/aw-hil-retired-editor-build",
+  "observedSummary": [
+    "1772 modules transformed.",
+    "built in 11.08s"
+  ],
+  "artifactCheck": "No CanvasEditor or LegacyEditor output chunks found.",
+  "warnings": [
+    "Output directory is outside the project and is not automatically emptied.",
+    "Existing large chunk warning remains."
+  ],
+  "limits": [
+    "The active web/dist and running services were not changed."
+  ]
+}

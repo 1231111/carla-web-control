@@ -19,7 +19,7 @@ import type { TableColumnItem } from '../../../shared/components'
 const props = defineProps<{ embedded?: boolean }>()
 const store = useAlgorithmsStore()
 const { notice, selectRow, loaded } = useRecordSelection({
-  path: props.embedded ? '/resource-library' : '/algorithms', label: '算法模型', records: () => store.items, select: store.select,
+  path: '/algorithms', label: '算法模型', records: () => store.items, select: store.select,
   reload: refresh,
 })
 

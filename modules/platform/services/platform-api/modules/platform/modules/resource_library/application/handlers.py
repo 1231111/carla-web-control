@@ -66,34 +66,20 @@ def bind__model_studio_auth(_runtime):
 
 
 def bind__dynamics_report_for_run(_runtime):
+    from modules.platform.modules.evaluation.api.dynamics_reports import dynamics_report_query
+
+    query = dynamics_report_query(task_for_run=lambda run: _runtime._task_for_run(run),
+        is_fleet=lambda task: _runtime.is_fleet(task),
+        fleet_record=lambda task, run: _runtime.fleet_runs.load(task, run),
+        replay_record=lambda run: _runtime.replay_store.load(run),
+        evaluations=lambda: tuple(_runtime.evaluations.values()),
+        build_report=lambda *args: _runtime.build_dynamics_report(*args),
+        dynamics_binding=lambda snapshot: _runtime.simulation_snapshot.dynamics_binding(snapshot),
+        fleet_unavailable=_runtime.HTTPException)
+
     def _dynamics_report_for_run(run_id: str) -> dict | None:
-        """Multi-parameter dynamics report from the Run's own frozen evidence."""
-        task = _runtime._task_for_run(run_id)
-        if _runtime.is_fleet(task):
-            try:
-                record = _runtime.fleet_runs.load(task, run_id)
-            except _runtime.HTTPException:
-                return None
-            report = record.get('report') or {}
-            if report.get('dynamicsReport'):
-                return report['dynamicsReport']
-            snap = record['simulationSnapshot']
-            return _runtime.build_dynamics_report(snap.get('dynamicsBinding'), snap.get('dynamicsResources'), {})
-        try:
-            replay = _runtime.replay_store.load(run_id)
-        except (FileNotFoundError, ValueError):
-            replay = None
-        if replay and replay.get('simulationSnapshot'):
-            snap = replay['simulationSnapshot']
-            binding = _runtime.simulation_snapshot.dynamics_binding(snap)
-            rows = snap['components']['resources']['value']
-            rows = [{**row, 'vehicleKey': row.get('vehicleKey', 'ego')} for row in rows] if binding else []
-            receipts = (replay.get('recording') or {}).get('dynamicsReceipts') or {}
-            return _runtime.build_dynamics_report(binding, rows, {'ego': receipts} if receipts else {})
-        evaluation = next((e for e in _runtime.evaluations.values() if e.get('runId') == run_id), None)
-        if evaluation and evaluation.get('dynamicsReport'):
-            return evaluation['dynamicsReport']
-        return None
+        """Compatibility URL delegates Run evidence selection to its public owner."""
+        return query(run_id)
     return _dynamics_report_for_run
 
 

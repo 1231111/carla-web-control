@@ -9,8 +9,7 @@
   "tests": "tests/run.mjs",
   "deploy": "deploy/entry.mjs",
   "businessDirectories": [
-    "stores",
-    "views"
+    "stores"
   ],
   "testDiscovery": {
     "include": [

@@ -237,7 +237,7 @@ if errorlevel 1 goto :failure
 if "%START_EXAM%"=="0" call :verify_sensors
 if errorlevel 1 goto :failure
 set "START_URL=http://127.0.0.1:5173/ai-exam"
-if "%START_EXAM%"=="0" set "START_URL=http://127.0.0.1:5173/sim-workstation"
+if "%START_EXAM%"=="0" set "START_URL=http://127.0.0.1:5173/"
 echo Ready: %START_URL%
 echo Scene editor: http://127.0.0.1:8010/compose
 if "%START_BROWSER%"=="1" start "" "%START_URL%"
@@ -463,7 +463,7 @@ exit /b 1
 :help
 echo Usage: start_all.bat [carla^|carla-only] [--check] [--no-browser]
 echo   --carla-version 1.0^|0.9.16   Select the installed CARLA/SDK pair.
-echo   --workstation                 Open /sim-workstation with ego restoration.
+echo   --workstation                 Open / with ego restoration.
 echo   --restore-ego [last^|model3^|patrol]   Explicit restoration policy.
 echo   --spectator                   Retain actors without automatic restoration.
 echo   --render low^|medium^|high^|epic^|cinematic

@@ -1,0 +1,23 @@
+{
+  "recordType": "observed-command-result",
+  "evidenceNote": "Structured record of executed tool results; observedSummary is an excerpt, not a complete stdout transcript.",
+  "cwd": "D:\\AI-STAR v1\\carla-web-control\\apps\\sim-workstation",
+  "command": "npm test -- src/app/live-runtime.test.ts src/modules/closed-loop/views/pages.test.ts src/modules/closed-loop/models/runtime.test.ts src/modules/dashboard/views/dashboard.test.ts src/modules/dashboard/views/egoWorkflow.test.ts",
+  "exitCode": 0,
+  "testFiles": 5,
+  "passed": 48,
+  "failed": 0,
+  "observedSummary": [
+    "Test Files  5 passed (5)",
+    "Tests  48 passed (48)",
+    "Duration  11.91s"
+  ],
+  "typecheck": {
+    "command": "npx --no-install vue-tsc --noEmit",
+    "exitCode": 0
+  },
+  "retiredPageTestMigration": "20 live controls/keyboard/safety cases now mount current Dashboard or LiveCarlaControls at host scope; three closed-loop UI cases retain data/receipt assertions on the existing model. Old shell layout assertions are retired.",
+  "limits": [
+    "jsdom component behavior does not establish visual layout or live engine acceptance."
+  ]
+}

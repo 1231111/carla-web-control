@@ -15,6 +15,7 @@
     "modules/requirements",
     "modules/resource_library",
     "modules/resources",
+    "modules/scene_assets",
     "modules/scenarios",
     "modules/system",
     "modules/tasks"

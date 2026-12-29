@@ -10,7 +10,7 @@
 
 独立服务启动后，访问服务根地址会进入 `/compose` 新编排页。主平台的“场景编辑”只跳转到本模块，不再在未配置时展示旧工作站。主平台开发环境将 `apps/sim-workstation/.env.example` 中的编辑器地址复制到同目录 `.env.local`；静态部署则在构建时注入实际公开地址 `VITE_SCENE_EDITOR_URL`。修改开发配置后需重载 Vite。
 
-从场景库传入的 `scenarioId` 和可选 `versionId` 会交给现有主平台读回链；没有编号时新建空白场景，编号无效或读取失败会显示原因。旧主站页面仍在 `/scenario-editor/legacy`，模块旧画布只在 `/canvas-legacy`。正式入口不会选择这些旧页面作为替代。用户先在主平台登录，平台用 Redis 的 15 天会话检查登录态；进入此模块通过 Redis 单次、短期、限目标的 SSO code。目标服务每次保护请求均回平台核验当前角色和父会话。直接打开时仍可用既有用户编号/运行凭据登录，由平台换发 Redis 场景会话；凭据不由编辑器保存。模块保持独立进程和单独启动入口，主平台网页不负责启动或停止它；本机根目录 `start_all.bat` 可统一拉起该独立服务，并在前端构建缺失或源码变化时自动构建。`start_all.bat --rebuild-scene-editor` 强制重建前端，`start_all.bat --check` 仅检查现有服务。
+从场景库传入的 `scenarioId` 和可选 `versionId` 会交给现有主平台读回链；没有编号时新建空白场景，编号无效或读取失败会显示原因。旧主站编辑页、模块 `/workstation` 反向入口和 `/canvas-legacy` 画布已删除，不再提供旧页替代。用户先在主平台登录，平台用 Redis 的 15 天会话检查登录态；进入此模块通过 Redis 单次、短期、限目标的 SSO code。目标服务每次保护请求均回平台核验当前角色和父会话。直接打开时仍可用既有用户编号/运行凭据登录，由平台换发 Redis 场景会话；凭据不由编辑器保存。模块保持独立进程和单独启动入口，主平台网页不负责启动或停止它；本机根目录 `start_all.bat` 可统一拉起该独立服务，并在前端构建缺失或源码变化时自动构建。`start_all.bat --rebuild-scene-editor` 强制重建前端，`start_all.bat --check` 仅检查现有服务。
 
 ## 从源码安装
 
@@ -28,7 +28,6 @@ python tools/editor.py build
 
 | 配置 | 生效位置 | 用途 |
 | --- | --- | --- |
-| `VITE_PLATFORM_WEB_URL` | 开发启动或静态构建前 | 主平台公开 HTTP(S) 源地址，供 `/workstation` 跳转到固定的 `/scenario-editor/legacy`，保留查询和锚点。缺失或无效时显示提示。 |
 | `VITE_SCENE_EDITOR_URL` | 主平台前端构建 | 独立编辑器公开源地址。回退主站入口时恢复原值与原主站制品。 |
 | `PLATFORM_API_URL` | 编辑器进程 | 主平台 API 源地址，默认 `http://127.0.0.1:8000`，容器默认 `http://host.docker.internal:8000`。 |
 | `SCENE_EDITOR_UPSTREAM_TIMEOUT` | 编辑器进程 | 上游超时，默认 15 秒。 |
@@ -52,7 +51,7 @@ sh deploy/start_scene_editor.sh
 
 启动脚本用模块的 Python 环境运行 `app.site:app`，自动设置 `SCENE_EDITOR_STATIC_DIR` 指向同版本的 `web/dist`。8010 同进程服务静态文件和 API，不依赖 Vite。按 Ctrl+C 正常停止，受托管环境用原进程管理器停止该实例，确认进程退出后再切换版本。开发仅需 API 时可按 [API 说明](api/README.md) 启动 `app.main:app`。
 
-核查 `/health` 和 `/api/v1/scene-editor/contract` 返回 JSON，`/`、`/pipeline`、`/workstation` 返回页面，未知 `/api/v1/missing` 返回 404。健康检查只证明网关响应，平台可达性需另用已授权身份读场景列表。验证旧编辑器跳转、上游错误和停止行为，保留日志。
+核查 `/health` 和 `/api/v1/scene-editor/contract` 返回 JSON，`/`、`/compose`、`/pipeline` 返回页面，废弃的 `/workstation`、`/canvas-legacy` 和未知 `/api/v1/missing` 返回 404。健康检查只证明网关响应，平台可达性需另用已授权身份读场景列表。验证精确场景/版本入口、上游错误和停止行为，保留日志。
 
 从源码包使用容器时，在本目录运行以下命令。构建上下文仅含本模块选定文件。容器使用非 root 用户、只读根文件系统和临时目录。Linux 下若主平台只监听回环地址，需将上游改为容器有权访问的内部服务地址。
 

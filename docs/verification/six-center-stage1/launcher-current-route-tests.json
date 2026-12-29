@@ -1,0 +1,18 @@
+{
+  "recordType": "observed-command-result",
+  "evidenceNote": "Structured record of executed tool results; observedSummary is an excerpt, not a complete stdout transcript.",
+  "cwd": "D:\\AI-STAR v1\\carla-web-control",
+  "command": "& 'C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe' -I -B -c \"import sys; sys.path[:0]=[r'D:\\AI-STAR v1\\carla-web-control',r'D:\\AI-STAR v1\\carla-web-control\\deploy\\windows']; import pytest; raise SystemExit(pytest.main(['deploy/windows/test_platform_services.py','deploy/windows/test_start_all.py','-q','-p','no:cacheprovider']))\"",
+  "exitCode": 0,
+  "passed": 31,
+  "failed": 0,
+  "observedSummary": [
+    "31 passed in 43.21s"
+  ],
+  "redFirst": "All four selected new route/help expectations failed against the old /sim-workstation path before source changes.",
+  "behavior": "Non-exam startup selects /; exam startup keeps /ai-exam. Root frontend identity still checks title, main.ts and braking contract.",
+  "testBoundary": "Temporary cmd scripts execute only extracted START_URL assignments; the existing BAT tests mock process/listener operations. Startup service and engine processes were not launched.",
+  "limits": [
+    "No live startup/restart or CARLA verification was performed."
+  ]
+}

@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../api/index'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
-import ClosedLoopView from './ClosedLoopView.vue'
+import { createClosedLoopMonitor, runStateLabels } from '../models/runtime'
 import CloudControlView from '../../cloud-control/views/CloudControlView.vue'
 import { getPrecisionReport } from '../services/precision'
 
@@ -19,43 +19,42 @@ vi.mock('../../../shared/http/index', async originalHttp => {
 })
 vi.mock('../services/precision', () => ({ getPrecisionReport: vi.fn() }))
 const wrappers: VueWrapper[] = []
+const monitors: ReturnType<typeof createClosedLoopMonitor>[] = []
+function monitor() { const value = createClosedLoopMonitor(); monitors.push(value); return value }
 const globals = { plugins: [ElementPlus], stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla', connected: false }))
   vi.mocked(api.listScenarios).mockResolvedValue({ scenarios: [] })
 })
-afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()) })
+afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); monitors.splice(0).forEach(value => value.dispose()) })
 
-describe('多页闭环与云控独立视图', () => {
-  it('闭环离线页面加载/空态可读且不自动连接或创建Run', async () => {
-    const page = mount(ClosedLoopView, { global: globals }); wrappers.push(page); await flushPromises()
-    expect(page.get('[data-testid="closed-loop-view"]').text()).toContain('本页不会自动连接或启动引擎')
-    expect(page.text()).toContain('当前没有 Run'); expect(page.text()).toContain('真实引擎数据')
-    expect(page.get('[data-testid="closed-loop-create"]').attributes('disabled')).toBeDefined()
+describe('保留的闭环读模型与当前云控视图', () => {
+  it('离线读取保持空态，不自动创建或启动Run', async () => {
+    const state = monitor(); await state.mount()
+    expect(state.engine.value?.connected).toBe(false)
+    expect(state.selected.value).toBeNull(); expect(state.state.value).toBeNull()
+    expect(api.createRun).not.toHaveBeenCalled()
     expect(api.startRun).not.toHaveBeenCalled()
   })
   it('暂停调用真实动作但不乐观伪造PAUSED状态', async () => {
     const record = fakeRunRecord({ engine: 'carla', state: 'RUNNING' })
     vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla', connected: true, runRecord: record }))
     vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({ runId: record.runId! }))
-    const page = mount(ClosedLoopView, { global: globals }); wrappers.push(page); await flushPromises()
-    expect(page.find('[data-testid="closed-loop-restart"]').exists()).toBe(false)
-    await page.get('[data-testid="closed-loop-pause"]').trigger('click'); await flushPromises()
+    const state = monitor(); await state.mount()
+    await state.perform('pause')
     expect(api.pauseRun).toHaveBeenCalledTimes(1)
-    expect(page.get('[data-testid="closed-loop-run-state"]').text()).toBe('运行中')
-    expect(page.text()).toContain('实际网络传输速率'); expect(page.text()).toContain('未测量')
+    expect(runStateLabels[state.selected.value!.state]).toBe('运行中')
+    expect(state.report.value).toBeNull()
   })
   it('读取同一 CARLA 网关 Run 时标明传感器精度尚无实测', async () => {
     const record = fakeRunRecord({ state: 'RUNNING', engine: 'carla-gateway' })
     vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla-gateway', connected: false, runRecord: record }))
     vi.mocked(getPrecisionReport).mockResolvedValue({ source: 'carla-gateway', runId: record.runId, status: 'incomplete', measurementStatus: 'not_measured', timing: null })
-    const page = mount(ClosedLoopView, { global: globals }); wrappers.push(page); await flushPromises()
-    const button = page.get('[data-testid="closed-loop-timing"]')
-    expect(button.attributes('disabled')).toBeUndefined()
-    await button.trigger('click'); await flushPromises()
-    expect(page.text()).toContain('当前 CARLA Run 的传感器精度尚无标定实测')
-    expect(page.text()).not.toContain('后端步进平均计算耗时')
+    const state = monitor(); await state.mount(); await state.loadReport()
+    expect(state.report.value?.measurementStatus).toBe('not_measured')
+    expect(state.report.value?.timing).toBeNull()
+    expect(state.reportError.value).toBe('')
   })
   it('云控标明接入边界，不请求退役 BSM 或启动引擎', async () => {
     vi.mocked(api.fleetReadiness).mockResolvedValue({ ready: false, reason: '未接入隔离云控服务' })

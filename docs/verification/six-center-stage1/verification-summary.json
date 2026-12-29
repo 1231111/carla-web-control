@@ -1,0 +1,106 @@
+{
+  "base": "20006271c9ba52e6a44b27418afe8ee9af5518c3",
+  "state": "IN_PROGRESS",
+  "acceptance": "not-accepted",
+  "frontend": {
+    "source": "page-removal-tests.json",
+    "passed": 352,
+    "failed": 0,
+    "files": 27
+  },
+  "backend": {
+    "source": "backend-tests.xml",
+    "passed": 43,
+    "failed": 0
+  },
+  "safety": {
+    "source": "safety-regression.xml",
+    "passed": 56,
+    "failed": 0
+  },
+  "composition": {
+    "isolated": true,
+    "passed": 3,
+    "failed": 0
+  },
+  "lint": {
+    "source": "quality-gate.json",
+    "errors": 0,
+    "files": 79,
+    "deletedSources": 15,
+    "wholeRepository": false,
+    "toolTestsPassed": 17
+  },
+  "baseline": {
+    "source": "quality-backend-baseline.txt",
+    "run": 148,
+    "failed": 1,
+    "passed": 147
+  },
+  "typecheck": {
+    "exitCode": 0,
+    "command": "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit"
+  },
+  "build": {
+    "modules": 2008,
+    "directory": "apps/sim-workstation/.module-builds/scene-assets-stage1-page-removal",
+    "exitCode": 0,
+    "command": "node node_modules/vite/bin/vite.js build --config vite.platform.config.ts --outDir .module-builds/scene-assets-stage1-page-removal",
+    "recordKind": "observed-result-not-full-stdout"
+  },
+  "package": {
+    "path": "C:/Users/abc/AppData/Local/Temp/aistar-scene-assets-stage1-final-platform.zip",
+    "members": 432,
+    "sha256": "23554c15d691b18d2cd91109b23f78b7e55280b6bc1ef44bd0438b0ac25f3966",
+    "pythonParsed": 407
+  },
+  "ordinaryUserBrowserAccepted": false,
+  "sameSeedRunCompared": false,
+  "serviceReloaded": false,
+  "committed": false,
+  "productionAccepted": false,
+  "frontendRestored": {
+    "pid": 5392,
+    "port": 5173,
+    "backendRestarted": false
+  },
+  "frontendBeforeDeletion": {
+    "source": "frontend-tests.json",
+    "passed": 103,
+    "failed": 0
+  },
+  "frontendFinalDelta": {
+    "source": "page-removal-final-tests.json",
+    "passed": 17,
+    "failed": 0,
+    "files": 3,
+    "overlapsFrontend": true
+  },
+  "editor": {
+    "webSource": "retired-editor-web-tests.json",
+    "passed": 987,
+    "failed": 0,
+    "sitePassed": 3,
+    "siteSource": "retired-editor-site-tests.json",
+    "buildSource": "retired-editor-build.json"
+  },
+  "launcher": {
+    "source": "launcher-current-route-tests.json",
+    "passed": 31,
+    "failed": 0,
+    "fullPlatformStarted": false
+  },
+  "buildBeforeDeletion": {
+    "modules": 2056,
+    "directory": "apps/sim-workstation/.module-builds/scene-assets-stage1-20261229-reviewed",
+    "exitCode": 0
+  },
+  "pageRemoval": {
+    "report": "page-removal.md",
+    "independentReview": "page-removal-review.md",
+    "vuePagesDeleted": 9,
+    "mainRoutesRemoved": 15,
+    "editorRoutesRemoved": 2,
+    "oldFiltersEquivalent": false
+  }
+}

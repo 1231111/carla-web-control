@@ -1,0 +1,18 @@
+{
+  "recordType": "observed-command-result",
+  "evidenceNote": "Structured record of executed tool results; observedSummary is an excerpt, not a complete stdout transcript.",
+  "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\web",
+  "command": "npm test",
+  "exitCode": 0,
+  "testFiles": 61,
+  "passed": 987,
+  "failed": 0,
+  "observedSummary": [
+    "Test Files  61 passed (61)",
+    "Tests  987 passed (987)",
+    "Duration  10.14s"
+  ],
+  "limits": [
+    "No browser screenshots, live server or CARLA execution were performed."
+  ]
+}

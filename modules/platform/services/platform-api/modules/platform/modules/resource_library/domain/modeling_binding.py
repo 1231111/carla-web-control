@@ -11,7 +11,7 @@ import json
 import re
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from modules.platform.modules.tasks.api.modeling_candidates import candidate_command
 
 from modules.platform.modules.system.api.ports import run_access as _port_system_run_access
 authenticate = _port_system_run_access.authenticate
@@ -77,44 +77,6 @@ def create_modeling_binding_router(provider):
                 or not re.fullmatch(r'[0-9a-f]{64}',str(body['expectedSceneHash']))
                 or type(body['expectedUpdatedAt'])is not str or not 1<=len(body['expectedUpdatedAt'])<=128):
             raise HTTPException(422,'建模任务绑定操作号无效')
-        task=platform.test_tasks.get(task_id)
-        if not task:raise HTTPException(404,'测试任务不存在')
-        fingerprint=content_hash(body)
-        previous_receipt=task.get('modelingCandidateBinding')
-        if previous_receipt and previous_receipt.get('operationId')==operation:
-            if previous_receipt.get('fingerprint')!=fingerprint or previous_receipt.get('ownerId')!=actor['id']:
-                raise HTTPException(409,'操作号已绑定其他输入或用户')
-            return platform.ok(platform._task_view(task))
-        if (task.get('status')!='draft' or task.get('runIds') or task.get('runSnapshotHashes')
-                or platform._task_derived_status(task)!='draft'):
-            raise HTTPException(409,'只允许绑定尚未执行的草稿任务，旧任务禁止改写')
-        if task.get('updatedAt')!=body['expectedUpdatedAt']:
-            raise HTTPException(409,'任务已变更，请刷新后核对')
-        scenario,version=platform._resolve_scenario_version(body['scenarioVersionId'])
-        if content_hash(version['snapshot'])!=body['expectedSceneHash']:
-            raise HTTPException(409,'场景版本摘要不符')
-        document=read_document(version['snapshot'])
-        if not any(a.assetId==body['assetId'] and a.assetVersion==body['assetVersion'] for a in document.actors):
-            raise HTTPException(409,'场景版本未引用该精确建模资产')
-        if scenario.get('projectId') not in (None,task.get('projectId')):
-            raise HTTPException(409,'场景与任务项目归属不一致')
-        rec=deepcopy(task);rec['scenarioVersionId']=version['id']
-        rec['modelingCandidateBinding']={'operationId':operation,'fingerprint':fingerprint,'ownerId':actor['id'],
-            'assetId':body['assetId'],'assetVersion':body['assetVersion'],'executable':False}
-        writing=False
-        try:
-            rec['frozenInputs']=platform._freeze_task_inputs(rec)
-            rec['frozenInputs'].update(sceneHash=content_hash(version['snapshot']),
-                algorithmHash=(task.get('frozenInputs') or {}).get('algorithmHash'))
-            rec['frozenInputsHash']=content_hash(rec['frozenInputs'])
-            rec['updatedAt']=platform._now()
-            platform._audit(actor,'modeling-bind-admit','test-task',task_id,operation,required=True)
-            writing=True
-            platform.management_store.save('test-tasks',rec)
-        except Exception as exc:
-            return JSONResponse(status_code=503,content={'code':503,'contract':CONTRACT,
-                'message':'建模任务冻结或存储未确认，请按原操作号只读核对','outcomeUnknown':writing,'data':None})
-        platform.test_tasks[task_id]=rec
-        return platform.ok(platform._task_view(rec))
+        return candidate_command(provider, read_document).bind(task_id, body, actor)
 
     return router

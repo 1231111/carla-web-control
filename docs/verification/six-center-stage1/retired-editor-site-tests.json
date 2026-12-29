@@ -1,0 +1,25 @@
+{
+  "recordType": "observed-command-result",
+  "evidenceNote": "Structured record of executed tool results; observedSummary is an excerpt, not a complete stdout transcript.",
+  "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\api",
+  "command": "& 'C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe' -I -B -c \"import sys; sys.path.insert(0,r'D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\services\\scene-editor-service\\api'); import pytest; raise SystemExit(pytest.main(['test_site.py','-q','-p','no:cacheprovider']))\"",
+  "exitCode": 0,
+  "passed": 3,
+  "failed": 0,
+  "warnings": 2,
+  "observedSummary": [
+    "3 passed, 2 warnings in 2.94s"
+  ],
+  "testBoundary": "Real site wrapper and session middleware; isolated MockTransport session resolution and tmp_path static files. GET and HEAD on both retired pages return 404. Anonymous protected API remains 401, authenticated missing API 404 and wrong method 405.",
+  "priorFailures": [
+    "Initial collection lacked locked lxml and scenariogeneration in the temporary test environment.",
+    "The original test expected anonymous protected API routes to return 405/404; current session middleware returns 401. Tests now retain anonymous 401 plus authenticated 405/404 checks without disabling middleware."
+  ],
+  "temporaryEnvironmentOnly": [
+    "lxml==6.2.1",
+    "scenariogeneration==0.16.7"
+  ],
+  "limits": [
+    "No project dependency or lock file changed. No upstream network request was made by site tests."
+  ]
+}
