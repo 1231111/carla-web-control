@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ActorAssetRecord } from './assetTypes'
 import type { RoadPreviewData } from './roads'
+import type { NativeMapPreview } from './nativeMapPreview'
 import type { SceneScript } from './sceneScript'
 import { SceneViewportController, type ViewActor, type ViewMode, type ViewStats, type PoseUpdate, type RouteUpdate, type SelectionBox } from './sceneViewport'
 
@@ -9,6 +10,7 @@ const props = defineProps<{
   actors: readonly ViewActor[]
   assets: readonly ActorAssetRecord[]
   road: RoadPreviewData | null
+  nativeRoad?: NativeMapPreview | null
   selectedIds: readonly string[]
   readonly?: boolean
   script?: SceneScript
@@ -56,7 +58,7 @@ function sync() {
   viewport?.select(props.selectedIds)
 }
 watch([() => props.actors, () => props.assets, () => props.nativeActorIds], sync, { deep: true })
-watch(() => props.road, road => viewport?.setRoad(road))
+watch([() => props.road, () => props.nativeRoad], ([road, native]) => viewport?.setRoad(native ?? road))
 watch(() => props.script, script => viewport?.setScript(script), { deep: true })
 watch(() => props.readonly, () => choose('move'))
 watch(() => props.selectedIds, ids => viewport?.select(ids), { deep: true })
@@ -71,7 +73,7 @@ onMounted(() => {
       stats: value => { stats.value = value },
     })
     choose('move')
-    viewport.setRoad(props.road)
+    viewport.setRoad(props.nativeRoad ?? props.road)
     viewport.setScript(props.script)
     sync()
   } catch (error) {
@@ -87,7 +89,7 @@ defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 <template>
   <section class="scene-viewport" data-testid="scene-viewport" :data-stats="JSON.stringify(stats)">
     <div ref="host" class="drawing" />
-    <p v-if="nativeActorIds?.length" class="native-marker-note">原生位姿标记，无 GLB 模型预览；箭头是编辑符号，不代表车辆尺寸或已加载地图。</p>
+    <p v-if="nativeActorIds?.length || nativeRoad" class="native-marker-note"><template v-if="nativeRoad">原生行驶车道真实采样（含高程），非引擎渲染画面。 </template><template v-if="nativeActorIds?.length">原生位姿标记，无 GLB 模型预览；箭头是编辑符号，不代表车辆尺寸。</template></p>
     <div class="toolbar" role="toolbar" aria-label="视口工具">
       <button v-for="tool in toolbar" :key="tool.mode" type="button"
         :aria-pressed="mode === tool.mode" :disabled="readonly && tool.mode !== 'box' || poseLocked && (tool.mode === 'move' || tool.mode === 'rotate')"

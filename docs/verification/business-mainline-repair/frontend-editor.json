@@ -1,0 +1,71 @@
+{
+  "purpose": "资产库默认原生目录、精确资产交接和场景编排原生行驶车道预览接线的前端验证",
+  "baseline": "5d4502a61f25798e1cf9aabb44617daa1e1c6bd8",
+  "status": "前端实现和自动化验证完成；真实浏览器及最终集成验收由根报告单列",
+  "productionCodeFrozen": true,
+  "filesOwnedByThisAgent": [
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/AssetLibrary.vue", "purpose": "默认原生资源；同一来源筛选切换原生、已登记制作原件和模型来源素材；精确制作原件链接保持原逻辑" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeAssetLibrary.vue", "purpose": "复用只读原生目录，列表分类检索、固定地图灯位置、来源失败提示及精确编排交接" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeSceneEntry.vue", "purpose": "编排重读精确来源，显式地图设计μ、角色和实际出生点后才修改制作文档" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssetEntry.ts", "purpose": "唯一完整来源/资产/版本查询合同、漂移拒绝及精确交接URL" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/SceneComposer.vue", "purpose": "交接入口和既有文档命令接线；同源原生路网只读获取、代次取消、切换清理和实际状态文案" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/NativeMapChoice.vue", "purpose": "将无预览绝对文案改为绑定后按同源读取路网预览" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssetEntry.test.ts", "purpose": "3项精确查询、漂移和身份负例" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeAssetLibrary.test.ts", "purpose": "6项默认原生清单、来源切换、分类检索、显式选择、固定地图灯、来源漂移和服务失败" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeComposerEntry.test.ts", "purpose": "3项真实编排交接、原生路网精确参数、异步取消、ready和漂移清理" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/nativeChoices.test.ts", "purpose": "保留既有断言，更新原生地图预览产品文案断言" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/assetQualityComponent.test.ts", "purpose": "既有制作质量审核测试显式选择source=registered，保留全部原断言" },
+    { "path": "modules/scene-editor/services/scene-editor-service/web/src/toolStudioComponent.test.ts", "purpose": "既有制作资产操作测试显式选择source=registered，保留全部原断言" }
+  ],
+  "tests": {
+    "cwd": "D:/AI-STAR v1/carla-web-control/modules/scene-editor/services/scene-editor-service/web",
+    "fullRun": { "command": "npm test", "exitCode": 0, "filesPassed": 63, "testsPassed": 995, "testsFailed": 0, "durationSeconds": 18.17 },
+    "finalFocusedRun": {
+      "command": "npm test -- src/nativeAssetEntry.test.ts src/nativeAssetLibrary.test.ts src/nativeComposerEntry.test.ts",
+      "exitCode": 0,
+      "filesPassed": 3,
+      "testsPassed": 12,
+      "testsFailed": 0,
+      "durationSeconds": 3.12,
+      "files": [
+        { "path": "src/nativeAssetEntry.test.ts", "passed": 3 },
+        { "path": "src/nativeAssetLibrary.test.ts", "passed": 6 },
+        { "path": "src/nativeComposerEntry.test.ts", "passed": 3 }
+      ]
+    },
+    "sequence": "先运行新增特征为红（实现文件不存在、预览接线未实现），实现后通过；最后默认来源改为native并迁移旧制作业务测试上下文，再执行完整995项和最终12项。完整测试后仅增加固定灯坐标展示及准确ready文案，最终12项与tsc/build覆盖该最终变更。"
+  },
+  "typecheck": { "cwd": "D:/AI-STAR v1/carla-web-control/modules/scene-editor/services/scene-editor-service/web", "command": "npx vue-tsc --noEmit", "exitCode": 0 },
+  "build": {
+    "cwd": "D:/AI-STAR v1/carla-web-control/modules/scene-editor/services/scene-editor-service/web",
+    "command": "$nativeAssetBuildOutput = Join-Path $env:TEMP ('aistar-native-asset-entry-' + [guid]::NewGuid().ToString('N'))\nnpx vue-tsc --noEmit\nif ($LASTEXITCODE -eq 0) { node node_modules/vite/bin/vite.js build --outDir $nativeAssetBuildOutput }",
+    "exitCode": 0,
+    "modulesTransformed": 1781,
+    "durationSeconds": 9.35,
+    "outputDirectory": "C:/Users/abc/AppData/Local/Temp/aistar-native-asset-entry-1b02b5794bc946faab8122fb97120d15",
+    "existingDistTouched": false,
+    "revisionNote": "该产物早于root随后执行的sceneViewport道路层自然提取；最终重建由根报告补充，不以此旧产物证明后续提取。",
+    "warnings": ["临时输出目录位于项目外，未清空原目录", "部分既有压缩块超过500 kB"]
+  },
+  "diffCheck": { "command": "git diff --check", "exitCode": 0, "warnings": ["LF/CRLF转换提示"] },
+  "sourceGate": {
+    "command": ".\\.venv312\\Scripts\\python.exe tools/check_source_cleanup.py --base 5d4502a61f25798e1cf9aabb44617daa1e1c6bd8",
+    "exitCode": 1,
+    "errorsObservedAtRun": [
+      "apps/sim-workstation/src/modules/algorithms/views/exam-center.test.ts: file has 1025 lines (max 800)",
+      "modules/scene-editor/services/scene-editor-service/web/src/sceneViewport.ts: file has 847 lines (max 800)"
+    ],
+    "note": "均已通知root处理；本代理不修改这两个其他负责人文件。最终门禁结果由根报告补充。",
+    "releaseInputCategories": 9
+  },
+  "contractsAndBoundaries": {
+    "assetApi": "复用GET /api/v1/scene-editor/assets/native-source，资产交接不新增服务端API",
+    "entryQuery": ["nativeSourceSha256", "nativeAssetId", "nativeAssetVersion=1"],
+    "entryRules": "必须唯一完整；禁止混入其他scenarioId/versionId；编排重新读回同一sourceSha256和资产内容身份。来源漂移、缺失或不一致均阻断，不代用其他模型。",
+    "mapPreviewApi": "GET /api/v1/scene-editor/roads/native-map-geometry由并行后端任务提供；先匹配文档sourceSha256/mapName，再由root helper逐项核sourceSha256/worldId/mapName/opendriveSha256与ENU几何。",
+    "previewScope": "原生行驶车道采样（含高程），不等于整城UE网格、原生Actor GLB或引擎生效证据。",
+    "preserved": ["主平台单一事实源", "不可变资产和场景历史", "保存/独立读回/显式发布API", "质量和引擎资格门禁", "算法、GT、安全、DUT、评测合同"],
+    "noAutomaticActions": ["不自动绑定地图或添加Actor", "不生成CARLA对象或切换真实世界", "不自动保存或发布", "不冻结任务或启动Run", "不将来源素材或原生引用伪装成已登记GLB"]
+  },
+  "runtimeActionsByThisAgent": { "browserUsed": false, "servicesStarted": false, "carlaChanged": false, "persistentBusinessRecordsCreated": false, "taskFrozen": false, "runStarted": false }
+}

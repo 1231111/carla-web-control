@@ -1,0 +1,26 @@
+{
+  "gateway": {
+    "status": "idle",
+    "runId": null,
+    "runStatus": null,
+    "cleanupClaimed": false,
+    "productionAccepted": false
+  },
+  "native": {
+    "worldId": "14285400470314357154",
+    "map": "Carla/Maps/Town10HD_Opt",
+    "participants": [],
+    "synchronousMode": false,
+    "noRenderingMode": false
+  },
+  "targetArgs": [
+    "-quality-level=Medium",
+    "-carla-rpc-port=2000",
+    "-RenderOffScreen",
+    "-nosound",
+    "-benchmark",
+    "-fps=30",
+    "-ResX=960",
+    "-ResY=540"
+  ]
+}

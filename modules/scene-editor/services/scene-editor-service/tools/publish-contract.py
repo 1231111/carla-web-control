@@ -34,6 +34,25 @@ BANNER = "# Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/p
 V2_BANNER = "# Published aw-hil.authoring-plan/2 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
 
 
+def publish_native_map(check=False):
+    source = MODULE / 'api/app/native_map_contract.py'
+    target = ROOT / 'cluster_runtime/native_map_geometry.py'
+    raw = source.read_text(encoding='utf-8').encode('utf-8')
+    payload = b'# Published aw-hil.native-map-preview/1. DO NOT EDIT; use tools/publish-contract.py.\n' + raw
+    manifest = {'contract': 'aw-hil.native-map-preview/1', 'source': str(source.relative_to(ROOT)).replace('\\', '/'),
+                'sourceSha256': hashlib.sha256(raw).hexdigest(), 'published': str(target.relative_to(ROOT)).replace('\\', '/'),
+                'publishedSha256': hashlib.sha256(payload).hexdigest()}
+    path = MODULE / 'contracts/native-map-preview-v1.manifest.json'
+    encoded = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    if check:
+        if not target.is_file() or target.read_bytes() != payload or not path.is_file() or path.read_bytes() != encoded:
+            raise ValueError('原生地图预览发布合同或摘要清单过期')
+    else:
+        target.write_bytes(payload)
+        path.write_bytes(encoded)
+    return manifest
+
+
 def publish(check=False):
     rows = {}
     runtime_payloads = {}
@@ -91,4 +110,6 @@ def publish(check=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    print(json.dumps(publish(parser.parse_args().check), ensure_ascii=False, indent=2))
+    args = parser.parse_args()
+    publish_native_map(args.check)
+    print(json.dumps(publish(args.check), ensure_ascii=False, indent=2))

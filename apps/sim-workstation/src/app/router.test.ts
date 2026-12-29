@@ -99,6 +99,16 @@ describe('兼容入口', () => {
 })
 
 describe('路由表', () => {
+  it('/algorithms保留对象中心URL并复用六类登记体检组件，完整考试仍走/ai-exam', () => {
+    const objectRoute = router.getRoutes().find(route => route.name === 'algorithms')!
+    const examRoute = router.getRoutes().find(route => route.name === 'ai-exam')!
+    expect(objectRoute.components?.default).toBe(examRoute.components?.default)
+    expect(objectRoute.props.default).toEqual({ objectCenter: true })
+    expect(router.resolve('/algorithms').path).toBe('/algorithms')
+    expect(router.resolve('/algorithms').meta.title).toBe('被测对象')
+    expect(getNavItem('algorithms').title).toBe('被测对象')
+  })
+
   it('/ 解析为仿真工作站', () => {
     const route = router.resolve('/')
     expect(route.name).toBe('dashboard')

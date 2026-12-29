@@ -23,7 +23,7 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort() })
 </script>
 <template>
   <section aria-label="当前CARLA原生地图">
-    <p>引用当前真实地图；没有三维道路预览，不生成替代道路或地图。原生天气参数随此次绑定从同一来源精确带入。</p>
+    <p>引用当前真实地图；绑定后按同一来源读取真实路网预览，不生成替代道路或切换引擎地图。原生天气参数随此次绑定从同一来源精确带入。</p>
     <button type="button" :disabled="disabled||busy" @click="refresh">重新读取原生地图</button><p v-if="busy" role="status">正在读取当前 CARLA 地图…</p><p v-if="error" role="alert">{{ error }}</p>
     <template v-if="catalog"><p>{{ catalog.source.mapName }} · CARLA {{ catalog.source.serverVersion }} · 世界 {{ catalog.source.worldId }}</p><p>OpenDRIVE 摘要：{{ catalog.source.opendriveSha256 }}<small>目录来源：{{ catalog.sourceSha256 }}</small></p>
       <label>路面设计 μ（非原生回读）<input v-model.number="roadMu" aria-label="原生地图路面设计μ" type="number" min="0.1" max="0.9" step="0.05" :disabled="disabled||busy"/></label>

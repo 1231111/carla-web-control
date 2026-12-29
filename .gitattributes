@@ -74,6 +74,7 @@ docs/technical-design/module-ownership/evidence/** -text whitespace=cr-at-eol,-b
 cluster_runtime/*.py text eol=crlf
 cluster_runtime/exam_transitions.py text eol=lf
 cluster_runtime/hil_evidence.py text eol=lf
+cluster_runtime/native_map_geometry.py text eol=lf
 
 # Keep the newly published official-scene snapshots identical to their manifest.
 modules/scene-editor/services/scene-editor-service/api/app/official_scene_contract.py text eol=lf

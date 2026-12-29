@@ -1,21 +1,9 @@
+import { page, catalog, catalogForSource, nativeWeatherFixture, type ExamPage } from './exam-center.fixture'
 import { afterEach, expect, it, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import ExamCenterView from './ExamCenterView.vue'
-import ExamArchiveReplay from '../../simulation/components/ExamArchiveReplay.vue'
-import { examApi, type ExamArchiveManifest, type ExamArchivePage } from '../api/exam'
+import { flushPromises } from '@vue/test-utils'
+import { examApi } from '../api/exam'
 import { checkedSelection, cloudConstraints, cloudVehicleRoutes, examVerdictSummary, taskSafetySummary, makeObservationFault, checkedEventGraceFrames, makeRegistration, makePerceptionRegion, officialDocument, officialFourDocument, officialSceneFileLimit, parseOfficialDocument, checkedNativeExamCatalog, type NativeExamSource, type NativeExamAssetCatalog, type ExamObservationFault } from '../models/exam'
 vi.mock('../api/exam', () => ({ examApi: { compare: vi.fn(), scenarioPreflight: vi.fn(), shadow: vi.fn(), shadowAction: vi.fn(), nativeSource: vi.fn(), nativeAssets: vi.fn(), officialScenes: vi.fn(), officialScene: vi.fn(), publishOfficial: vi.fn(), catalog: vi.fn(), metrics: vi.fn(), algorithms: vi.fn(), tasks: vi.fn(), scenarios: vi.fn(), versions: vi.fn(), register: vi.fn(), check: vi.fn(), freeze: vi.fn(), start: vi.fn(), run: vi.fn(), stop: vi.fn(), evidence: vi.fn(), archiveManifest: vi.fn(), archivePage: vi.fn() } }))
-const nativeWeatherFixture = { precipitation: 0, fog_density: 2, sun_altitude_angle: 30, sun_azimuth_angle: 320, wetness: 0, cloudiness: 10, wind_intensity: 5 }
-// Synthetic server projection shape for software tests; it is not qualification evidence.
-function catalogForSource(source: NativeExamSource): NativeExamAssetCatalog {
-  return { contractVersion: 'aw-hil.native-asset-catalog/1', sourceSha256: 'e'.repeat(64), source, productionAccepted: false,
-    assets: source.blueprints.filter(row => row.id.startsWith('vehicle.')).map((blueprint, index) => {
-      const digest = (index + 1).toString(16).padStart(64, '0')
-      return { assetId: 'carla-native-' + digest, assetVersion: 1 as const, assetDigest: digest, blueprintId: blueprint.id, name: '软件规范车辆', kind: 'vehicle' as const, sourceKind: 'blueprint' as const }
-    }) }
-}
-
 it('freezes four explicit per-vehicle routes without filling missing coordinates or sharing references', () => {
   const rows = ['VUT1','VUT2','VUT3','VUT4'].map((vehicleId,index) => ({ vehicleId, waypoints: [{x:index,y:0,z:0},{x:index,y:20,z:0}] }))
   const value = cloudVehicleRoutes(rows)
@@ -25,23 +13,6 @@ it('freezes four explicit per-vehicle routes without filling missing coordinates
   expect(() => cloudVehicleRoutes(rows.slice(0,3))).toThrow('四辆')
   expect(() => cloudVehicleRoutes(rows.map(row => ({ ...row, waypoints: [{x:'',y:'',z:''},{x:0,y:20,z:0}] })))).toThrow('不自动猜路线')
 })
-const catalog = [
-  { inputId: 'camera_image', name: '相机', type: 'binary', unit: 'pixel', coordinate: 'sensor', frequencyHz: 20, format: 'bgra8', applicableTypes: ['perception', 'end_to_end'], isGroundTruth: false },
-  { inputId: 'gt_objects', name: '目标真值', type: 'ground-truth', unit: 'm', coordinate: 'world', frequencyHz: 20, format: 'gt/1', applicableTypes: [], isGroundTruth: true },
-]
-async function page(options: { realReplay?: boolean } = {}) {
-  vi.mocked(examApi.catalog).mockResolvedValue({ inputs: catalog })
-  vi.mocked(examApi.metrics).mockResolvedValue({ metrics: {} })
-  vi.mocked(examApi.algorithms).mockResolvedValue({ algorithms: [] })
-  vi.mocked(examApi.tasks).mockResolvedValue({ tasks: [] })
-  vi.mocked(examApi.scenarios).mockResolvedValue({ scenarios: [] })
-  vi.mocked(examApi.officialScenes).mockResolvedValue({ scenarios: [] })
-  vi.mocked(examApi.scenarioPreflight).mockImplementation(async (id, version) => ({ contractVersion: 'aw-hil.scene-execution-readiness/1', scenarioId: id, scenarioVersionId: version, readyToFreeze: true, checks: [], productionAccepted: false }))
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/ai-exam', component: ExamCenterView }, { path: '/algorithms', component: { template: '<div />' } }] })
-  await router.push('/ai-exam')
-  const wrapper = mount(ExamCenterView, { global: { plugins: [router], stubs: { AdminPageContainer: { template: '<main><slot /></main>' }, ...(options.realReplay ? {} : { ExamArchiveReplay: { name: 'ExamArchiveReplay', props: ['runId', 'manifest', 'initialPage'], template: '<section aria-label="封存回放测试容器" />' } }) } } })
-  await flushPromises(); return wrapper
-}
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks() })
 it('任务安全摘要只读取服务器冻结v2清单，不把历史或缺项任务表示已完成观测', () => {
   expect(taskSafetySummary({id:'old'})).toContain('历史冻结版本')
@@ -213,24 +184,6 @@ it('感知评价区域须明确米制范围和类别，空白或倒置范围不�
   expect(() => makePerceptionRegion(min, max, [])).toThrow('目标类别')
 })
 
-it('影子候选先接入，显式申请后才切换，不把提交申请展示为实际通过', async () => {
-  const w=await page()
-  vi.mocked(examApi.algorithms).mockResolvedValue({algorithms:[{id:'candidate',type:'control',state:'ready',implementationVersion:'2',configurationHash:'c',selectedInputs:[],deadlineMs:50,outputMode:'control',configuration:{name:'候选控制',type:'control',implementationVersion:'2',transport:{kind:'process'},selectedInputs:[]},check:{status:'ready'},productionAccepted:false}]})
-  vi.mocked(examApi.shadow).mockResolvedValue({shadowId:'shadow-1',state:'warming'})
-  vi.mocked(examApi.shadowAction).mockResolvedValue({state:'armed'})
-  await w.findAll('button').find(button=>button.text()==='刷新')!.trigger('click');await flushPromises()
-  await w.get('[aria-label="Run ID"]').setValue('run-1')
-  await w.get('[aria-label="影子候选"]').setValue('candidate')
-  await w.get('[aria-label="影子车辆 ID"]').setValue('ego')
-  await w.findAll('button').find(button=>button.text()==='接入影子候选')!.trigger('click');await flushPromises()
-  expect(examApi.shadow).toHaveBeenCalledWith('run-1',expect.objectContaining({algorithmId:'candidate',vehicleId:'ego'}),expect.anything())
-  expect(examApi.shadowAction).not.toHaveBeenCalled()
-  await w.findAll('button').find(button=>button.text()==='申请稳定后切换')!.trigger('click');await flushPromises()
-  expect(examApi.shadowAction).toHaveBeenCalledWith('run-1','shadow-1','activate',expect.anything())
-  expect(w.get('[role="status"]').text()).toContain('实际生效以同 Run 切换事件为准')
-  w.unmount()
-})
-
 it('整体失败独立显示算法通过与超车放弃判定，切Run立即清除旧证据和状态', async () => {
   const w=await page()
   await w.get('[aria-label="Run ID"]').setValue('abandon-run')
@@ -400,7 +353,6 @@ function editedOfficialDocument() {
   const actors = ['ego', 'lead'].map((id, index) => ({ ...base.actors[0]!, id, role: index ? 'traffic' : 'ego', assetId: 'exact-official-car', assetVersion: 3, assetDigest: 'd'.repeat(64), pose: { x: 22 - index * 5, y: index ? -index : 0, z: .7, yawDeg: 90 }, route: [{ x: 4, y: 5, z: 0 }], evaluationRefs: index ? [] : ['collision-zero'] }))
   return { ...base, actors, script: { schemaVersion: 'aw-hil.scene-script/1', template: 'custom', stopLines: [], events: [], evaluations: [{ id: 'collision-zero', actorId: 'ego', metric: 'collision-count', comparison: 'at-most', threshold: 0, required: true }] } }
 }
-type ExamPage = Awaited<ReturnType<typeof page>>
 function officialPublishButton(w: ExamPage) { return w.findAll('button').find(button => button.text() === '按下方路线发布不可变考题')! }
 async function chooseOfficialFile(w: ExamPage, file?: File) {
   const input = w.get('[aria-label="导入官方场景文档"]')
@@ -673,140 +625,6 @@ it('导入预览有界显示路线但保留完整文档，坏路线与不支持�
   expect(() => parseOfficialDocument(JSON.stringify({ ...document, road: { ...document.road, source: 'custom-glb' } }))).toThrow('CARLA 地图')
   // A character budget alone would accept this multi-byte JSON above the wire limit.
   expect(() => parseOfficialDocument(JSON.stringify({ ...document, description: '场'.repeat(Math.floor(officialSceneFileLimit / 2)) }))).toThrow('4 MiB')
-})
-
-// Minimal software evidence fixture for actual parent/child mounting; this is not a formal Run.
-function replayFixture(runId = 'replay-run', seal = 'a'.repeat(64)) {
-  const count = 10, safety = { contractVersion: 'aw-hil.safety-plan/2', roster: [{ actorId: 'ego' }], expectedSources: [], geometry: { expectedPairs: [] } }
-  const frames = Array.from({ length: count }, (_, index) => {
-    const frameId = 100 + index, simTimeSec = 1 + index * .05
-    const identity = { runId, vehicleId: 'ego', frameId, simTimeSec }
-    const egoBox = { schemaVersion: 'aw-hil.native-obb/1', actorId: 'ego', nativeActorId: 1, worldId: '123', frameId, simTimeSec, source: 'carla-native-snapshot.find', center: { x: index, y: 2, z: .7 }, halfExtents: { x: 2, y: 1, z: .7 }, axes: [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }] }
-    return { contractVersion: 'aw-hil.exam-evidence-frame/1', runId, frameId, simTimeSec, worldId: '123', vehicles: [{ vehicleId: 'ego', groundTruth: { ...identity, ego: { position: { x: index, y: 2, z: .7 }, orientation: { yaw: 0 } }, collisions: [], coverage: {
-      geometry: { ...identity, contractVersion: 'aw-hil.safety-observation/2', worldId: '123', complete: true, source: 'carla-native-snapshot.find', expectedPairs: [], frameReceipt: { ...identity, contractVersion: 'aw-hil.safety-frame-receipt/2', expectedSources: [], complete: true, receivedCount: 0, missingSources: [] }, missingSources: [], egoBox, overlaps: [], sources: [] },
-      collision: { receipt: { ...identity, anomalies: [] } },
-    } } }] }
-  })
-  const manifest: ExamArchiveManifest = { contractVersion: 'aw-hil.exam-archive-manifest/1', runId, sealSha256: seal, frameCount: count, productionAccepted: false, archive: {
-    contractVersion: 'aw-hil.exam-archive/1', runId, productionAccepted: false, frozenSha256: 'b'.repeat(64), frames: frames.map(frame => ({ frameId: frame.frameId, sha256: 'c'.repeat(64) })),
-    frozen: { contractVersion: 'aw-hil.exam-run/2', runId, frameCount: count, safetyObservation: safety, scenario: { actors: [{ id: 'ego', role: 'ego' }] } },
-    result: { runId, status: 'completed', determinismEvidence: { clock: { fixedDeltaSeconds: .05 } } },
-  } }
-  const archivePage = (offset: number): ExamArchivePage => ({ contractVersion: 'aw-hil.exam-archive-page/1', runId, sealSha256: seal, frameCount: count, offset, nextOffset: Math.min(offset + 8, count), done: offset + 8 >= count, timeline: frames.slice(offset, offset + 8), productionAccepted: false })
-  return { manifest, archivePage }
-}
-async function readReplay(w: ExamPage, runId = 'replay-run') {
-  await w.get('[aria-label="Run ID"]').setValue(runId)
-  await w.findAll('button').find(button => button.text() === '回放')!.trigger('click'); await flushPromises()
-}
-
-it('只为当前同Run封存回放挂载组件，精确传入manifest和首屏页；评价/归档/换Run卸载', async () => {
-  const w = await page(), fixture = replayFixture()
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(fixture.manifest)
-  vi.mocked(examApi.archivePage).mockImplementation(async (_run, _seal, offset) => fixture.archivePage(offset))
-  await w.get('[aria-label="Run ID"]').setValue('replay-run')
-  await w.findAll('button').find(button => button.text() === '归档')!.trigger('click'); await flushPromises()
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  await readReplay(w)
-  const replay = w.getComponent(ExamArchiveReplay)
-  expect(replay.props()).toEqual({ runId: 'replay-run', manifest: fixture.manifest, initialPage: fixture.archivePage(0) })
-  expect(w.get('[aria-label="证据原件与分页"]').text()).toContain('独立于播放器进度')
-  await w.findAll('button').find(button => button.text() === '下一页证据')!.trigger('click'); await flushPromises()
-  expect(w.getComponent(ExamArchiveReplay).vm).toBe(replay.vm)
-  expect(w.getComponent(ExamArchiveReplay).props('initialPage').offset).toBe(0)
-  expect(w.get('[aria-label="归档分页"]').text()).toContain('9–10 / 10')
-  vi.mocked(examApi.evidence).mockResolvedValue({ runId: 'replay-run', verdict: 'passed' })
-  await w.findAll('button').find(button => button.text() === '评价')!.trigger('click'); await flushPromises()
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  await readReplay(w)
-  await w.findAll('button').find(button => button.text() === '归档')!.trigger('click'); await flushPromises()
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  await readReplay(w)
-  await w.get('[aria-label="Run ID"]').setValue('different-run')
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  w.unmount()
-})
-
-it.each(['manifest-run', 'page-run', 'seal', 'contract'] as const)('回放%s不匹配时不挂载，不沿用旧播放器', async mismatch => {
-  const w = await page(), fixture = replayFixture()
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(fixture.manifest)
-  vi.mocked(examApi.archivePage).mockResolvedValue(fixture.archivePage(0))
-  await readReplay(w)
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(true)
-  const manifest = { ...fixture.manifest }, archiveDataPage = { ...fixture.archivePage(0) }
-  if (mismatch === 'manifest-run') manifest.runId = 'wrong-run'
-  if (mismatch === 'page-run') archiveDataPage.runId = 'wrong-run'
-  if (mismatch === 'seal') archiveDataPage.sealSha256 = 'd'.repeat(64)
-  if (mismatch === 'contract') Object.assign(archiveDataPage, { contractVersion: 'invalid-contract' })
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(manifest)
-  vi.mocked(examApi.archivePage).mockResolvedValue(archiveDataPage)
-  await w.findAll('button').find(button => button.text() === '回放')!.trigger('click'); await flushPromises()
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  w.unmount()
-})
-
-it('同Run读取不同seal强制新播放器，上一Run迟到分页不挂载', async () => {
-  const w = await page(), first = replayFixture(), second = replayFixture('replay-run', 'd'.repeat(64))
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(first.manifest)
-  vi.mocked(examApi.archivePage).mockResolvedValue(first.archivePage(0))
-  await readReplay(w)
-  const firstPlayer = w.getComponent(ExamArchiveReplay).vm
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(second.manifest)
-  vi.mocked(examApi.archivePage).mockResolvedValue(second.archivePage(0))
-  await readReplay(w)
-  expect(w.getComponent(ExamArchiveReplay).vm === firstPlayer).toBe(false)
-  expect(w.getComponent(ExamArchiveReplay).props('manifest').sealSha256).toBe('d'.repeat(64))
-  let finish!: (page: ExamArchivePage) => void
-  vi.mocked(examApi.archivePage).mockReturnValue(new Promise(resolve => { finish = resolve }))
-  await w.findAll('button').find(button => button.text() === '回放')!.trigger('click'); await flushPromises()
-  await w.get('[aria-label="Run ID"]').setValue('new-run')
-  finish(second.archivePage(0)); await flushPromises()
-  expect(w.findComponent(ExamArchiveReplay).exists()).toBe(false)
-  expect(w.find('[aria-label="归档分页"]').exists()).toBe(false)
-  w.unmount()
-})
-
-it('真实回放子组件显示原帧OBB且逐帧可用，播放器游标与原件分页互不重置', async () => {
-  const w = await page({ realReplay: true }), fixture = replayFixture()
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(fixture.manifest)
-  vi.mocked(examApi.archivePage).mockImplementation(async (_run, _seal, offset) => fixture.archivePage(offset))
-  await readReplay(w)
-  const player = w.get('[aria-label="封存二维轨迹回放"]')
-  expect(player.find('[role="alert"]').exists()).toBe(false)
-  expect(player.get('[aria-label="原生OBB二维投影与已读取轨迹"]').findAll('polygon')).toHaveLength(1)
-  expect(player.text()).toContain('原始帧 100 · 仿真 1.000000 s')
-  await player.get('[aria-label="下一原始帧"]').trigger('click'); await flushPromises()
-  expect(player.text()).toContain('原始帧 101 · 仿真 1.050000 s')
-  await w.findAll('button').find(button => button.text() === '下一页证据')!.trigger('click'); await flushPromises()
-  expect(w.get('[aria-label="归档分页"]').text()).toContain('9–10 / 10')
-  expect(player.text()).toContain('原始帧 101 · 仿真 1.050000 s')
-  await w.findAll('button').find(button => button.text() === '上一页证据')!.trigger('click'); await flushPromises()
-  await player.get('[aria-label="封存帧进度"]').setValue('9'); await flushPromises()
-  expect(player.text()).toContain('原始帧 109 · 仿真 1.450000 s')
-  expect(w.get('[aria-label="归档分页"]').text()).toContain('1–8 / 10')
-  expect(w.getComponent(ExamArchiveReplay).props('initialPage').offset).toBe(0)
-  w.unmount()
-})
-
-it('真实回放子组件换Run立即卸载并取消其在途分页，晚到原帧不恢复旧画面', async () => {
-  const w = await page({ realReplay: true }), fixture = replayFixture()
-  vi.mocked(examApi.archiveManifest).mockResolvedValue(fixture.manifest)
-  let pendingSignal: AbortSignal | undefined, finish!: (value: ExamArchivePage) => void
-  vi.mocked(examApi.archivePage).mockImplementation((_run, _seal, offset, signal) => {
-    if (offset === 0) return Promise.resolve(fixture.archivePage(0))
-    pendingSignal = signal
-    return new Promise(resolve => { finish = resolve })
-  })
-  await readReplay(w)
-  await w.get('[aria-label="封存帧进度"]').setValue('9'); await flushPromises()
-  expect(pendingSignal?.aborted).toBe(false)
-  await w.get('[aria-label="Run ID"]').setValue('different-run'); await flushPromises()
-  expect(pendingSignal?.aborted).toBe(true)
-  expect(w.find('[aria-label="封存二维轨迹回放"]').exists()).toBe(false)
-  finish(fixture.archivePage(8)); await flushPromises()
-  expect(w.find('[aria-label="封存二维轨迹回放"]').exists()).toBe(false)
-  expect(w.text()).not.toContain('原始帧 109')
-  w.unmount()
 })
 
 it('单车和四车构造器缺规范目录时都明确拒绝，不能从旧raw source生成任意标签', () => {

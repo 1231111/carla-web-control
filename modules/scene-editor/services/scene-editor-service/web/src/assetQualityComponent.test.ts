@@ -67,7 +67,7 @@ function transport(initial: ActorAssetRecord) {
 }
 beforeEach(() => {
   calls.rows = []; calls.leave.length = 0; calls.load.mockReset().mockResolvedValue(undefined); calls.push.mockReset().mockResolvedValue(undefined); calls.bytes.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3])); calls.bundle.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3]))
-  vi.stubGlobal('document', { activeElement: null }); vi.stubGlobal('HTMLElement', class HTMLElement {}); vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  vi.stubGlobal('document', { activeElement: null }); vi.stubGlobal('HTMLElement', class HTMLElement {}); vi.stubGlobal('window', { location: { search: '?source=registered' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
 })
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlobals() })
 

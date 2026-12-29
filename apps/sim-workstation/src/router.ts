@@ -22,6 +22,7 @@ declare module 'vue-router' {
 const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue')
 const sceneAssetsView = () => import('./modules/scene-assets/views/SceneAssetsView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
+const examCenterView = () => import('./modules/algorithms/views/ExamCenterView.vue')
 const sceneEditorEntry = () => import('./app/views/SceneEditorEntry.vue')
 const serviceConsoleView = () => import('./modules/service-consoles/views/ServiceConsoleView.vue')
 const serviceRoute = (
@@ -31,7 +32,7 @@ const serviceRoute = (
   props: { serviceId: id }, meta: { title, module, requiresAuth: true },
 })
 type PageLoader = () => Promise<{ default: unknown }>
-const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
+const page = (path: string, title: string, component: PageLoader): RouteRecordSingleView => ({
   path, name: path, component: component as RouteRecordSingleView['component'],
   meta: { title, module: path, requiresAuth: true },
 })
@@ -42,8 +43,8 @@ const adminChildren: RouteRecordRaw[] = [
   page('scene-assets', '场景与资产', sceneAssetsView),
   page('tasks', '测试任务', tasksView),
   page('reports', '测评报告', () => import('./modules/reports/views/ReportsView.vue')),
-  page('algorithms', '算法中心', () => import('./modules/algorithms/views/AlgorithmCenterView.vue')),
-  { path: 'ai-exam', name: 'ai-exam', component: () => import('./modules/algorithms/views/ExamCenterView.vue'), meta: { title: 'AI 考试', module: 'algorithms', requiresAuth: true } },
+  { ...page('algorithms', '被测对象', examCenterView), props: { objectCenter: true } },
+  { path: 'ai-exam', name: 'ai-exam', component: examCenterView, meta: { title: 'AI 考试', module: 'algorithms', requiresAuth: true } },
   page('projects', '项目', () => import('./modules/projects/views/ProjectsView.vue')),
   page('data-center', '数据中心', () => import('./modules/data-center/views/DataCenterPage.vue')),
   page('business-loop', '闭环验收', () => import('./modules/business-loop/views/BusinessLoopView.vue')),

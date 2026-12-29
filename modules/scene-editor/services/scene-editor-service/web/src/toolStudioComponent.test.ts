@@ -58,7 +58,7 @@ beforeEach(() => {
   calls.process.mockReset().mockResolvedValue(candidate()); calls.tools.mockReset().mockResolvedValue(['roadgen', 'blender', 'scenariogeneration', 'esmini'].map(id => ({ id, name: id, license: 'test', version: '1', status: id === 'roadgen' ? 'busy' : 'ready', detail: '隔离工具状态' })))
   calls.prepare.mockReset().mockImplementation(async (value: BlenderCandidate, submitted: typeof identity) => ({ document: validateAssetDocument({ ...value.document, ...submitted }), file: value.file, bundle: value.bundle }))
   calls.save.mockReset().mockResolvedValue(returned()); calls.get.mockReset().mockResolvedValue(returned()); calls.bytes.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3])); calls.bundle.mockReset().mockResolvedValue(new Uint8Array([4, 5, 6]))
-  vi.stubGlobal('document', { activeElement: null }); vi.stubGlobal('HTMLElement', class HTMLElement {}); vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  vi.stubGlobal('document', { activeElement: null }); vi.stubGlobal('HTMLElement', class HTMLElement {}); vi.stubGlobal('window', { location: { search: '?source=registered' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
 })
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlobals() })
 

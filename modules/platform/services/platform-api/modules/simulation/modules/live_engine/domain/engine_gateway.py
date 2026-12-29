@@ -366,6 +366,84 @@ def continuous_step_connection(*, binding=None):
             step.close()
 
 
+def _response_headers(header, method, path, map_operation, authoring_kind):
+    if len(header) > MAX_HEADER_BYTES:
+        _invalid("response headers exceed 16 KiB")
+    lines = header.decode("iso-8859-1").split("\r\n")
+    status_line = lines[0].split(" ", 2)
+    if len(status_line) < 2 or status_line[0] not in ("HTTP/1.0", "HTTP/1.1") or not re.fullmatch(r"[0-9]{3}", status_line[1]):
+        _invalid("invalid HTTP status")
+    status = int(status_line[1])
+    receipt_query = method == "GET" and path.startswith((
+        "/api/engine/execution/lease-request/", "/api/engine/execution/receipt/"))
+    if status == 404 and not map_operation and not receipt_query:
+        raise EngineGatewayError("gateway_unsupported_contract", f"网关未提供 {path}，请检查部署版本和契约")
+    capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
+    map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
+    input_rejection = authoring_kind is not None and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
+    admission_error = (status in (409, 503) and method == "POST" and path in {
+        "/api/engine/execution/command", "/api/engine/execution/lease",
+        "/api/engine/execution/lease/renew", "/api/engine/execution/lease/release"})
+    if status != 200 and not (capture_rejection or map_rejection or input_rejection or admission_error or receipt_query and status == 404):
+        raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
+    headers = {}
+    for line in lines[1:-2]:
+        if ":" not in line or line[:1].isspace():
+            _invalid("malformed response header")
+        key, value = line.split(":", 1)
+        key = key.lower()
+        if key in headers:
+            _invalid("duplicate response header")
+        headers[key] = value.strip()
+    if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        _invalid("content-type must be application/json")
+    return status, status_line[0], headers, (receipt_query, capture_rejection, map_rejection, input_rejection, admission_error)
+
+
+def _response_refusal(value, status, flags, payload, path, method):
+    receipt_query, capture_rejection, map_rejection, input_rejection, admission_error = flags
+    if receipt_query and status == 404:
+        identifier = path.rsplit("/", 1)[1]
+        if (isinstance(value, dict) and value.get("code") == "receipt_not_found"
+                and value.get("requestId", identifier) == identifier):
+            raise EngineGatewayError("receipt_not_found", f"未找到请求 {identifier} 的回执，请核对租约代次，禁止盲目重发")
+        raise EngineGatewayError("gateway_receipt_unavailable", f"请求 {identifier} 的查询响应无法核验，请人工核对网关")
+    if input_rejection:
+        if (type(value) is dict and set(value) == {"status", "code"} and value["status"] == "rejected"
+                and type(value["code"]) is str and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
+            raise GatewayInputRejected(value["code"], "authoring input staging was rejected before native execution")
+        _invalid("invalid authoring staging rejection receipt")
+    if admission_error:
+        code = value.get("code") if isinstance(value, dict) else None
+        expected = "command_capacity" if path.endswith("/command") else "request_capacity"
+        envelope = json.loads(payload)
+        if (not isinstance(value, dict) or value.get("status") != "rejected" or
+                not (set(value) == {"code", "status"} or
+                     set(value) == {"code", "status", "requestId", "fence", "reason", "nextAction"}
+                     and value["requestId"] == (envelope.get("commandId") or envelope.get("requestId"))
+                     and value["fence"] == envelope.get("fence")
+                     and type(value["fence"]) is type(envelope.get("fence")))):
+            _invalid("unconfirmed gateway refusal")
+        if status == 409 and code == "receipt_expired":
+            raise GatewayAdmissionRefused(code, "回执已超出保留窗口，禁止重放，请核对当前持有者")
+        if status != 503 or code != expected:
+            _invalid("unconfirmed gateway refusal")
+        if expected == "command_capacity":
+            raise GatewayCommandCapacity()
+        raise GatewayAdmissionRefused(code, "租约账本已满，请求未受理，请安全停止并释放")
+    if capture_rejection or map_rejection:
+        if (isinstance(value, dict) and set(value) == {"status", "code"} and value["status"] == "rejected"
+                and isinstance(value.get("code"), str) and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
+            if capture_rejection:
+                raise GatewayCaptureRejected(value["code"], status)
+            raise GatewayMapRejected(value["code"], status)
+        if status == 404 and method == "GET":
+            raise GatewayMapRejected("opendrive_operation_not_found", 404)
+        if status == 404 and value == {"detail": "Not Found"}:
+            raise GatewayMapRejected("opendrive_gateway_unsupported", 503)
+        _invalid("invalid gateway rejection receipt")
+
+
 class EngineGatewayClient:
     def __init__(self, url=None, *, timeout=2.0):
         # Fixed deployment configuration, never a request-supplied URL.
@@ -478,84 +556,18 @@ class EngineGatewayClient:
                 writer.write(request.encode("ascii") + payload)
                 await writer.drain()
             header = await reader.readuntil(b"\r\n\r\n")
-            if len(header) > MAX_HEADER_BYTES:
-                _invalid("response headers exceed 16 KiB")
-            lines = header.decode("iso-8859-1").split("\r\n")
-            status_line = lines[0].split(" ", 2)
-            if len(status_line) < 2 or status_line[0] not in ("HTTP/1.0", "HTTP/1.1") or not re.fullmatch(r"[0-9]{3}", status_line[1]):
-                _invalid("invalid HTTP status")
-            status = int(status_line[1])
-            receipt_query = method == "GET" and path.startswith((
-                "/api/engine/execution/lease-request/", "/api/engine/execution/receipt/"))
-            if status == 404 and not map_operation and not receipt_query:
-                raise EngineGatewayError("gateway_unsupported_contract", f"网关未提供 {path}，请检查部署版本和契约")
-            capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
-            map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
-            input_rejection = authoring_kind is not None and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
-            admission_error = (status in (409, 503) and method == "POST" and path in {
-                "/api/engine/execution/command", "/api/engine/execution/lease",
-                "/api/engine/execution/lease/renew", "/api/engine/execution/lease/release"})
-            if status != 200 and not (capture_rejection or map_rejection or input_rejection or admission_error or receipt_query and status == 404):
-                raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
-            headers = {}
-            for line in lines[1:-2]:
-                if ":" not in line or line[:1].isspace():
-                    _invalid("malformed response header")
-                key, value = line.split(":", 1)
-                key = key.lower()
-                if key in headers:
-                    _invalid("duplicate response header")
-                headers[key] = value.strip()
-            if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
-                _invalid("content-type must be application/json")
-            body = await self._read_body(reader, headers,4*1024*1024 if path=="/api/engine/exam/native-source" else MAX_RESPONSE_BYTES)
+            status, protocol, headers, flags = _response_headers(header, method, path, map_operation, authoring_kind)
+            response_limit = (16 * 1024 * 1024 if path == "/api/engine/exam/map-geometry/readback" else
+                              4 * 1024 * 1024 if path == "/api/engine/exam/native-source" else MAX_RESPONSE_BYTES)
+            body = await self._read_body(reader, headers, response_limit)
             try:
                 value = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
                     parse_constant=lambda _: _invalid("nonfinite JSON number"))
             except (ValueError, UnicodeError, RecursionError):
                 _invalid("response is not valid bounded UTF-8 JSON")
-            if receipt_query and status == 404:
-                identifier = path.rsplit("/", 1)[1]
-                if (isinstance(value, dict) and value.get("code") == "receipt_not_found"
-                        and value.get("requestId", identifier) == identifier):
-                    raise EngineGatewayError("receipt_not_found", f"未找到请求 {identifier} 的回执，请核对租约代次，禁止盲目重发")
-                raise EngineGatewayError("gateway_receipt_unavailable", f"请求 {identifier} 的查询响应无法核验，请人工核对网关")
-            if input_rejection:
-                if (type(value) is dict and set(value) == {"status", "code"} and value["status"] == "rejected"
-                        and type(value["code"]) is str and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
-                    raise GatewayInputRejected(value["code"], "authoring input staging was rejected before native execution")
-                _invalid("invalid authoring staging rejection receipt")
-            if admission_error:
-                code = value.get("code") if isinstance(value, dict) else None
-                expected = "command_capacity" if path.endswith("/command") else "request_capacity"
-                envelope = json.loads(payload)
-                if (not isinstance(value, dict) or value.get("status") != "rejected" or
-                        not (set(value) == {"code", "status"} or
-                             set(value) == {"code", "status", "requestId", "fence", "reason", "nextAction"}
-                             and value["requestId"] == (envelope.get("commandId") or envelope.get("requestId"))
-                             and value["fence"] == envelope.get("fence")
-                             and type(value["fence"]) is type(envelope.get("fence")))):
-                    _invalid("unconfirmed gateway refusal")
-                if status == 409 and code == "receipt_expired":
-                    raise GatewayAdmissionRefused(code, "回执已超出保留窗口，禁止重放，请核对当前持有者")
-                if status != 503 or code != expected:
-                    _invalid("unconfirmed gateway refusal")
-                if expected == "command_capacity":
-                    raise GatewayCommandCapacity()
-                raise GatewayAdmissionRefused(code, "租约账本已满，请求未受理，请安全停止并释放")
-            if capture_rejection or map_rejection:
-                if (isinstance(value, dict) and set(value) == {"status", "code"} and value["status"] == "rejected"
-                        and isinstance(value.get("code"), str) and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
-                    if capture_rejection:
-                        raise GatewayCaptureRejected(value["code"], status)
-                    raise GatewayMapRejected(value["code"], status)
-                if status == 404 and method == "GET":
-                    raise GatewayMapRejected("opendrive_operation_not_found", 404)
-                if status == 404 and value == {"detail": "Not Found"}:
-                    raise GatewayMapRejected("opendrive_gateway_unsupported", 503)
-                _invalid("invalid gateway rejection receipt")
+            _response_refusal(value, status, flags, payload, path, method)
             result = validate_session(value) if not execution else value
-            if (keep and status_line[0] == "HTTP/1.1" and "content-length" in headers
+            if (keep and protocol == "HTTP/1.1" and "content-length" in headers
                     and "transfer-encoding" not in headers and "upgrade" not in headers
                     and headers.get("connection", "").lower() in {"", "keep-alive"}
                     and not reader.at_eof() and getattr(reader, "_buffer", None) == b""):
@@ -660,6 +672,11 @@ class EngineGatewayClient:
 
     async def exam_native_source(self):
         return await self._execution_request("GET","/api/engine/exam/native-source",None)
+
+    async def native_map_geometry(self):
+        from cluster_runtime.native_map_geometry import validate_map_geometry
+        return validate_map_geometry(await self._execution_request(
+            "GET", "/api/engine/exam/map-geometry/readback", None))
 
     async def stage_authoring_input(self, lease_id, fence, sha256, kind, raw):
         try:

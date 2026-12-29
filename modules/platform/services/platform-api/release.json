@@ -7,6 +7,7 @@
     "exam_contracts",
     "exam_transitions",
     "input_catalog",
+    "native_map_geometry",
     "safety_observation",
     "transport"
   ],
@@ -17,6 +18,7 @@
       "exam_contracts": "651f99c7973ecc76837b3a116e4c6977b1f5334662557f05fa72ad54568d2f36",
       "exam_transitions": "9dc335688c2fd6968039ba4e428a56189f66d0777270371553a1c927eeada6d9",
       "input_catalog": "5340cc1c9fb320568d76b839b02561a34f8ad1a82210554418d827c824736c28",
+      "native_map_geometry": "2e5200b737e07b843d08d213fc2258d4a63d6b741ec7930a3cc5b94b7f0bbc36",
       "safety_observation": "b623f8761e1c9a71b1ccafa2edc650707886c4a84336273e404c2db40cf43b57",
       "transport": "022344a0d76c77d5716b4499fac31b8c0ec801d230331b5700a4081774bd7911"
     }
@@ -295,6 +297,7 @@
       "modules/scene_assets/__init__.py",
       "modules/scene_assets/api/__init__.py",
       "modules/scene_assets/api/composition.py",
+      "modules/scene_assets/api/native_map_geometry.py",
       "modules/scene_assets/api/router.py",
       "modules/scene_assets/application/__init__.py",
       "modules/scene_assets/application/catalog.py",

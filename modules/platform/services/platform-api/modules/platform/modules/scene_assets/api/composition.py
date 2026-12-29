@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..application.catalog import SceneAssetCatalog
 from .router import build_catalog_router
+from .native_map_geometry import build_native_map_router
 
 
 def providers_from_runtime(runtime):
@@ -26,4 +27,6 @@ def build_router(runtime):
     principal_reader, users = runtime.principal_from_request, runtime.users
     async def principal(request):
         return await run_in_threadpool(principal_reader, request, users)
-    return build_catalog_router(catalog, principal)
+    router = build_catalog_router(catalog, principal)
+    router.include_router(build_native_map_router(runtime.gateway_client.native_map_geometry, principal))
+    return router

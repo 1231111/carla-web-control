@@ -78,7 +78,7 @@ it('原生地图组件要求显式设计μ，原样发同来源地图/天气，�
   const catalog = nativeCatalogFixture()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(nativeCatalogResponse(catalog)))
   const value = mount(NativeMapChoice); await ready(value.root, '原生地图路面设计μ')
-  expect(text(value.root)).toContain('没有三维道路预览')
+  expect(text(value.root)).toContain('绑定后按同一来源读取真实路网预览')
   expect(text(value.root)).toContain('非原生回读')
   for (const invalid of ['', .09, .91, NaN]) {
     await edit(value.root, '原生地图路面设计μ', invalid)

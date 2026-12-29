@@ -1,0 +1,56 @@
+{
+  "contract": "aw-hil.native-map-preview/1",
+  "scope": "Read-only CARLA 1.0 SDK lane sampling and authenticated gateway/platform/editor forwarding",
+  "routes": {
+    "gateway": "/api/engine/exam/map-geometry/readback",
+    "platform": "/api/v1/scene-assets/native-map-geometry",
+    "editor": "/api/v1/scene-editor/roads/native-map-geometry"
+  },
+  "binding": ["sourceSha256", "worldId", "mapName", "opendriveSha256"],
+  "bounds": { "sampleDistanceM": 2, "maxCenterlinePoints": 100000, "maxLaneGroups": 10000, "maxResponseBytes": 16777216 },
+  "sourceContractChanged": false,
+  "originalRoadFilesWritten": false,
+  "sdkMutationMethodsCalled": false,
+  "serviceRestartPerformedByThisAgent": false,
+  "realReadOnlySample": {
+    "serverVersion": "1.0",
+    "worldId": "14285400470314357154",
+    "mapName": "Carla/Maps/Town10HD_Opt",
+    "laneGroups": 168,
+    "centerlinePoints": 3066,
+    "singlePointGroups": 0,
+    "laneTypesReturnedBySDK": ["Driving"],
+    "minElevationM": 0,
+    "maxElevationM": 0,
+    "jsonBytes": 517317,
+    "durationSeconds": 0.297,
+    "method": "Existing CARLA 1.0 Python SDK; capture_native_source before/after; Map.to_opendrive hash; Map.generate_waypoints(2.0); waypoint transforms, lane widths and right vectors. No spawn/tick/settings/spectator.",
+    "limitation": "This observed world preceded root's later rendering-mode recovery; counts describe this readback, not a later HTTP/browser acceptance. SDK sample is driving-lane geometry, not all city meshes, sidewalks or native actor GLBs."
+  },
+  "testEnvironment": "Existing C:/Users/abc/AppData/Local/Temp/aw-hil-memory-test-env/Scripts/python.exe; Python -B; root inserted for shared contracts; pytest -q -p no:cacheprovider",
+  "tests": [
+    { "cwd": "modules/simulation/services/simulation-service", "files": ["tests/test_native_map_geometry.py", "tests/test_official_native_source.py"], "passed": 26, "failed": 0, "warnings": 2 },
+    { "cwd": "modules/platform/services/platform-api", "files": ["modules/simulation/modules/live_engine/tests/test_engine_gateway.py"], "passed": 27, "failed": 0, "warnings": 1, "isolation": "AW_HIL/AISTAR/AW_CLOUD/PG inherited values removed; all store paths temporary; gateway localhost port 1; owner repository closed after tests." },
+    { "cwd": "modules/platform/services/platform-api", "files": ["modules/simulation/modules/live_engine/tests/test_native_map_gateway_client.py"], "passed": 2, "failed": 0 },
+    { "cwd": "modules/platform/services/platform-api", "files": ["modules/platform/modules/scene_assets/tests/test_native_map_geometry.py", "modules/platform/modules/scene_assets/tests/test_catalog.py"], "passed": 17, "failed": 0, "warnings": 2 },
+    { "cwd": "modules/scene-editor/services/scene-editor-service/api", "files": ["test_native_map_geometry.py", "test_asset_routes.py", "test_road_routes.py"], "passed": 89, "failed": 0, "warnings": 2, "setup": "app.tool_configuration.configure_tools() loads existing allowlisted tool paths; no tool installation or service launch." }
+  ],
+  "initialFailuresAndCorrections": [
+    "Feature tests initially failed collection before their implementations existed.",
+    "First gateway-client regression: 25 passed, 2 failed because existing tests import app.main and default algorithm store was already owned. No lock bypass or data deletion; rerun with temporary stores passed 27/27.",
+    "First editor expanded regression: 69 passed, 20 road tests failed because SCENE_EDITOR_ROADGEN_HOME was not configured in that standalone invocation. Existing configure_tools setup restored the documented environment; rerun passed 89/89.",
+    "New client test first used a too-short test-only execution key; corrected fixture to satisfy the real key contract and strengthened oversize rejection to assert an actual response was read. Both tests then passed."
+  ],
+  "releaseClosure": {
+    "gatewayReleaseInputs": 176,
+    "platformReleaseInputs": 434,
+    "editorSourceIncludes": ["api/app/native_map_contract.py", "api/app/native_map_geometry.py", "contracts/native-map-preview-v1.manifest.json", "api/test_native_map_geometry.py"],
+    "canonicalWireValidator": "modules/scene-editor/services/scene-editor-service/api/app/native_map_contract.py",
+    "publishedSharedSnapshot": "cluster_runtime/native_map_geometry.py",
+    "publisher": "modules/scene-editor/services/scene-editor-service/tools/publish-contract.py:publish_native_map",
+    "snapshotCheckPassed": true
+  },
+  "quality": { "ownChangedSourceWithin800Lines": true, "ownChangedFunctionsWithin80Lines": true, "diffCheckPassed": true, "independentFinalCodeReview": "Root agent owns final review; implementing agent did not count self-review as independent." },
+  "engineVerified": false,
+  "productionAccepted": false
+}

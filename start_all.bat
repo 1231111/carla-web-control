@@ -109,6 +109,8 @@ if "%START_MODE%"=="carla" call :plan_engine_switch
 if errorlevel 1 goto :failure
 call :carla_configuration
 if errorlevel 1 goto :failure
+call :renderer_guard
+if errorlevel 1 goto :failure
 if "%START_MODE%"=="carla-only" goto :carla
 "%START_PYTHON%" -c "import os;from pathlib import Path;import exam_services as e;s=Path(os.environ['START_STATE']);e._execution_key(s);e.security.check(s)"
 if errorlevel 1 goto :failure
@@ -381,8 +383,7 @@ exit /b 1
 :probe
 if "%WAIT_KIND%"=="redis" "%START_PYTHON%" -c "import auth_redis as a;assert a.ready(a.configured_url()),'Redis PING failed'"
 if "%WAIT_KIND%"=="redis" exit /b %ERRORLEVEL%
-if "%WAIT_KIND%"=="carla" "%START_PYTHON%" -c "import os;from pathlib import Path;import carla_gateway as g;g.probe_native(Path(os.environ['START_STATE']),os.environ['CARLA_FAMILY'],persist=os.environ['START_CHECK']!='1')"
-if "%WAIT_KIND%"=="carla" exit /b %ERRORLEVEL%
+if "%WAIT_KIND%"=="carla" goto :probe_carla
 if "%WAIT_KIND%"=="exam" "%START_PYTHON%" -c "import os;from pathlib import Path;import exam_services as e;e.record_started(os.environ['EXAM_ROLE'],Path(os.environ['START_STATE']))"
 if "%WAIT_KIND%"=="exam" exit /b %ERRORLEVEL%
 if "%WAIT_KIND%"=="platform" "%START_PYTHON%" -c "import os;from pathlib import Path;import platform_services as p,exam_services as e,launcher_runtime as r;assert p.management_ready();assert r.get_json(p.MANAGEMENT+'/health')['examConfigurationRevision']==e.consumer_environment('platform',Path(os.environ['START_STATE']))['AW_HIL_LOCAL_EXAM_REVISION']"
@@ -396,6 +397,14 @@ if "%WAIT_KIND%"=="routes" exit /b %ERRORLEVEL%
 if "%WAIT_KIND%"=="gateway" goto :probe_gateway
 if "%WAIT_KIND%"=="sensors" goto :probe_sensors
 exit /b 1
+:renderer_guard
+"%START_PYTHON%" -c "import os;from pathlib import Path;import carla_gateway as g,renderer_readiness as r;c=g.batch_configuration(Path(os.environ['START_ROOT']),Path(os.environ['START_STATE']),os.environ['CARLA_FAMILY']);v=r.verify_renderer(c['selectedRoot'],c['version']);print('[carla-render] '+v['status']+'; rendered frames not verified')"
+exit /b %ERRORLEVEL%
+:probe_carla
+call :renderer_guard
+if errorlevel 1 exit /b 1
+"%START_PYTHON%" -c "import os;from pathlib import Path;import carla_gateway as g;g.probe_native(Path(os.environ['START_STATE']),os.environ['CARLA_FAMILY'],persist=os.environ['START_CHECK']!='1')"
+exit /b %ERRORLEVEL%
 :probe_gateway
 if "%START_CHECK%"=="1" goto :probe_gateway_check
 "%START_PYTHON%" -c "import os,json;from pathlib import Path;import exam_services as e,launcher_runtime as r,carla_gateway as g;s=Path(os.environ['START_STATE']);n=json.loads((s/'carla-native-probe.json').read_bytes());k=e._execution_key(s);exam=os.environ['START_EXAM']=='1';v=r.get_json('http://127.0.0.1:8001'+('/api/engine/exam/readiness' if exam else '/api/engine/session'),timeout=15,headers={'X-AIStar-Execution-Key':k});assert (v.get('contractVersion')=='aw-hil.exam-readiness/1' and v.get('ready') is True and v.get('worldId')==n['worldId'] and v.get('configurationRevision')==e.consumer_environment('gateway',s)['AW_HIL_LOCAL_EXAM_REVISION']) if exam else (g.gateway_is_ours(v) and g.gateway_ready(v) and v['source']['worldId']==n['worldId']);e._write(s/'gateway-ready.json',v)"

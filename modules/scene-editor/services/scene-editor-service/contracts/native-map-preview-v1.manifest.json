@@ -1,0 +1,7 @@
+{
+  "contract": "aw-hil.native-map-preview/1",
+  "source": "modules/scene-editor/services/scene-editor-service/api/app/native_map_contract.py",
+  "sourceSha256": "98c14c4598f430bae7543f0579444c0a375105ffcb537cbb97675147e9dae92e",
+  "published": "cluster_runtime/native_map_geometry.py",
+  "publishedSha256": "2e5200b737e07b843d08d213fc2258d4a63d6b741ec7930a3cc5b94b7f0bbc36"
+}

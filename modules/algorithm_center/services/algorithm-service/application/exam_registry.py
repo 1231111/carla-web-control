@@ -79,15 +79,21 @@ def validate_registration(payload, available_inputs=None):
         if "args" in t and (type(t["args"]) is not list or len(t["args"]) > 64 or any(type(x) is not str or len(x) > 2048 for x in t["args"])): raise ContractError("invalid_transport", "args")
     else: raise ContractError("invalid_transport", "process/grpc/container/hil only")
     no_ground_truth(payload)
-    return {**deepcopy(payload), "selectedInputs": selected}
+    normalized = {**deepcopy(payload), "selectedInputs": selected}
+    if transport == "process":
+        normalized["transport"]["cwd"] = str(Path(t.get("cwd", Path.cwd())).resolve())
+    return normalized
 
 
 def implementation_artifacts(config):
     if config["transport"]["kind"] != "process": return []
     artifacts = []
+    directory = Path(config["transport"].get("cwd", Path.cwd()))
     for argument in config["transport"]["command"]:
         path = Path(argument)
-        if path.is_absolute() and path.is_file():
+        if not path.is_absolute(): path = directory / path
+        if path.is_file():
+            path = path.resolve()
             with path.open("rb") as source: digest = hashlib.file_digest(source, "sha256").hexdigest()
             artifacts.append({"path": str(path), "bytes": path.stat().st_size, "sha256": digest})
     return artifacts
@@ -102,6 +108,7 @@ class ExamRegistry(ShadowSwitching):
         self.resources = dict(cpuCores=cpu_cores, memoryMb=memory_mb, gpuCount=gpu_count)
         self.available_inputs = deepcopy(available_inputs) if available_inputs is not None else {k: 20. for k,v in CATALOG.items() if not v["isGroundTruth"]}
         self.records, self.compositions, self.leases = {}, {}, {}
+        self.checks = {}
         self.shadows = {}
         self.lock = threading.RLock()
         if self.directory and (self.directory / "registry.json").is_file():
@@ -154,17 +161,64 @@ class ExamRegistry(ShadowSwitching):
     def get(self, identity):
         with self.lock: return self.public(self._record(identity))
 
+    def _admit_workers(self, workers):
+        """Called under the registry lock; cleanup still owns its reservation."""
+        reserved = [worker for lease in self.leases.values() if not lease["released"] for worker in lease["workers"]]
+        reserved.extend(self.checks.values())
+        if len(reserved) + len(workers) > self.capacity:
+            raise ContractError("slot_pool_busy", "no execution slots available")
+        if any(sum(worker["resource"][key] for worker in reserved + workers) > limit for key, limit in self.resources.items()):
+            raise ContractError("resource_exhausted", "declared pool resource budget")
+
+    @staticmethod
+    def _close_workers(workers):
+        errors = []
+        for worker in workers:
+            adapter = worker.get("adapter")
+            if adapter is None: continue
+            try:
+                if adapter.close() is False: errors.append("adapter did not confirm resource cleanup")
+            except Exception as exc:
+                errors.append(public_failure_detail(getattr(exc, "detail", type(exc).__name__)))
+        return errors
+
+    def _finish_check(self, record, reservation, result):
+        errors = self._close_workers([reservation])
+        result["resourceReleaseConfirmed"] = not errors
+        if errors:
+            result.update(status="failed", code="resource_release_unconfirmed", reason="; ".join(errors))
+        with self.lock:
+            reservation["active"] = False
+            if not errors: self.checks.pop(record["id"], None)
+            record["state"] = "ready" if result["status"] == "ready" else "offline" if result["status"] == "blocked" else "failed"
+            record["check"] = result
+            self._save()
+            return self.public(record)
+
     def check(self, identity):
         with self.lock:
             record = self._record(identity)
             if record["state"] in {"bound", "running", "checking"}: raise ContractError("algorithm_busy", "cannot check a bound/running object")
-            record["state"] = "checking"
             config = deepcopy(record["configuration"])
+            reservation = self.checks.get(identity)
+            retry_cleanup = reservation is not None
+            if reservation is not None:
+                if reservation["active"]: raise ContractError("algorithm_busy", "check cleanup is in progress")
+                reservation["active"] = True
+            else:
+                reservation = {"algorithmId": identity, "resource": config["resource"], "adapter": None, "active": True}
+                self._admit_workers([reservation])
+                self.checks[identity] = reservation
+            record["state"] = "checking"
+        if retry_cleanup:
+            result = {**deepcopy(record["check"]), "status": "failed", "reason": "previous worker cleanup retried; repeat the fixed-frame check before binding"}
+            return self._finish_check(record, reservation, result)
         adapter = None
         checked = []
         try:
             if implementation_artifacts(config) != record.get("implementationArtifacts", []): raise AdapterError("implementation_changed", "register a new immutable implementation version")
             adapter = self.adapter_factory({**config, "id": identity})
+            reservation["adapter"] = adapter
             request = fixed_check_frame(config["type"], config["selectedInputs"])
             if config["transport"]["kind"] == "hil":
                 physical = adapter.check()
@@ -172,7 +226,9 @@ class ExamRegistry(ShadowSwitching):
             for frame_id in (() if config["transport"]["kind"] == "hil" else (1, 2, 3)):
                 if frame_id == 3:
                     adapter.close()
+                    reservation["adapter"] = None
                     adapter = self.adapter_factory({**config, "id": identity})
+                    reservation["adapter"] = adapter
                 request["frameId"] = frame_id
                 request["simTimeSec"] = (frame_id - 1) * .05
                 request["deadlineMs"] = config["timeoutMs"]
@@ -185,17 +241,10 @@ class ExamRegistry(ShadowSwitching):
                 checked.append({"frameId": frame_id, "inputHash": canonical_hash(request), "outputHash": canonical_hash(valid)})
             if config["transport"]["kind"] != "hil":
                 result = {"status": "ready", "fixtureOnly": True, "checks": checked, "resourceReleaseConfirmed": False, "restartRecoveryChecked": True}
-        except (AdapterError, ContractError, OSError) as exc:
+        except Exception as exc:
             result = {"status": "blocked" if isinstance(exc, AdapterBlocked) else "failed", "fixtureOnly": True,
                       "code": getattr(exc, "code", "adapter_error"), "reason": getattr(exc, "detail", type(exc).__name__), "checks": checked, "resourceReleaseConfirmed": False}
-        finally:
-            if adapter is not None: adapter.close()
-        result["resourceReleaseConfirmed"] = True
-        with self.lock:
-            record["state"] = "ready" if result["status"] == "ready" else "offline" if result["status"] == "blocked" else "failed"
-            record["check"] = result
-            self._save()
-            return self.public(record)
+        return self._finish_check(record, reservation, result)
 
     def create_composition(self, payload):
         keys(payload, {"mode", "algorithms"}, field="composition")
@@ -240,41 +289,49 @@ class ExamRegistry(ShadowSwitching):
         with self.lock:
             copies = 4 if comp and comp["mode"] == "cloud_four_vehicle" else 1
             needed = len(records) + (3 if copies == 4 else 0)
-            if sum(len(v["workers"]) for v in self.leases.values() if not v["released"]) + needed > self.capacity:
-                raise ContractError("slot_pool_busy", "no execution slots available")
             if any(r["state"] not in {"ready", "released", "bound", "running"} or not r.get("check") or r["check"]["status"] != "ready" for r in records):
                 raise ContractError("not_ready", "fixed-frame health check required")
-            used = {k: sum(v["resource"][k] for lease in self.leases.values() if not lease["released"] for v in lease["workers"]) for k in self.resources}
-            resource = {k: sum(r["configuration"]["resource"][k] * (4 if copies == 4 and i == 1 else 1) for i,r in enumerate(records)) for k in self.resources}
-            if any(used[k] + resource[k] > self.resources[k] for k in self.resources): raise ContractError("resource_exhausted", "declared pool resource budget")
             workers = []
             for i, record in enumerate(records):
                 for copy in range(4 if copies == 4 and i == 1 else 1):
                     config = deepcopy(record["configuration"])
                     workers.append({"algorithmId": record["id"], "configuration": config, "resource": config["resource"],
                         "adapter": None, "copy": copy})
+            self._admit_workers(workers)
             lease_id = str(uuid.uuid4())
             frozen = {"runId": payload["runId"], "algorithms": [{"id": r["id"], "configurationHash": r["configurationHash"], "configuration": deepcopy(r["configuration"])} for r in records], "composition": deepcopy(comp)}
             lease = {"id": lease_id, "runId": payload["runId"], "workers": workers, "frozen": frozen, "hash": canonical_hash(frozen),
-                     "released": False, "initializing":True, "lock": threading.Lock(), "lastFrames": {}, "latestFrames": {}, "receipts": []}
+                     "released": False, "releasing": False, "initializing":True, "lock": threading.Lock(),
+                     "releaseLock": threading.Lock(), "lastFrames": {}, "latestFrames": {}, "receipts": []}
             self.leases[lease_id] = lease
             for record in records:record["state"]="bound"
             # Reserved descriptors count against slots/resources before startup;
             # concurrent cold leases cannot overbook the pool.
+        self._initialize_lease(lease, artifact_checks)
+        with self.lock:
+            if lease["released"] or lease["releasing"]: raise ContractError("lease_released", "lease cancelled during initialization")
+            self._save()
+            return {"leaseId": lease_id, "runId": payload["runId"], "frozenConfigHash": lease["hash"], "configurationHash": lease["hash"], "configurationHashes": {r["id"]: r["configurationHash"] for r in records}, "algorithms": [{"id": r["id"], "configurationHash": r["configurationHash"], "type": r["configuration"]["type"], "implementationVersion": r["configuration"]["implementationVersion"]} for r in records], "frozenInputs": [{"algorithmId": r["id"], "type": r["configuration"]["type"], "contractVersion": r["configuration"]["contractVersion"], "implementationVersion": r["configuration"]["implementationVersion"], "selectedInputs": deepcopy(r["configuration"]["selectedInputs"])} for r in records], "slots": needed}
+
+    def _initialize_lease(self, lease, artifact_checks):
+        workers = lease["workers"]
         try:
             for worker in workers:
                 adapter=self.adapter_factory({**worker["configuration"],"id":str(uuid.uuid4())})
                 with self.lock:
-                    cancelled=lease["released"]
-                    if not cancelled:worker["adapter"]=adapter
+                    # Always retain the original instance, including a factory
+                    # that finished after cancellation, until cleanup confirms.
+                    worker["adapter"] = adapter
+                    cancelled = lease["releasing"]
                 if cancelled:
-                    adapter.close()
                     raise ContractError("lease_released","lease cancelled during initialization")
             # Startup is a lease operation, never charged to the first simulation frame.
             # Software workers verify a fixed frame; physical HIL only checks hardware status.
             for worker in workers:
+                with self.lock:
+                    if lease["releasing"]: raise ContractError("lease_released", "lease cancelled during warmup")
                 config = worker["configuration"]
-                if config["transport"]["kind"] == "hil": worker["adapter"].prepare_run(payload["runId"])
+                if config["transport"]["kind"] == "hil": worker["adapter"].prepare_run(lease["runId"])
                 else:
                     warm = fixed_check_frame(config["type"], config["selectedInputs"])
                     warm["deadlineMs"] = config["timeoutMs"]
@@ -282,31 +339,38 @@ class ExamRegistry(ShadowSwitching):
                     if warmed["status"] != "ok": raise AdapterError("warmup_rejected", "candidate rejected leased fixture")
             for config,expected in artifact_checks:
                 if implementation_artifacts(config)!=expected:raise ContractError("implementation_changed","candidate implementation changed during initialization")
+            with self.lock:
+                if lease["releasing"]: raise ContractError("lease_released", "lease cancelled during warmup")
+                lease["initializing"] = False
         except Exception:
-            self.release(lease_id)
+            with self.lock: lease["initializing"] = False
+            self.release(lease["id"])
             raise
-        with self.lock:
-            if lease["released"]:raise ContractError("lease_released","lease cancelled during initialization")
-            lease["initializing"]=False
-            self._save()
-            return {"leaseId": lease_id, "runId": payload["runId"], "frozenConfigHash": lease["hash"], "configurationHash": lease["hash"], "configurationHashes": {r["id"]: r["configurationHash"] for r in records}, "algorithms": [{"id": r["id"], "configurationHash": r["configurationHash"], "type": r["configuration"]["type"], "implementationVersion": r["configuration"]["implementationVersion"]} for r in records], "frozenInputs": [{"algorithmId": r["id"], "type": r["configuration"]["type"], "contractVersion": r["configuration"]["contractVersion"], "implementationVersion": r["configuration"]["implementationVersion"], "selectedInputs": deepcopy(r["configuration"]["selectedInputs"])} for r in records], "slots": needed}
 
     def release(self, lease_id):
         with self.lock:
             lease = self.leases.get(lease_id)
             if lease is None: raise KeyError("lease_not_found")
             if lease["released"]: return {"leaseId": lease_id, "released": True, "replayed": True}
-            lease["released"] = True
-        self._release_shadow_children(lease_id)
-        for worker in lease["workers"]:
-            if worker["adapter"] is not None:worker["adapter"].close()
-        with self.lock:
-            for worker in lease["workers"]:
-                identity = worker["algorithmId"]
-                active = any(not l["released"] and any(w["algorithmId"] == identity for w in l["workers"]) for l in self.leases.values())
-                self.records[identity]["state"] = "bound" if active else "released"
-            self._save()
-        return {"leaseId": lease_id, "released": True, "replayed": False}
+            lease["releasing"] = True
+        if not lease["releaseLock"].acquire(blocking=False): raise ContractError("slot_busy", "resource cleanup already in progress")
+        try:
+            with self.lock:
+                if lease["initializing"]: raise ContractError("lease_initializing", "cancel requested; initializer still owns reserved resources")
+            errors = []
+            try: self._release_shadow_children(lease_id)
+            except Exception as exc: errors.append(public_failure_detail(getattr(exc, "detail", type(exc).__name__)))
+            errors.extend(self._close_workers(lease["workers"]))
+            if errors: raise ContractError("resource_release_unconfirmed", "; ".join(errors))
+            with self.lock:
+                lease["released"] = True
+                for worker in lease["workers"]:
+                    identity = worker["algorithmId"]
+                    active = any(not l["released"] and any(w["algorithmId"] == identity for w in l["workers"]) for l in self.leases.values())
+                    self.records[identity]["state"] = "bound" if active else "released"
+                self._save()
+            return {"leaseId": lease_id, "released": True, "replayed": False}
+        finally: lease["releaseLock"].release()
 
     def _stage(self, lease, worker, source, deadline):
         config = worker["configuration"]
@@ -325,7 +389,7 @@ class ExamRegistry(ShadowSwitching):
             if take is not None:
                 evidence=take()
                 if evidence is not None:worker["pendingHardwareEvidence"]=evidence
-        if lease["released"]: raise AdapterError("lease_released", "released during outstanding frame")
+        if lease["released"] or lease["releasing"]: raise AdapterError("lease_released", "released during outstanding frame")
         if time.monotonic() > deadline: raise AdapterError("timeout", "same-frame output arrived late")
         output = validate_output(reply, request, config["type"], config["outputMode"])
         if output["status"] != "ok":
@@ -346,7 +410,7 @@ class ExamRegistry(ShadowSwitching):
         with self.lock:
             lease = self.leases.get(lease_id)
             if lease is None: raise KeyError("lease_not_found")
-            if lease["released"]: raise ContractError("lease_released", "acquire a new checked binding")
+            if lease["released"] or lease["releasing"]: raise ContractError("lease_released", "acquire a new checked binding")
             if lease.get("initializing"):raise ContractError("lease_initializing","cold-start lease is reserved but not ready")
         if not lease["lock"].acquire(blocking=False): raise ContractError("slot_busy", "no frame queue or cross-task reuse")
         start = time.monotonic(); receipts = []

@@ -6,6 +6,7 @@ import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { examApi, type ExamArchiveManifest, type ExamArchivePage, type SceneExecutionReadiness } from '../api/exam'
 import ExamArchiveReplay from '../../simulation/components/ExamArchiveReplay.vue'
 import { checkedSelection, cloudConstraints, cloudPolicyVersions, cloudVehicleRoutes, fourVehicleIds, officialFourDocument, evidenceGaps, examVerdictSummary, taskSafetySummary, makeObservationFault, checkedEventGraceFrames, examLabels, examTypes, makeRegistration, makePerceptionRegion, perceptionCategories, officialDocument, officialSceneFileLimit, parseOfficialDocument, checkedNativeExamCatalog, type OfficialDocumentImport, type NativeExamAssetCatalog, type ExamAlgorithm, type ExamRun, type ExamTask, type ExamType, type InputDefinition, type SelectedInput } from '../models/exam'
+const props = withDefaults(defineProps<{ objectCenter?: boolean }>(), { objectCenter: false })
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
 const busy = ref(false), error = ref(''), notice = ref('')
@@ -23,15 +24,20 @@ watch(() => form.type, kind => {
   Object.keys(selected).forEach(key => { selected[key]!.enabled = false })
   form.outputMode = ({ perception: 'objects', localization: 'pose', planning: 'trajectory', control: 'control', end_to_end: 'control', cloud_control: 'commands' })[kind]
 })
-async function action(work: () => Promise<void>) {
+async function action(work: () => Promise<void>, isCurrent: () => boolean = () => true) {
   if (busy.value) return
   busy.value = true; error.value = ''; notice.value = ''
-  try { await work() } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) } finally { busy.value = false }
+  try { await work() } catch (cause) { if (isCurrent()) error.value = cause instanceof Error ? cause.message : String(cause) } finally { busy.value = false }
 }
+let directoryMode = props.objectCenter
 async function refresh() {
+  const objectMode = props.objectCenter
   await action(async () => {
-    const result = await Promise.allSettled([examApi.catalog(controller.signal), examApi.algorithms(controller.signal), examApi.tasks(controller.signal), examApi.scenarios(controller.signal), examApi.metrics(controller.signal), examApi.officialScenes(controller.signal)])
-    Object.keys(officialVersions).forEach(key => delete officialVersions[key])
+    directoryMode = objectMode
+    const result = await Promise.allSettled(objectMode
+      ? [examApi.catalog(controller.signal), examApi.algorithms(controller.signal)]
+      : [examApi.catalog(controller.signal), examApi.algorithms(controller.signal), examApi.tasks(controller.signal), examApi.scenarios(controller.signal), examApi.metrics(controller.signal), examApi.officialScenes(controller.signal)])
+    if (!objectMode) Object.keys(officialVersions).forEach(key => delete officialVersions[key])
     const failures: string[] = []
     for (const [i, item] of result.entries()) {
       if (item.status === 'rejected') { failures.push(item.reason instanceof Error ? item.reason.message : String(item.reason)); continue }
@@ -45,10 +51,15 @@ async function refresh() {
       else { for (const row of (item.value as { scenarios: Array<{ id: string; name: string; versionId: string }> }).scenarios) { officialVersions[row.id] = { id: row.versionId, version: '官方不可变版本' }; if (!scenarios.value.some(item => item.id === row.id)) scenarios.value.push(row) } }
     }
     if (failures.length) error.value = [...new Set(failures)].join('；')
-    sceneCatalogReady.value = result[3]?.status === 'fulfilled' && result[5]?.status === 'fulfilled'
-    applySceneEntry()
+    if (!objectMode) {
+      sceneCatalogReady.value = result[3]?.status === 'fulfilled' && result[5]?.status === 'fulfilled'
+      applySceneEntry()
+    }
   })
 }
+watch([() => props.objectCenter, busy], ([objectMode, inProgress]) => {
+  if (!inProgress && objectMode !== directoryMode) void refresh()
+})
 async function register() { await action(async () => {
   const value = await examApi.register(makeRegistration(form, picks.value, catalog.value), controller.signal)
   algorithms.value.push(value); registerOpen.value = false; notice.value = '对象版本已注册。请执行固定帧体检；注册不代表真实 Run 验收。'
@@ -365,27 +376,72 @@ const replayBinding = computed<ReplayBinding | null>(() => {
     || manifest.frameCount !== source.manifest.frameCount || page.frameCount !== manifest.frameCount) return null
   return source
 })
-watch(runId, () => { run.value = null; evidence.value = null; evidenceKind.value = ''; archivePaging.value = null; replaySource.value = null; notice.value = ''; error.value = '' }, { flush: 'sync' })
 const comparisonRunId = ref('')
-const shadow = reactive({ candidateId: '', vehicleId: '', stableFrames: 3, throttle: 0.1, brake: 0.1, steer: 0.1, id: '', state: '' })
+const emptyShadow = () => ({ candidateId: '', vehicleId: '', stableFrames: 3, throttle: 0.1, brake: 0.1, steer: 0.1, id: '', state: '', runId: '' })
+const shadow = reactive(emptyShadow())
+let runGeneration = 0
+watch(runId, () => {
+  runGeneration++
+  Object.assign(shadow, emptyShadow())
+  run.value = null; evidence.value = null; evidenceKind.value = ''; archivePaging.value = null; replaySource.value = null; notice.value = ''; error.value = ''
+}, { flush: 'sync' })
+function currentRun(id: string, generation: number) { return runId.value === id && runGeneration === generation }
 const shadowCandidates = computed(() => ready.value.filter(row => ['control', 'end_to_end'].includes(row.type) && row.outputMode === 'control'))
-async function prepareShadow() { await action(async () => {
-  if (!runId.value || !shadow.candidateId || !shadow.vehicleId) throw new Error('请选择候选版本并填写当前 Run 的车辆 ID')
-  const receipt = await examApi.shadow(runId.value, { algorithmId: shadow.candidateId, vehicleId: shadow.vehicleId, stableFrames: shadow.stableFrames, maxControlDelta: { throttle: shadow.throttle, brake: shadow.brake, steer: shadow.steer } }, controller.signal)
-  shadow.id = receipt.shadowId; shadow.state = receipt.state; notice.value = '候选已冻结并接入影子比较，当前控制器继续写回。'
-}) }
-async function shadowAction(operation: 'activate' | 'cancel') { await action(async () => {
-  if (!shadow.id) throw new Error('请先接入影子候选')
-  await examApi.shadowAction(runId.value, shadow.id, operation, controller.signal)
-  shadow.state = operation === 'activate' ? '已申请稳定后切换' : 'cancelled'
-  notice.value = operation === 'activate' ? '切换已申请。运行时须验证连续稳定和下一精确帧，实际生效以同 Run 切换事件为准。' : '影子候选已取消。'
-}) }
+async function prepareShadow() {
+  const id = runId.value, generation = runGeneration, isCurrent = () => currentRun(id, generation)
+  await action(async () => {
+    if (!id || !shadow.candidateId || !shadow.vehicleId) throw new Error('请选择候选版本并填写当前 Run 的车辆 ID')
+    const receipt = await examApi.shadow(id, { algorithmId: shadow.candidateId, vehicleId: shadow.vehicleId, stableFrames: shadow.stableFrames, maxControlDelta: { throttle: shadow.throttle, brake: shadow.brake, steer: shadow.steer } }, controller.signal)
+    if (!isCurrent()) return
+    shadow.id = receipt.shadowId; shadow.state = receipt.state; shadow.runId = id
+    notice.value = '候选已冻结并接入影子比较，当前控制器继续写回。'
+  }, isCurrent)
+}
+async function shadowAction(operation: 'activate' | 'cancel') {
+  const id = runId.value, generation = runGeneration, shadowId = shadow.id, shadowRunId = shadow.runId
+  const isCurrent = () => currentRun(id, generation)
+  await action(async () => {
+    if (!id || !shadowId || shadowRunId !== id) throw new Error('请先为当前 Run 接入影子候选')
+    await examApi.shadowAction(id, shadowId, operation, controller.signal)
+    if (!isCurrent() || shadow.id !== shadowId || shadow.runId !== id) return
+    shadow.state = operation === 'activate' ? '已申请稳定后切换' : 'cancelled'
+    notice.value = operation === 'activate' ? '切换已申请。运行时须验证连续稳定和下一精确帧，实际生效以同 Run 切换事件为准。' : '影子候选已取消。'
+  }, isCurrent)
+}
 async function start(task: ExamTask) { await action(async () => {
   const result = await examApi.start(task.id, controller.signal)
   runId.value = String(result.runId || result.id || task.runId || ''); run.value = result; notice.value = '启动请求已返回，请读取本次 Run 的真实状态和证据。'
 }) }
-async function readRun() { await action(async () => { const id = runId.value; if (!id) throw new Error('请输入 Run ID'); const result = await examApi.run(id, controller.signal); if (runId.value === id) run.value = result }) }
-async function stop() { await action(async () => { const id = runId.value; const result = await examApi.stop(id, controller.signal); if (runId.value === id) run.value = result }) }
+async function readRunObjects(id: string, generation: number) {
+  try {
+    const result = await examApi.algorithms(controller.signal)
+    if (!currentRun(id, generation)) return
+    algorithms.value = Array.isArray(result) ? result : result.algorithms
+    notice.value = '对象状态已重新读取；仍为 bound/running 的对象未确认释放，请按服务状态处理。'
+  } catch (cause) {
+    if (currentRun(id, generation)) throw new Error('Run 状态已读回，但对象释放状态未知：' + (cause instanceof Error ? cause.message : String(cause)))
+  }
+}
+async function readRun() {
+  const id = runId.value, generation = runGeneration, isCurrent = () => currentRun(id, generation)
+  await action(async () => {
+    if (!id) throw new Error('请输入 Run ID')
+    const result = await examApi.run(id, controller.signal)
+    if (!isCurrent()) return
+    run.value = result
+    if (['completed', 'failed', 'stopped', 'blocked', 'recovery-required'].includes(result.status)) await readRunObjects(id, generation)
+  }, isCurrent)
+}
+async function stop() {
+  const id = runId.value, generation = runGeneration, isCurrent = () => currentRun(id, generation)
+  await action(async () => {
+    if (!id) throw new Error('请输入 Run ID')
+    const result = await examApi.stop(id, controller.signal)
+    if (!isCurrent()) return
+    run.value = result
+    await readRunObjects(id, generation)
+  }, isCurrent)
+}
 async function readEvidence(kind: 'archive' | 'evaluation' | 'replay') { await action(async () => {
   const id = runId.value
   evidence.value = null; evidenceKind.value = ''; archivePaging.value = null; replaySource.value = null
@@ -431,8 +487,8 @@ onMounted(refresh)
 </script>
 
 <template>
-  <AdminPageContainer title="AI 考试" subtitle="登记对象 → 固定帧体检 → 冻结考题 → 逐帧运行与证据核验">
-    <div class="exam-actions"><RouterLink to="/algorithms">返回算法中心</RouterLink><button :disabled="busy" @click="refresh">刷新</button><button :disabled="busy || !catalog.length" @click="registerOpen = !registerOpen">注册对象版本</button></div>
+  <AdminPageContainer :title="objectCenter ? '被测对象中心' : 'AI 考试'" :subtitle="objectCenter ? '登记六类对象版本，核对输入合同并完成固定帧体检' : '登记对象 → 固定帧体检 → 冻结考题 → 逐帧运行与证据核验'">
+    <div class="exam-actions"><RouterLink v-if="objectCenter" to="/ai-exam">配置测试任务</RouterLink><RouterLink v-else to="/algorithms">返回被测对象中心</RouterLink><button :disabled="busy" @click="refresh">刷新</button><button :disabled="busy || !catalog.length" @click="registerOpen = !registerOpen">注册对象版本</button></div>
     <p class="scope-note">管理员登记可执行进程、容器或远程地址；测试人员可体检、选用和运行。无权限会显示服务原因。真值仅交评价器，体检与影子结果不作正式通过。</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <section v-if="registerOpen" class="exam-panel" aria-label="注册被测对象">
@@ -450,6 +506,8 @@ onMounted(refresh)
       </form>
     </section>
     <section class="exam-panel"><h2>2. 固定帧体检</h2><p v-if="!algorithms.length">尚无登记对象。请管理员先登记实现版本。</p><table v-else><thead><tr><th>对象</th><th>类型 / 版本</th><th>状态</th><th>检查</th></tr></thead><tbody><tr v-for="item in algorithms" :key="item.id"><td>{{ item.configuration.name }}<small>{{ item.id }}</small></td><td>{{ examLabels[item.type] }} / {{ item.implementationVersion }}</td><td>{{ item.state }}<small>{{ item.check?.reason || item.check?.code }}</small></td><td><button :disabled="busy || item.state === 'running' || item.state === 'bound'" @click="check(item)">固定帧体检</button></td></tr></tbody></table></section>
+    <section v-if="objectCenter" class="exam-panel" aria-label="被测对象下一步"><h2>下一步</h2><p>体检通过后，进入任务配置，选择精确场景版本和对象版本，再显式冻结与运行。新登记版本仅供新任务选择，历史任务与证据保持原版本。</p><p>运行中控制版本替换须在对应 Run 内接入影子候选并显式申请；物理台架是否可用以真实设备体检与运行回执为准。</p><RouterLink to="/ai-exam">进入任务配置</RouterLink></section>
+    <template v-else>
     <section class="exam-panel"><h2>3. 冻结考题与运行</h2><p v-if="sceneEntryError" data-testid="scene-entry-error" role="alert">{{ sceneEntryError }}</p><p v-else-if="sceneEntryNotice" role="status">{{ sceneEntryNotice }}</p>
       <details><summary>使用官方 CARLA 资产建立考题</summary>
         <p>读取当前引擎实际蓝图库与地图出生点，或导入已编辑的官方蓝图场景文档。此入口不代表自制 GLB、UE 内容包或正式 Run 已验收。道路μ仅为兼容设计字段，原生地图材料未读回/未应用，运行保持NATIVE_DEFAULTS。</p>
@@ -495,6 +553,7 @@ onMounted(refresh)
         <pre>{{ evidenceText }}</pre>
       </details></section>
     <section class="exam-panel"><h2>运行中控制版本替换</h2><p>先以同帧输入比较候选，连续稳定后申请帧边界切换；切换事件会保留两个版本及摘要。物理台架影子通道未获资格时禁止替换。</p><div class="fields"><label>候选控制版本<select v-model="shadow.candidateId" aria-label="影子候选"><option value="">请选择</option><option v-for="candidate in shadowCandidates" :key="candidate.id" :value="candidate.id">{{ candidate.configuration.name }} · {{ candidate.implementationVersion }}</option></select></label><label>本次 Run 车辆 ID<input v-model="shadow.vehicleId" aria-label="影子车辆 ID" /></label><label>连续稳定帧<input v-model.number="shadow.stableFrames" type="number" min="2" max="1000" /></label><label>油门最大差<input v-model.number="shadow.throttle" type="number" min="0" max="1" step="0.01" /></label><label>制动最大差<input v-model.number="shadow.brake" type="number" min="0" max="1" step="0.01" /></label><label>转向最大差<input v-model.number="shadow.steer" type="number" min="0" max="2" step="0.01" /></label></div><div class="exam-actions"><button :disabled="busy || !runId || !shadow.candidateId || !shadow.vehicleId" @click="prepareShadow">接入影子候选</button><button :disabled="busy || !shadow.id || !runId" @click="shadowAction('activate')">申请稳定后切换</button><button :disabled="busy || !shadow.id || !runId" @click="shadowAction('cancel')">取消影子候选</button><span>{{ shadow.state }} {{ shadow.id }}</span></div></section>
+    </template>
   </AdminPageContainer>
 </template>
 <style scoped>

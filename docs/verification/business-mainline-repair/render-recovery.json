@@ -1,0 +1,19 @@
+{
+  "originalEngineStarted": "2026-12-25T05:49:39.1263637Z",
+  "originalEnginePid": 26184,
+  "renderer": "RenderOffScreen",
+  "originalGatewayPid": 39616,
+  "configurationReused": true,
+  "idleReservation": {
+    "status": "reserved",
+    "ownerId": "version-switch/fc001565-f878-4fbd-8d96-a3a0f815cd95",
+    "productionAccepted": false
+  },
+  "productionAccepted": false,
+  "onlyStoppedPorts": [
+    8001,
+    2000
+  ],
+  "renderProfile": "Medium",
+  "originalGatewayStarted": "2026-12-28T03:00:45.9323505Z"
+}

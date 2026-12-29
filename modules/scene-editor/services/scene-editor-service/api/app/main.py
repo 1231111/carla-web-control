@@ -22,6 +22,7 @@ configure_tools()
 from . import pipeline, road_templates
 from .document_routes import create_document_router
 from .road_routes import create_road_router
+from .native_map_geometry import create_native_map_router
 from .asset_routes import create_asset_router
 from .tool_routes import create_tool_router
 
@@ -52,6 +53,7 @@ app.include_router(editor_sessions.router())
 
 app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_native_map_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_tool_router())
 
@@ -88,6 +90,7 @@ async def contract():
                        "/api/v1/scene-editor/roads/library",
                        "/api/v1/scene-editor/roads/bound/{sha256}",
                        "/api/v1/scene-editor/roads/derive-friction",
+                       "/api/v1/scene-editor/roads/native-map-geometry",
                        "/api/v1/scene-editor/assets",
                        "/api/v1/scene-editor/assets/files",
                        "/api/v1/scene-editor/assets/files/{sha256}",
